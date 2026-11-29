@@ -50,6 +50,7 @@ import {
 	Wallet,
 	Shirt,
 	Globe2,
+	History as HistoryIcon,
 	Image as ImageIcon,
 	ImageOff,
 	Images,
@@ -1925,6 +1926,25 @@ function ViewOnceIcon({ size = 22, className = 'wa-view-once__icon' }) {
  * A message WhatsApp sent in a kind we cannot display yet. The server keeps it (instead of
  * dropping it) with the names of its parts, so you can see something arrived and what to check.
  */
+/** WhatsApp's own notice in a chat (history shared…): a centred line, not a bubble. */
+function isWhatsAppNotice(message) {
+	const type = String(message?.type || '').toLowerCase();
+	if (type === 'notice') return true;
+	// kept as "unsupported" before notices were known
+	return type === 'unsupported' && String(message?.text || '').split(',').includes('messageHistoryNotice');
+}
+
+function whatsAppNoticeLabel(message, locale) {
+	const ar = String(locale || '').toLowerCase().startsWith('ar');
+	const [kind, count] = String(message?.text || '').split(':');
+	if (kind === 'history_shared' || String(message?.text || '').includes('messageHistoryNotice')) {
+		const n = Number(count) || 0;
+		if (ar) return n ? `اتشارك سجل الرسايل في الشات ده (${n} رسالة)` : 'اتشارك سجل الرسايل في الشات ده';
+		return n ? `Message history was shared in this chat (${n} messages)` : 'Message history was shared in this chat';
+	}
+	return ar ? 'إشعار من واتساب' : 'WhatsApp notice';
+}
+
 function UnsupportedMessageCard({ message, locale }) {
 	const ar = String(locale || '').toLowerCase().startsWith('ar');
 	const kinds = String(message?.text || '')
@@ -19934,7 +19954,7 @@ function WhatsAppWorkspaceContent() {
 														: message.attachments;
 													const mine = message.direction === 'outbound';
 													// an unsupported message's text only names its kinds (shown in its card), not words to read
-													const visibleText = String(message.type || '').toLowerCase() === 'unsupported' ? '' : visibleMessageText(message.text);
+													const visibleText = ['unsupported', 'notice'].includes(String(message.type || '').toLowerCase()) ? '' : visibleMessageText(message.text);
 													const isEmailMemoConv = isEmailMemoAiConversation(selectedConversation);
 													const isEmailMemoMsg =
 														isEmailMemoConv && isEmailMemoMessageText(visibleText);
@@ -20152,7 +20172,7 @@ function WhatsAppWorkspaceContent() {
 																	</span>
 																</div>
 															) : null}
-																	<div className={`wa-message-line flex min-w-0 w-full max-w-full ${mine ? 'justify-end' : 'justify-start'} ${message.optimistic ? 'opacity-70' : ''}${normalizeWhatsAppReactions(message.reactions).length > 0 ? ' has-reactions' : ''}`}>
+																	<div className={`wa-message-line flex min-w-0 w-full max-w-full ${isWhatsAppNotice(message) ? 'is-notice justify-center' : mine ? 'justify-end' : 'justify-start'} ${message.optimistic ? 'opacity-70' : ''}${normalizeWhatsAppReactions(message.reactions).length > 0 ? ' has-reactions' : ''}`}>
 																<div className={`wa-message-cluster group flex min-w-0 w-full max-w-full ${mine ? 'flex-row-reverse items-start' : 'items-start'} gap-1.5`}>
 																{showSelectCheck && (
 																	<button
@@ -20397,7 +20417,12 @@ function WhatsAppWorkspaceContent() {
 																			) : null}
 																		</button>
 																	) : null}
-																	{!hideDeletedBody && String(message.type || '').toLowerCase() === 'unsupported' ? (
+																	{!hideDeletedBody && isWhatsAppNotice(message) ? (
+																			<span className="wa-notice" role="note">
+																				<HistoryIcon size={13} strokeWidth={2.2} aria-hidden="true" />
+																				{whatsAppNoticeLabel(message, locale)}
+																			</span>
+																		) : !hideDeletedBody && String(message.type || '').toLowerCase() === 'unsupported' ? (
 																		<UnsupportedMessageCard message={message} locale={locale} />
 																	) : !hideDeletedBody && isViewOnceMessage(message) ? (
 																		<ViewOncePlaceholder

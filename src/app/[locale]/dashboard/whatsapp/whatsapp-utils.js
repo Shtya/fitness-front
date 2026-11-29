@@ -890,6 +890,9 @@ export function conversationPreview(conversation, locale = 'en') {
 	]);
 	if (isViewOnceMessage(message)) return viewOnceMessageLabel(message, locale);
 	// its text holds the kinds of a message we cannot show; the list says so plainly
+	if (type === 'notice' || (type === 'unsupported' && text.includes('messageHistoryNotice'))) {
+		return ar ? 'اتشارك سجل الرسايل' : 'Message history shared';
+	}
 	if (type === 'unsupported') return ar ? '⚠ رسالة مش مدعومة' : '⚠ Unsupported message';
 	const mediaLabel = mediaTypes.has(type)
 		? conversationMessageTypeLabel(message, locale)

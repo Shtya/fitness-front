@@ -65,3 +65,41 @@ html.dark .wa-unsupported__copy {
 html.dark .wa-unsupported__copy:hover {
 	background: rgba(255, 255, 255, 0.08);
 }
+
+/* WhatsApp's own notice (history shared…): a centred line like the date labels, not a bubble */
+.wa-message-line.is-notice .wa-message-bubble {
+	max-width: min(560px, 92%) !important;
+	padding: 0 !important;
+	border: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+}
+.wa-message-line.is-notice .wa-message-bubble::before,
+.wa-message-line.is-notice .wa-message-bubble::after,
+.wa-message-line.is-notice .wa-message-meta,
+.wa-message-line.is-notice .wa-message-time,
+.wa-message-line.is-notice .wa-message-sender,
+.wa-message-line.is-notice .wa-message-avatar,
+.wa-message-line.is-notice .wa-message-hover-actions {
+	display: none !important;
+}
+.wa-notice {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 12px;
+	border: 1px solid rgba(11, 20, 26, 0.06);
+	border-radius: 8px;
+	background: rgba(255, 255, 255, 0.92);
+	box-shadow: 0 1px 1px rgba(11, 20, 26, 0.06);
+	color: #54656f;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: center;
+}
+html.dark .wa-notice {
+	border-color: rgba(255, 255, 255, 0.06);
+	background: #182229;
+	color: #aebac1;
+}
