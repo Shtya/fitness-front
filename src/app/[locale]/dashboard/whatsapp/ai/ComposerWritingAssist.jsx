@@ -101,6 +101,10 @@ export default function ComposerWritingAssist({
 	getDraft,
 	disabled = false,
 	onApply,
+	// opened from elsewhere (the composer "+" menu): no button of its own, the panel anchors to anchorRef
+	hideTrigger = false,
+	anchorRef = null,
+	openSignal = 0,
 }) {
 	const ar = String(locale).toLowerCase().startsWith('ar');
 	const [open, setOpen] = useState(false);
@@ -198,10 +202,10 @@ export default function ComposerWritingAssist({
 	);
 
 	const updatePosition = useCallback(() => {
-		const rect = buttonRef.current?.getBoundingClientRect();
+		const rect = (buttonRef.current || anchorRef?.current)?.getBoundingClientRect();
 		if (!rect) return;
 		setPosition(clampPanelPosition(rect));
-	}, []);
+	}, [anchorRef]);
 
 	const cleanupStream = useCallback(() => {
 		if (recordTimerRef.current) {
@@ -382,6 +386,14 @@ export default function ComposerWritingAssist({
 		setOpen(true);
 		requestAnimationFrame(updatePosition);
 	};
+
+	// each new signal opens the panel
+	const lastSignal = useRef(openSignal);
+	useEffect(() => {
+		if (openSignal && openSignal !== lastSignal.current) openPanel();
+		lastSignal.current = openSignal;
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [openSignal]);
 
 	const clearAll = () => {
 		abortRef.current?.abort();
@@ -669,6 +681,7 @@ export default function ComposerWritingAssist({
 
 	return (
 		<div ref={rootRef} className="wa-writing-assist relative shrink-0">
+			{hideTrigger ? null : (
 			<button
 				ref={buttonRef}
 				type="button"
@@ -684,6 +697,7 @@ export default function ComposerWritingAssist({
 			>
 				<Languages size={18} strokeWidth={2.1} />
 			</button>
+			)}
 			{panel}
 		</div>
 	);

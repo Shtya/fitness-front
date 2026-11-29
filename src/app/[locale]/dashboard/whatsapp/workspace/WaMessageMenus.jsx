@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AudioLines, BookmarkPlus, Copy, Check, CheckCheck, ChevronRight, CircleDashed, Pencil, FileVideo, Forward, Images, Info, LayoutGrid, ListChecks, Languages, Loader2, Mic, MoreHorizontal, Pin, Plus, Reply, Send, Smile, Star, Trash2, Video, X } from 'lucide-react';
+import { AudioLines, BookmarkPlus, Copy, Check, CheckCheck, ChevronRight, CircleDashed, Pencil, FileVideo, Forward, Images, Info, LayoutGrid, ListChecks, Languages, Loader2, Mic, MoreHorizontal, Pin, Plus, Reply, Send, Smile, Star, Sticker, Trash2, Video, X } from 'lucide-react';
 import { isSelectableTranscriptMessage } from '../../transcript/transcription-client';
 import { firstSocialVideoLink, isViewOnceMessage, computeAnchoredMenuPosition } from '../whatsapp-utils';
 import { useMenuKeyboard } from '../wa-ui-menu';
@@ -437,6 +437,9 @@ export function MessageActionMenu({
 	// stored media, not from an optimistic local blob.
 	const canEditAsVoice = (isVoice || isVideo) && Boolean(firstPersistedAttachmentId(message));
 	const canSaveToLibrary = canUseGroups && Boolean(firstPersistedAttachmentId(message));
+	// a sticker someone sent you goes into your own sticker library (and favourites)
+	const canAddToStickers =
+		String(message.type || '').toLowerCase() === 'sticker' && Boolean(firstPersistedAttachmentId(message));
 	// Only a stored video: the server cuts the clips from the file on disk.
 	const canAddToStory = isVideo && !isVoice && Boolean(firstPersistedAttachmentId(message));
 	// A shared TikTok/Instagram/Facebook link can be pulled in as a playable video.
@@ -488,6 +491,12 @@ export function MessageActionMenu({
 				group: 'organize',
 			},
 		// "Add to message group" is retired (Message groups removed).
+		canAddToStickers && {
+			id: 'addToStickers',
+			label: ar ? 'إضافة لستيكراتي' : 'Add to my stickers',
+			icon: Sticker,
+			group: 'organize',
+		},
 		canSaveToLibrary && {
 			id: 'saveToLibrary',
 			label: ar ? 'حفظ في المكتبة…' : 'Save to library…',

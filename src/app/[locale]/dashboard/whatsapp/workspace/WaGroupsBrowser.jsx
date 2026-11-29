@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, Loader2, MessageCircle, RefreshCw, Search, ShieldCheck, Star, Users } from 'lucide-react';
-import { conversationTitle, conversationAvatarUrl, inboxAvatarForWaId, foldWhatsAppSearchText } from '../whatsapp-utils';
+import { conversationAvatarUrl, describeGroupMember, foldWhatsAppSearchText } from '../whatsapp-utils';
 import { Avatar } from './WaAvatar';
 
 /** Group-info member list: admins first, search when the group is large. */
@@ -116,32 +116,7 @@ export function WaGroupsBrowser({
 		(ownerDigits &&
 			participants.find(item => String(item.waId || '').replace(/@.*$/, '').split(':')[0] === ownerDigits)) ||
 		participants.find(item => item.isSuperAdmin);
-	const resolveMember = useCallback(
-		participant => {
-			const phoneHint = String(participant.waId || '')
-				.replace(/@.*$/, '')
-				.split(':')[0]
-				.replace(/\D/g, '');
-			const fromInbox = (conversations || []).find(item => {
-				if (item?.type === 'group') return false;
-				const contactId = String(item?.contact?.waId || item?.providerChatId || '');
-				const digits = String(item?.contact?.phoneNumber || '').replace(/\D/g, '');
-				return (
-					contactId === participant.waId ||
-					(phoneHint && (digits === phoneHint || contactId.replace(/@.*$/, '').replace(/\D/g, '') === phoneHint))
-				);
-			});
-			const title =
-				String(participant.displayName || '').trim() ||
-				String(fromInbox?.contact?.name || '').trim() ||
-				(fromInbox ? conversationTitle(fromInbox) : '') ||
-				(phoneHint ? `+${phoneHint}` : '') ||
-				String(participant.waId || '—');
-			const avatarSrc = fromInbox ? conversationAvatarUrl(fromInbox) : inboxAvatarForWaId(conversations, participant.waId);
-			return { title, phoneHint, avatarSrc };
-		},
-		[conversations],
-	);
+	const resolveMember = useCallback(participant => describeGroupMember(participant, conversations, locale), [conversations, locale]);
 
 	// The tab header steps aside for a pushed group page (wa-mobile.css). An attribute rather
 	// than :has() on the shell, which was re-evaluated for every row inserted anywhere under it.

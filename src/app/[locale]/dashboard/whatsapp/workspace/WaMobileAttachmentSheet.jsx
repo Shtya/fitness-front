@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Camera, FileText, Image as ImageIcon, MapPin, RefreshCw, Sparkles, User } from 'lucide-react';
 import { PromptInstructionsDropdown } from '../ai/AiReplySuggestions';
 import { Toggle } from './WaToggle';
+import './wa-attach-sheet.css';
 
 export function MobileAttachmentSheet({
 	open,
@@ -26,6 +27,8 @@ export function MobileAttachmentSheet({
 	onDisableAi,
 	// Composer tools that sit inline on desktop but would crush the input on a phone.
 	mobileToolActions = [],
+	// the same tools on desktop, under their own heading (the bar keeps only voice, emoji and stickers)
+	desktopToolActions = [],
 }) {
 	const [placement, setPlacement] = useState(null);
 
@@ -91,6 +94,30 @@ export function MobileAttachmentSheet({
 		['location', MapPin, ar ? 'الموقع' : 'Location', '#20B86B'],
 		...(!isDesktop ? mobileToolActions : []),
 	];
+	const renderItem = ([id, Icon, label, color]) => (
+		<button
+			key={id}
+			type="button"
+			onClick={() => onAction(id)}
+			className={`wa-att-item flex w-full items-center text-start last:border-0 hover:bg-black/[0.04] active:bg-black/[0.05] ${
+				isDesktop
+					? 'min-h-9 gap-2 rounded-lg px-1.5 py-1'
+					: 'min-h-11 gap-2.5 border-b border-black/5 px-0.5 py-2'
+			}`}
+		>
+			<span
+				className={`wa-att-icon grid shrink-0 place-items-center rounded-full text-white ${
+					isDesktop ? 'h-7 w-7' : 'h-9 w-9'
+				}`}
+				style={{ background: color, '--att': color }}
+			>
+				<Icon size={isDesktop ? 13 : 17} strokeWidth={2.2} />
+			</span>
+			<span className={`wa-att-label font-semibold text-[#111b21] ${isDesktop ? 'text-[12px]' : 'text-[14px]'}`}>
+				{label}
+			</span>
+		</button>
+	);
 	return createPortal(
 		<div className="wa-composer-overlay fixed inset-0 z-500" role="presentation">
 			<button type="button" aria-label={ar ? 'إغلاق الإجراءات' : 'Close attachment actions'} onClick={onClose} className={`absolute inset-0 ${isDesktop ? 'bg-transparent' : 'bg-black/20'}`} />
@@ -180,32 +207,14 @@ export function MobileAttachmentSheet({
 					</div>
 				)}
 
-				<div className="wa-att-list flex flex-col">
-					{actions.map(([id, Icon, label, color]) => (
-						<button
-							key={id}
-							type="button"
-							onClick={() => onAction(id)}
-							className={`wa-att-item flex w-full items-center text-start last:border-0 hover:bg-black/[0.04] active:bg-black/[0.05] ${
-								isDesktop
-									? 'min-h-9 gap-2 rounded-lg px-1.5 py-1'
-									: 'min-h-11 gap-2.5 border-b border-black/5 px-0.5 py-2'
-							}`}
-						>
-							<span
-								className={`wa-att-icon grid shrink-0 place-items-center rounded-full text-white ${
-									isDesktop ? 'h-7 w-7' : 'h-9 w-9'
-								}`}
-								style={{ background: color, '--att': color }}
-							>
-								<Icon size={isDesktop ? 13 : 17} strokeWidth={2.2} />
-							</span>
-							<span className={`wa-att-label font-semibold text-[#111b21] ${isDesktop ? 'text-[12px]' : 'text-[14px]'}`}>
-								{label}
-							</span>
-						</button>
-					))}
-				</div>
+				<div className="wa-att-list flex flex-col">{actions.map(renderItem)}</div>
+				{isDesktop && desktopToolActions.length ? (
+					<>
+						<div className="wa-att-divider" role="separator" />
+						<p className="wa-att-section">{ar ? 'أدوات' : 'Tools'}</p>
+						<div className="wa-att-list flex flex-col">{desktopToolActions.map(renderItem)}</div>
+					</>
+				) : null}
 			</section>
 		</div>,
 		document.body,

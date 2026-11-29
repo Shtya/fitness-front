@@ -97,6 +97,7 @@ import {
 	Smartphone,
 	SmilePlus,
 	Sparkles,
+	Sticker as StickerIcon,
 	Star,
 	Sun,
 	Trash2,
@@ -140,7 +141,7 @@ import WhatsAppChatIdlePane from './WhatsAppChatIdlePane';
 import SocialVideoActions from './social-download/SocialVideoActions';
 import ScheduledMessagesPanel from './schedule-message/ScheduledMessagesPanel';
 import { createNotifyStateCache, shouldNotifyForConversation } from './whatsapp-mute';
-import DelayedSendPopover, { DelayedSendBanner, DelayedSendButton } from './schedule-message/DelayedSendControl';
+import DelayedSendPopover, { DelayedSendBanner } from './schedule-message/DelayedSendControl';
 import WaitingMessagesQueue, { waitingOnceSchedules } from './schedule-message/WaitingMessagesQueue';
 import {
 	DEFAULT_DELAYED_SEND_PREFS,
@@ -175,6 +176,7 @@ import {
 	conversationTitle,
 	conversationAvatarUrl,
 	inboxAvatarForWaId,
+	describeGroupMember,
 	buildWhatsAppMentionDirectory,
 	buildComposerMentionCandidates,
 	encodeComposerMentions,
@@ -383,6 +385,7 @@ const SaveToLibraryDialog = lazy(() => import('./library/SaveToLibraryDialog'));
 const AddToStoryDialog = lazy(() => import('./story/AddToStoryDialog'));
 const ScheduleMessageDialog = lazy(() => import('./schedule-message/ScheduleMessageDialog'));
 const StickersPanel = lazy(() => import('./stickers/StickersPanel'));
+import { addStickerFromAttachment } from './stickers/sticker-cache';
 const AiImageComposerPanel = lazy(() => import('./stickers/AiImageComposerPanel'));
 
 /** Mounts a lazy dialog the first time it opens, then keeps it mounted for its close animation and state. */
@@ -3364,6 +3367,11 @@ function WhatsAppWorkspaceContent() {
 	const attachButtonRef = useRef(null);
 	const [aiSuggestionsVisible, setAiSuggestionsVisible] = useState(true);
 	const [stickerPanelOpen, setStickerPanelOpen] = useState(false);
+	// the sticker library on its own button in the bar (the smiley opens emoji + GIF)
+	const [stickerLibraryOpen, setStickerLibraryOpen] = useState(false);
+	const stickerLibraryButtonRef = useRef(null);
+	// opens the writing assistant from the "+" menu (it has no button in the bar any more)
+	const [writingAssistSignal, setWritingAssistSignal] = useState(0);
 	const [aiImagePanelOpen, setAiImagePanelOpen] = useState(false);
 	const whatsappAi = useWhatsAppAi({
 		accountId,
@@ -12393,6 +12401,22 @@ function WhatsAppWorkspaceContent() {
 			setGroupPickerOpen(true);
 			return;
 		}
+		if (action === 'addToStickers') {
+			const attachmentId = firstPersistedAttachmentId(message);
+			if (!attachmentId || !accountId) return;
+			const pending = toast.loading(locale === 'ar' ? 'بنضيف الستيكر…' : 'Adding the sticker…');
+			addStickerFromAttachment(accountId, attachmentId)
+				.then(() =>
+					toast.success(locale === 'ar' ? 'اتضاف لستيكراتك المفضلة' : 'Added to your favourite stickers', { id: pending }),
+				)
+				.catch(error =>
+					toast.error(
+						error?.response?.data?.message || (locale === 'ar' ? 'مقدرناش نضيف الستيكر' : 'Could not add the sticker'),
+						{ id: pending },
+					),
+				);
+			return;
+		}
 		if (action === 'sendAsVoice' || action === 'saveToLibrary' || action === 'addToStory') {
 			if (demo.settings.enabled || isDemoId(conversationId)) {
 				toast.error(locale === 'ar' ? 'هذا الإجراء غير متاح في الوضع التجريبي' : 'This action is unavailable in demo mode');
@@ -13234,6 +13258,32 @@ function WhatsAppWorkspaceContent() {
 		input.click();
 	};
 
+	// Tools behind the composer "+" (the bar itself keeps voice, voice changer, emoji and stickers).
+	const composerToolActions = [
+		['aiImage', Sparkles, locale === 'ar' ? 'صورة بالذكاء الاصطناعي' : 'AI image', '#8B5CF6'],
+		...(demo.settings.enabled || !canUseWhatsApp
+			? []
+			: [['writingAssist', Languages, locale === 'ar' ? 'مساعد الكتابة' : 'Writing assistant', '#6366F1']]),
+		...(demo.settings.enabled
+			? []
+			: [
+					[
+						'delayedSend',
+						DelayedSendIcon,
+						delayedSendOn
+							? locale === 'ar'
+								? 'تأجيل الإرسال (شغّال)'
+								: 'Delay sending (on)'
+							: locale === 'ar'
+								? 'تأجيل الإرسال'
+								: 'Delay sending',
+						'#EF4444',
+					],
+					['schedule', Clock, t.scheduleMessage, '#0EA5E9'],
+					['library', Bookmark, t.library, '#F59E0B'],
+				]),
+	];
+
 	const handleAttachmentAction = action => {
 		setAttachmentSheetOpen(false);
 		if (action === 'photos') return openComposerFilePicker({ accept: 'image/*,video/*' });
@@ -13263,7 +13313,20 @@ function WhatsAppWorkspaceContent() {
 			return;
 		}
 		if (action === 'schedule') {
-			openSchedulePopover();
+			// opened from the "+" menu: the popover hangs off the "+" button
+			setEditingSchedule(null);
+			setScheduleAnchorEl(attachButtonRef.current || null);
+			setScheduleDialogOpen(true);
+			return;
+		}
+		if (action === 'writingAssist') {
+			setWritingAssistSignal(current => current + 1);
+			return;
+		}
+		if (action === 'stickers') {
+			setAiImagePanelOpen(false);
+			setStickerPanelOpen(false);
+			setStickerLibraryOpen(true);
 			return;
 		}
 		if (action === 'library') {
@@ -17021,32 +17084,12 @@ function WhatsAppWorkspaceContent() {
 				locale={locale}
 				anchorRef={attachButtonRef}
 				mobileToolActions={[
-					['emoji', Smile, locale === 'ar' ? 'إيموجي وستيكرز' : 'Emoji & stickers', '#EAB308'],
-					...(demo.settings.enabled
-						? []
-						: [
-								[
-									'delayedSend',
-									DelayedSendIcon,
-									delayedSendOn
-										? locale === 'ar'
-											? 'تأجيل الإرسال (شغّال)'
-											: 'Delay sending (on)'
-										: locale === 'ar'
-											? 'تأجيل الإرسال'
-											: 'Delay sending',
-									'#EF4444',
-								],
-							]),
-					['aiImage', Sparkles, locale === 'ar' ? 'توليد صورة بالذكاء الاصطناعي' : 'AI image', '#8B5CF6'],
-					...(demo.settings.enabled
-						? []
-						: [
-								['schedule', Clock, t.scheduleMessage, '#0EA5E9'],
-								['library', Bookmark, t.library, '#F59E0B'],
-							]),
+					['emoji', Smile, locale === 'ar' ? 'إيموجي و GIF' : 'Emoji & GIF', '#EAB308'],
+					['stickers', StickerIcon, locale === 'ar' ? 'الستيكرز' : 'Stickers', '#F97316'],
+					...composerToolActions,
 					['voiceChanger', AudioLines, t.voiceChanger, '#14B8A6'],
 				]}
+				desktopToolActions={composerToolActions}
 				aiEnabled={!demo.settings.enabled && canUseWhatsApp}
 				aiVisible={aiSuggestionsVisible}
 				onToggleAiVisible={() => setAiSuggestionsVisible(current => !current)}
@@ -17100,6 +17143,30 @@ function WhatsAppWorkspaceContent() {
 					anchorRef={stickerButtonRef}
 				/>
 			</MountWhenOpened>
+			<MountWhenOpened open={stickerLibraryOpen}>
+				<StickersPanel
+					mode="stickers"
+					open={stickerLibraryOpen}
+					onClose={() => setStickerLibraryOpen(false)}
+					onInsertEmoji={emoji => setDraft(current => `${current}${emoji}`)}
+					onSendSticker={file => sendFile(file, 'sticker')}
+					accountId={accountId}
+					locale={locale}
+					anchorRef={stickerLibraryButtonRef}
+					onSendSound={async item => {
+						if (!conversationId || !item?.id) return;
+						try {
+							await api.post(`/whatsapp/library/items/${item.id}/send`, { conversationId });
+							setStickerLibraryOpen(false);
+							if (accountId) scheduleReloadConversations(accountId);
+						} catch (error) {
+							toast.error(
+								error?.response?.data?.message || (locale === 'ar' ? 'مقدرناش نبعت الصوت' : 'Could not send the sound'),
+							);
+						}
+					}}
+				/>
+			</MountWhenOpened>
 			<MountWhenOpened open={aiImagePanelOpen}>
 				<AiImageComposerPanel
 					open={aiImagePanelOpen}
@@ -17107,7 +17174,7 @@ function WhatsAppWorkspaceContent() {
 					onSendImage={file => sendFile(file, 'image')}
 					accountId={accountId}
 					locale={locale}
-					anchorRef={aiImageButtonRef}
+					anchorRef={attachButtonRef}
 					disabled={!canComposeInConversation}
 				/>
 			</MountWhenOpened>
@@ -21175,6 +21242,7 @@ function WhatsAppWorkspaceContent() {
 														aria-label={locale === 'ar' ? 'المزيد من الخيارات' : 'More options'}
 														onClick={() => {
 															setStickerPanelOpen(false);
+															setStickerLibraryOpen(false);
 															setAiImagePanelOpen(false);
 															setAttachmentSheetOpen(true);
 														}}
@@ -21190,11 +21258,12 @@ function WhatsAppWorkspaceContent() {
 													<button
 														type="button"
 														ref={stickerButtonRef}
-														aria-label="Stickers"
-														title="Emoji, GIF and stickers"
+														aria-label={locale === 'ar' ? 'إيموجي و GIF' : 'Emoji and GIF'}
+														title={locale === 'ar' ? 'إيموجي و GIF' : 'Emoji and GIF'}
 														onClick={() => {
 															setAttachmentSheetOpen(false);
 															setAiImagePanelOpen(false);
+															setStickerLibraryOpen(false);
 															setStickerPanelOpen(current => !current);
 														}}
 														className="wa-sticker-button wa-input-action wa-composer-tool--desktop"
@@ -21203,17 +21272,19 @@ function WhatsAppWorkspaceContent() {
 													</button>
 													<button
 														type="button"
-														ref={aiImageButtonRef}
-														aria-label={locale === 'ar' ? 'توليد صورة بالذكاء الاصطناعي' : 'AI image'}
-														title={locale === 'ar' ? 'توليد صورة بالذكاء الاصطناعي' : 'Generate an image with AI'}
+														ref={stickerLibraryButtonRef}
+														aria-label={locale === 'ar' ? 'الستيكرز' : 'Stickers'}
+														title={locale === 'ar' ? 'الستيكرز' : 'Stickers'}
+														aria-expanded={stickerLibraryOpen}
 														onClick={() => {
 															setAttachmentSheetOpen(false);
 															setStickerPanelOpen(false);
-															setAiImagePanelOpen(current => !current);
+															setAiImagePanelOpen(false);
+															setStickerLibraryOpen(current => !current);
 														}}
-														className="wa-sticker-button wa-input-action wa-composer-tool--desktop"
+														className={`wa-sticker-library-button wa-input-action wa-composer-tool--desktop${stickerLibraryOpen ? ' is-active' : ''}`}
 													>
-														<Sparkles size={18} strokeWidth={2} />
+														<StickerIcon size={19} strokeWidth={2} />
 													</button>
 													{!demo.settings.enabled && canUseWhatsApp ? (
 														<ComposerWritingAssist
@@ -21222,7 +21293,10 @@ function WhatsAppWorkspaceContent() {
 															getDraft={getDraft}
 															disabled={!conversationId}
 															onApply={text => setDraft(text)}
-														/>
+															hideTrigger
+															anchorRef={attachButtonRef}
+															openSignal={writingAssistSignal}
+															/>
 													) : null}
 													<IsolatedComposerTextarea
 														apiRef={composerApiRef}
@@ -21241,28 +21315,9 @@ function WhatsAppWorkspaceContent() {
 														completionMessages={effectiveMessages}
 													/>
 													</div>
-													{!demo.settings.enabled ? (
-														<DelayedSendButton
-															ar={locale === 'ar'}
-															enabled={delayedSendOn}
-															disabled={false}
-															buttonRef={delayedSendButtonRef}
-															onClick={() => setDelayedSendOpen(current => !current)}
-															className="wa-composer-tool--desktop"
-														/>
-													) : null}
+													{/* delay sending, schedule and the saved library live in the "+" menu now */}
 													{composerHasText || composerImages.length || composerFiles.length ? (
 														<>
-															<button
-																type="button"
-																disabled={demo.settings.enabled}
-																title={t.scheduleMessage}
-																aria-label={t.scheduleMessage}
-																onClick={openSchedulePopover}
-																className="wa-input-action wa-composer-tool--desktop"
-															>
-																<Clock size={18} strokeWidth={2} />
-															</button>
 															<button
 																type="submit"
 																aria-label={delayedSendOn && !composerImages.length && !composerFiles.length ? t.scheduleMessage : t.send}
@@ -21279,26 +21334,6 @@ function WhatsAppWorkspaceContent() {
 														</>
 													) : (
 														<div className="wa-composer-end-actions flex shrink-0 items-center gap-0.5">
-															<button
-																type="button"
-																disabled={demo.settings.enabled}
-																title={t.scheduleMessage}
-																aria-label={t.scheduleMessage}
-																onClick={openSchedulePopover}
-																className="wa-input-action wa-composer-tool--desktop"
-															>
-																<Clock size={18} strokeWidth={2} />
-															</button>
-															<button
-																type="button"
-																disabled={demo.settings.enabled}
-																title={t.library}
-																aria-label={t.library}
-																onClick={() => setLibraryOpen(true)}
-																className="wa-input-action wa-composer-tool--desktop"
-															>
-																<Bookmark size={18} strokeWidth={2} />
-															</button>
 															<button
 																type="button"
 																title={voiceChangerSettings?.enabled ? t.voiceChangerOn : t.voiceChanger}
@@ -23334,33 +23369,7 @@ function WhatsAppWorkspaceContent() {
 										<WaInfoMemberList
 											participants={conversationInfoGroup?.participants || []}
 											locale={locale}
-											resolve={participant => {
-												const phoneHint = String(participant.waId || '')
-													.replace(/@.*$/, '')
-													.split(':')[0]
-													.replace(/\D/g, '');
-												const fromInbox = (conversations || []).find(item => {
-													if (item?.type === 'group') return false;
-													const contactId = String(item?.contact?.waId || item?.providerChatId || '');
-													const digits = String(item?.contact?.phoneNumber || '').replace(/\D/g, '');
-													return (
-														contactId === participant.waId ||
-														(phoneHint &&
-															(digits === phoneHint ||
-																contactId.replace(/@.*$/, '').replace(/\D/g, '') === phoneHint))
-													);
-												});
-												const title =
-													String(participant.displayName || '').trim() ||
-													String(fromInbox?.contact?.name || '').trim() ||
-													conversationTitle(fromInbox) ||
-													(phoneHint ? `+${phoneHint}` : '') ||
-													String(participant.waId || '—');
-												const avatarSrc = fromInbox
-													? conversationAvatarUrl(fromInbox)
-													: inboxAvatarForWaId(conversations, participant.waId);
-												return { title, phoneHint, avatarSrc };
-											}}
+											resolve={participant => describeGroupMember(participant, conversations, locale)}
 										/>
 									)}
 								</section>
@@ -23948,7 +23957,7 @@ function WhatsAppWorkspaceContent() {
 			)}
 			<DelayedSendPopover
 				open={delayedSendOpen}
-				anchorEl={delayedSendButtonRef.current}
+				anchorEl={delayedSendButtonRef.current || attachButtonRef.current}
 				ar={locale === 'ar'}
 				enabled={delayedSendOn}
 				onEnabledChange={changeDelayedSendOn}

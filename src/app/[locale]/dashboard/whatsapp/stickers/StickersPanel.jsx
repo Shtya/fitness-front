@@ -16,8 +16,10 @@ import {
 	Search,
 	Smile,
 	Sparkles,
+	Star,
 	Sticker,
 	Trash2,
+	Volume2,
 	Upload,
 	X,
 } from 'lucide-react';
@@ -26,6 +28,18 @@ import { clipboardImageFiles } from '../whatsapp-utils';
 import AiGenerateForm from './AiGenerateForm';
 import StickerPromptStudio from './StickerPromptStudio';
 import GiphyPicker from './GiphyPicker';
+import './stickers-extras.css';
+import SoundStickers from './SoundStickers';
+import {
+	forgetSticker,
+	loadStickers,
+	readFavorites,
+	rememberSticker,
+	stickerSnapshot,
+	subscribeStickers,
+	syncStickersFromHistory,
+	toggleFavorite,
+} from './sticker-cache';
 import {
 	EMOJI_CATEGORIES,
 	EMOJIS_BY_CATEGORY,
@@ -183,27 +197,6 @@ async function fetchStickerBlob(accountId, stickerId) {
 	return new File([data], 'sticker.webp', { type });
 }
 
-async function loadPreviewMap(accountId, items, onBatch, isCancelled) {
-	const next = {};
-	const batchSize = 32;
-	for (let index = 0; index < items.length; index += batchSize) {
-		if (isCancelled?.()) return next;
-		await Promise.all(
-			items.slice(index, index + batchSize).map(async item => {
-				if (item.available === false) return;
-				try {
-					const file = await fetchStickerBlob(accountId, item.id);
-					next[item.id] = URL.createObjectURL(file);
-				} catch {
-					/* skip broken sticker file */
-				}
-			}),
-		);
-		onBatch?.({ ...next });
-	}
-	return next;
-}
-
 export default function StickersPanel({
 	open,
 	onClose,
@@ -212,33 +205,51 @@ export default function StickersPanel({
 	accountId,
 	locale = 'en',
 	anchorRef,
+	// 'emoji': emoji + GIF (the smiley button); 'stickers': the sticker library on its own (the sticker button)
+	mode = 'emoji',
+	// send a saved sound (voice note / audio from the library) into the open chat
+	onSendSound,
 }) {
 	const ar = locale === 'ar';
-	const [tab, setTab] = useState('emoji');
+	const stickersOnly = mode === 'stickers';
+	const [tab, setTab] = useState(stickersOnly ? 'sticker' : 'emoji');
+	useEffect(() => {
+		if (open) setTab(stickersOnly ? 'sticker' : 'emoji');
+	}, [open, stickersOnly]);
+	// in the sticker panel: image stickers or sound stickers
+	const [kind, setKind] = useState('stickers');
 	const [position, setPosition] = useState(null);
-	const [stickers, setStickers] = useState([]);
-	const [previews, setPreviews] = useState({});
-	const [loading, setLoading] = useState(false);
-	const [syncing, setSyncing] = useState(false);
+	// the library lives in sticker-cache for the whole session: opening the panel is instant
+	const [snap, setSnap] = useState(() => stickerSnapshot(accountId));
+	useEffect(() => {
+		setSnap(stickerSnapshot(accountId));
+		return subscribeStickers(id => {
+			if (id === accountId) setSnap(stickerSnapshot(accountId));
+		});
+	}, [accountId]);
+	const stickers = useMemo(() => snap.items || [], [snap.items]);
+	const previews = snap.previews;
+	const loading = snap.loading && !snap.items;
+	const syncing = snap.syncing;
+	const favorites = useMemo(() => (accountId ? readFavorites(accountId) : []), [accountId, snap]);
 	const [uploading, setUploading] = useState(false);
 	const [deletingId, setDeletingId] = useState(null);
 	const [promptOpen, setPromptOpen] = useState(false);
 	const [stickerMode, setStickerMode] = useState('library');
 	const panelRef = useRef(null);
 	const fileRef = useRef(null);
-	const autoHealRef = useRef('');
-	const previewsRef = useRef({});
 	const emojiScrollRef = useRef(null);
 	const searchRef = useRef(null);
 	const [emojiQuery, setEmojiQuery] = useState('');
 	const [recentEmojis, setRecentEmojis] = useState([]);
 	const [activeCategory, setActiveCategory] = useState('smileys');
 	const actionBtnClass = 'wa-ui-btn wa-ui-btn--secondary wa-ui-btn--sm';
-	const tabs = [
-		['emoji', Smile, ar ? 'إيموجي' : 'Emoji'],
-		['gif', ImageIcon, 'GIF'],
-		['sticker', Sticker, ar ? 'ستيكرز' : 'Stickers'],
-	];
+	const tabs = stickersOnly
+		? []
+		: [
+				['emoji', Smile, ar ? 'إيموجي' : 'Emoji'],
+				['gif', ImageIcon, 'GIF'],
+			];
 	const emojiSections = useMemo(() => {
 		const sections = EMOJI_CATEGORIES.map(category => ({
 			id: category.id,
@@ -275,10 +286,6 @@ export default function StickersPanel({
 		}
 		if (current && current !== activeCategory) setActiveCategory(current);
 	};
-
-	useEffect(() => {
-		autoHealRef.current = '';
-	}, [accountId]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -368,91 +375,25 @@ export default function StickersPanel({
 		};
 	}, [open, onClose, anchorRef]);
 
+	// open: show the cached library at once; re-read it only when it is stale, and import
+	// stickers received on WhatsApp quietly in the background every few hours (not on each open)
 	useEffect(() => {
-		if (!open || tab !== 'sticker' || !accountId) return undefined;
-		let cancelled = false;
-		const loadStickers = async () => {
-			setLoading(true);
-			try {
-				const { data } = await api.get(`/whatsapp/accounts/${accountId}/stickers`);
-				if (cancelled) return;
-				let items = data?.items || [];
-				const missing = items.filter(item => item.available === false);
-				const healKey = `${accountId}:${items.length}:${missing.length}`;
-				if (missing.length && autoHealRef.current !== healKey) {
-					autoHealRef.current = healKey;
-					setSyncing(true);
-					try {
-						const synced = await api.post(`/whatsapp/accounts/${accountId}/stickers/sync`, null, {
-							timeout: 120000,
-						});
-						if (cancelled) return;
-						items = synced.data?.items || items;
-					} catch {
-						/* keep listed stickers even if heal-sync fails */
-					} finally {
-						if (!cancelled) setSyncing(false);
-					}
-				}
-				setStickers(items);
-				await loadPreviewMap(
-					accountId,
-					items,
-					batch => {
-						if (cancelled) return;
-						setPreviews(current => {
-							Object.values(current).forEach(url => {
-								if (!Object.values(batch).includes(url)) URL.revokeObjectURL(url);
-							});
-							previewsRef.current = batch;
-							return batch;
-						});
-					},
-					() => cancelled,
-				);
-			} catch {
-				if (!cancelled) toast.error(ar ? 'تعذر تحميل الستيكرز' : 'Could not load stickers');
-			} finally {
-				if (!cancelled) setLoading(false);
-			}
-		};
-		void loadStickers();
-		return () => {
-			cancelled = true;
-		};
+		if (!open || tab !== 'sticker' || !accountId) return;
+		loadStickers(accountId).catch(() => toast.error(ar ? 'تعذر تحميل الستيكرز' : 'Could not load stickers'));
+		syncStickersFromHistory(accountId, { background: true }).catch(() => {});
 	}, [open, tab, accountId, ar]);
-
-	useEffect(() => {
-		return () => {
-			Object.values(previewsRef.current).forEach(url => URL.revokeObjectURL(url));
-		};
-	}, []);
-
-	const refreshStickers = async items => {
-		setStickers(items);
-		const next = await loadPreviewMap(accountId, items);
-		setPreviews(current => {
-			Object.values(current).forEach(url => {
-				if (!Object.values(next).includes(url)) URL.revokeObjectURL(url);
-			});
-			previewsRef.current = next;
-			return next;
-		});
-	};
 
 	const addFiles = async files => {
 		if (!accountId || !files?.length) return;
 		setUploading(true);
 		try {
-			let lastItems = stickers;
 			for (const file of files) {
 				const prepared = await minimizeStickerFile(file);
 				const form = new FormData();
 				form.append('file', prepared);
 				const { data } = await api.post(`/whatsapp/accounts/${accountId}/stickers`, form);
-				lastItems = [data, ...lastItems.filter(item => item.id !== data.id)];
+				rememberSticker(accountId, data);
 			}
-			await refreshStickers(lastItems);
 			toast.success(ar ? 'تمت إضافة الستيكر' : 'Sticker added');
 		} catch (error) {
 			const message = String(error.response?.data?.message || error.message || '');
@@ -483,12 +424,8 @@ export default function StickersPanel({
 
 	const syncStickers = async () => {
 		if (!accountId) return;
-		setSyncing(true);
 		try {
-			const { data } = await api.post(`/whatsapp/accounts/${accountId}/stickers/sync`, null, {
-				timeout: 120000,
-			});
-			await refreshStickers(data?.items || []);
+			const data = await syncStickersFromHistory(accountId);
 			const pending = Number(data?.pending || 0);
 			const imported = Number(data?.imported || 0);
 			const repaired = Number(data?.repaired || 0);
@@ -507,14 +444,18 @@ export default function StickersPanel({
 			);
 		} catch (error) {
 			toast.error(error.response?.data?.message || (ar ? 'فشلت المزامنة' : 'Sync failed'));
-		} finally {
-			setSyncing(false);
 		}
 	};
 
 	const sendSticker = async item => {
 		try {
-			const file = await fetchStickerBlob(accountId, item.id);
+			// the preview already holds the file: no second download
+			const cached = previews[item.id];
+			const file = cached
+				? await fetch(cached)
+						.then(r => r.blob())
+						.then(blob => new File([blob], 'sticker.webp', { type: blob.type || 'image/webp' }))
+				: await fetchStickerBlob(accountId, item.id);
 			await onSendSticker?.(file);
 		} catch (error) {
 			toast.error(error.response?.data?.message || (ar ? 'فشل إرسال الستيكر' : 'Could not send sticker'));
@@ -526,15 +467,7 @@ export default function StickersPanel({
 		setDeletingId(item.id);
 		try {
 			await api.delete(`/whatsapp/accounts/${accountId}/stickers/${item.id}`);
-			setStickers(current => current.filter(sticker => sticker.id !== item.id));
-			setPreviews(current => {
-				const next = { ...current };
-				if (next[item.id]) {
-					URL.revokeObjectURL(next[item.id]);
-					delete next[item.id];
-				}
-				return next;
-			});
+			forgetSticker(accountId, item.id);
 			toast.success(ar ? 'تم حذف الستيكر' : 'Sticker deleted');
 		} catch (error) {
 			toast.error(error.response?.data?.message || (ar ? 'فشل حذف الستيكر' : 'Could not delete sticker'));
@@ -542,6 +475,13 @@ export default function StickersPanel({
 			setDeletingId(null);
 		}
 	};
+
+	// favourites first, the rest newest first
+	const favoriteSet = new Set(favorites);
+	const orderedStickers = [
+		...favorites.map(id => stickers.find(item => item.id === id)).filter(Boolean),
+		...stickers.filter(item => !favoriteSet.has(item.id)),
+	];
 
 	if (!open || typeof document === 'undefined') return null;
 
@@ -604,9 +544,22 @@ export default function StickersPanel({
 						/>
 					</label>
 				) : (
-					<p className="wa-ui-picker__title">
-						{tab === 'gif' ? 'GIF' : stickerMode === 'ai' ? (ar ? 'ستيكر AI' : 'AI sticker') : ar ? 'ستيكرز' : 'Stickers'}
-					</p>
+					stickersOnly && stickerMode !== 'ai' ? (
+						<div className="wa-stk-kinds" role="group" aria-label={ar ? 'نوع الستيكر' : 'Sticker kind'}>
+							<button type="button" aria-pressed={kind === 'stickers'} onClick={() => setKind('stickers')}>
+								<Sticker size={14} strokeWidth={2} aria-hidden="true" />
+								{ar ? 'ستيكرز' : 'Stickers'}
+							</button>
+							<button type="button" aria-pressed={kind === 'sounds'} onClick={() => setKind('sounds')}>
+								<Volume2 size={14} strokeWidth={2} aria-hidden="true" />
+								{ar ? 'أصوات' : 'Sounds'}
+							</button>
+						</div>
+					) : (
+						<p className="wa-ui-picker__title">
+							{tab === 'gif' ? 'GIF' : stickerMode === 'ai' ? (ar ? 'ستيكر AI' : 'AI sticker') : ar ? 'ستيكرز' : 'Stickers'}
+						</p>
+					)
 				)}
 				<button
 					type="button"
@@ -696,6 +649,16 @@ export default function StickersPanel({
 						<code dir="ltr">NEXT_PUBLIC_GIPHY_API_KEY · NEXT_PUBLIC_TENOR_API_KEY</code>
 					</div>
 				)
+			) : kind === 'sounds' ? (
+				<div className="wa-ui-picker__body">
+					<SoundStickers
+						ar={ar}
+						active={open && kind === 'sounds'}
+						onSend={async item => {
+							await onSendSound?.(item);
+						}}
+					/>
+				</div>
 			) : (
 				<div className="flex min-h-0 flex-1 flex-col">
 					<div className="wa-ui-picker__toolbar">
@@ -810,7 +773,7 @@ export default function StickersPanel({
 							</div>
 						) : stickers.length ? (
 							<div className="wa-ui-picker__stickers">
-								{stickers.map(item => (
+								{orderedStickers.map(item => (
 									<div key={item.id} className="wa-ui-picker__sticker">
 										<button
 											type="button"
@@ -827,6 +790,20 @@ export default function StickersPanel({
 													{ar ? 'غير متوفر هنا' : 'Not on this device'}
 												</span>
 											)}
+										</button>
+										<button
+											type="button"
+											aria-pressed={favorites.includes(item.id)}
+											aria-label={favorites.includes(item.id) ? (ar ? 'إزالة من المفضلة' : 'Remove from favourites') : ar ? 'إضافة للمفضلة' : 'Add to favourites'}
+											title={favorites.includes(item.id) ? (ar ? 'إزالة من المفضلة' : 'Remove from favourites') : ar ? 'إضافة للمفضلة' : 'Add to favourites'}
+											onClick={event => {
+												event.preventDefault();
+												event.stopPropagation();
+												toggleFavorite(accountId, item.id);
+											}}
+											className={`wa-ui-picker__sticker-fav${favorites.includes(item.id) ? ' is-on' : ''}`}
+										>
+											<Star size={13} strokeWidth={2} />
 										</button>
 										<button
 											type="button"

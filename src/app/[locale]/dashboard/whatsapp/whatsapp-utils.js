@@ -476,6 +476,41 @@ export function inboxAvatarForWaId(conversations, waId) {
 	return conversationAvatarUrl(match);
 }
 
+/**
+ * One group member as a person: { title, phoneHint, avatarSrc }.
+ * Newer groups list members by a hidden WhatsApp id (…@lid). Those digits are not a phone
+ * number, so they are never shown as one: the number comes from the server (`phoneNumber`,
+ * resolved through WhatsApp's LID map) or from the id itself when it is a real phone JID.
+ * The name: the group's own name for them, else their chat in the inbox, else the number.
+ */
+export function describeGroupMember(participant, conversations, locale = 'en') {
+	const waId = String(participant?.waId || '');
+	const isLid = /@(hosted\.)?lid$/i.test(waId);
+	const phoneHint =
+		String(participant?.phoneNumber || '').replace(/\D/g, '') ||
+		(isLid ? '' : waId.replace(/@.*$/, '').split(':')[0].replace(/\D/g, ''));
+	const fromInbox = (conversations || []).find(item => {
+		if (item?.type === 'group') return false;
+		const contactId = String(item?.contact?.waId || item?.providerChatId || '');
+		if (contactId && contactId === waId) return true;
+		if (!phoneHint) return false;
+		const digits = String(item?.contact?.phoneNumber || '').replace(/\D/g, '');
+		return digits === phoneHint || contactId.replace(/@.*$/, '').replace(/\D/g, '') === phoneHint;
+	});
+	const title =
+		String(participant?.displayName || '').trim() ||
+		String(fromInbox?.contact?.name || '').trim() ||
+		(fromInbox ? conversationTitle(fromInbox) : '') ||
+		(phoneHint ? `+${phoneHint}` : '') ||
+		(locale === 'ar' ? 'رقم مخفي' : 'Hidden number');
+	const avatarSrc =
+		(fromInbox ? conversationAvatarUrl(fromInbox) : '') ||
+		String(participant?.avatarUrl || '').trim() ||
+		(phoneHint ? inboxAvatarForWaId(conversations, `${phoneHint}@s.whatsapp.net`) : '') ||
+		inboxAvatarForWaId(conversations, waId);
+	return { title, phoneHint, avatarSrc };
+}
+
 export function isChannelConversation(conversation) {
 	const chatId = String(conversation?.providerChatId || '').toLowerCase();
 	const waId = String(conversation?.contact?.waId || '').toLowerCase();
