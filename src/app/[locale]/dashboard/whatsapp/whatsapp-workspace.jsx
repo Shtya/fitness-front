@@ -297,6 +297,7 @@ import './wa-polish.css';
 import './wa-ops-studio.css';
 import './wa-reading-studio.css';
 import './wa-docs-studio.css';
+import './wa-unsupported.css';
 import { waFontClasses } from './wa-fonts';
 import { startViewAs } from './wa-view-as';
 import { buildCompletionModel, rememberSentText, suggestCompletion } from './wa-autocomplete';
@@ -573,6 +574,7 @@ import { MessageAttachments, MessageReactionPicker } from './workspace/WaMessage
 import { PhoneSyncGate } from './workspace/WaPhoneSyncGate';
 import { GroupMessageReceiptsPanel } from './workspace/WaGroupReceiptsPanel';
 import { MobileWhatsAppNav } from './workspace/WaMobileNav';
+import { WaStoryGrid } from './workspace/WaStoryGrid';
 import { WaChatPicker } from './workspace/WaChatPicker';
 
 const EMPTY_MESSAGES = [];
@@ -1916,6 +1918,53 @@ function ViewOnceIcon({ size = 22, className = 'wa-view-once__icon' }) {
 			/>
 			<path d="M10.6 8.6 12.6 7.4V16.6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
 		</svg>
+	);
+}
+
+/**
+ * A message WhatsApp sent in a kind we cannot display yet. The server keeps it (instead of
+ * dropping it) with the names of its parts, so you can see something arrived and what to check.
+ */
+function UnsupportedMessageCard({ message, locale }) {
+	const ar = String(locale || '').toLowerCase().startsWith('ar');
+	const kinds = String(message?.text || '')
+		.split(',')
+		.map(item => item.trim())
+		.filter(Boolean);
+	const copyDetails = async () => {
+		const details = `provider message id: ${message?.providerMessageId || message?.id || '?'}\nkinds: ${kinds.join(', ') || '?'}\ntime: ${message?.providerTimestamp || message?.created_at || '?'}`;
+		try {
+			await navigator.clipboard.writeText(details);
+			toast.success(ar ? 'اتنسخت التفاصيل' : 'Details copied');
+		} catch {
+			/* clipboard blocked */
+		}
+	};
+	return (
+		<div className="wa-unsupported" role="note">
+			<span className="wa-unsupported__icon" aria-hidden="true">
+				<AlertCircle size={16} strokeWidth={2.3} />
+			</span>
+			<span className="wa-unsupported__text">
+				<b>{ar ? 'رسالة مش مدعومة لسه' : 'Message type not supported yet'}</b>
+				<small>
+					{ar ? 'افتحها على الموبايل. النوع:' : 'Open it on your phone. Kind:'}{' '}
+					<code dir="ltr">{kinds.join(', ') || '?'}</code>
+				</small>
+			</span>
+			<button
+				type="button"
+				className="wa-unsupported__copy"
+				onClick={event => {
+					event.stopPropagation();
+					void copyDetails();
+				}}
+				title={ar ? 'انسخ التفاصيل للسيرفر' : 'Copy details for the server'}
+				aria-label={ar ? 'انسخ التفاصيل' : 'Copy details'}
+			>
+				<Copy size={13} />
+			</button>
+		</div>
 	);
 }
 
@@ -15702,6 +15751,7 @@ function WhatsAppWorkspaceContent() {
 		}
 	};
 
+	const openStoryFromGrid = useCallback(story => openStoryGroupRef.current?.(story), []);
 	const openStoryGroup = (story, { history = false, preservePeopleQueue = false } = {}) => {
 		if (!story?.items?.length) return;
 		storyViewerHistoryRef.current = history;
@@ -15750,6 +15800,7 @@ function WhatsAppWorkspaceContent() {
 		const startIndex = Math.max(0, playable.findIndex(item => item.id === startItem.id));
 		openStory(startItem, playable, startIndex);
 	};
+
 	openStoryGroupRef.current = openStoryGroup;
 
 	const goStoryPerson = delta => {
@@ -17261,6 +17312,8 @@ function WhatsAppWorkspaceContent() {
 						items={conversations.filter(
 							item => item.id !== conversationId && !String(item.providerChatId || '').endsWith('@g.us'),
 						)}
+						accountId={accountId}
+						filterServerItem={item => item.id !== conversationId && !String(item.providerChatId || '').endsWith('@g.us')}
 						onPick={item => void shareContactFromConversation(item)}
 						actionIcon={<UserPlus size={16} strokeWidth={2.2} />}
 						emptyText={locale === 'ar' ? 'لا توجد جهات اتصال' : 'No contacts yet'}
@@ -19880,7 +19933,8 @@ function WhatsAppWorkspaceContent() {
 														? row.attachments
 														: message.attachments;
 													const mine = message.direction === 'outbound';
-													const visibleText = visibleMessageText(message.text);
+													// an unsupported message's text only names its kinds (shown in its card), not words to read
+													const visibleText = String(message.type || '').toLowerCase() === 'unsupported' ? '' : visibleMessageText(message.text);
 													const isEmailMemoConv = isEmailMemoAiConversation(selectedConversation);
 													const isEmailMemoMsg =
 														isEmailMemoConv && isEmailMemoMessageText(visibleText);
@@ -20343,7 +20397,9 @@ function WhatsAppWorkspaceContent() {
 																			) : null}
 																		</button>
 																	) : null}
-																	{!hideDeletedBody && isViewOnceMessage(message) ? (
+																	{!hideDeletedBody && String(message.type || '').toLowerCase() === 'unsupported' ? (
+																		<UnsupportedMessageCard message={message} locale={locale} />
+																	) : !hideDeletedBody && isViewOnceMessage(message) ? (
 																		<ViewOncePlaceholder
 																			message={message}
 																			locale={locale}
@@ -21873,193 +21929,18 @@ function WhatsAppWorkspaceContent() {
 									}
 								/>
 							) : storyPanelMode === 'active' ? (
-								(() => {
-									const ar = locale === 'ar';
-									const storyName = story => {
-										const rawName =
-											story.latest.contactName ||
-											(story.latest.isOwn ? selectedAccount?.label || t.accounts : '');
-										const digits = String(rawName || story.senderWaId || '')
-											.replace(/@.*$/, '')
-											.replace(/\D/g, '');
-										return (
-											rawName ||
-											formatWhatsAppPhone(digits) ||
-											String(story.senderWaId || '').replace(/@.*$/, '')
-										);
-									};
-									const kindOf = story => {
-										const type = String(story.latest.type || '').toLowerCase();
-										if (type === 'video') return 'video';
-										if (type === 'text' || type === 'chat') return 'text';
-										return 'photo';
-									};
-									// Deep, per-person gradient behind text stories and cards still loading media.
-									const storyTone = seed => {
-										let hash = 0;
-										for (const ch of String(seed || '')) hash = (hash * 31 + ch.codePointAt(0)) % 360;
-										return {
-											background: `linear-gradient(160deg, hsl(${hash} 52% 38%), hsl(${(hash + 48) % 360} 58% 20%))`,
-										};
-									};
-									const term = foldWhatsAppSearchText(storySearch);
-									const searched = term
-										? groupedStatuses.filter(story => foldWhatsAppSearchText(storyName(story)).includes(term))
-										: groupedStatuses;
-									const filtered = searched.filter(story => {
-										if (storyFilter === 'all') return true;
-										if (storyFilter === 'new') return !story.isViewed;
-										return kindOf(story) === storyFilter;
-									});
-									const counts = {
-										all: searched.length,
-										new: searched.filter(story => !story.isViewed).length,
-										photo: searched.filter(story => kindOf(story) === 'photo').length,
-										video: searched.filter(story => kindOf(story) === 'video').length,
-										text: searched.filter(story => kindOf(story) === 'text').length,
-									};
-									const filters = [
-										{ id: 'all', label: ar ? 'الكل' : 'All' },
-										{ id: 'new', label: ar ? 'جديد' : 'New' },
-										{ id: 'photo', label: ar ? 'صور' : 'Photos', icon: <ImageIcon size={14} strokeWidth={2.2} /> },
-										{ id: 'video', label: ar ? 'فيديو' : 'Videos', icon: <Video size={14} strokeWidth={2.2} /> },
-										{ id: 'text', label: ar ? 'نص' : 'Text', icon: <FileText size={14} strokeWidth={2.2} /> },
-									];
-									const own = filtered.filter(story => story.isOwn);
-									const recent = filtered.filter(story => !story.isOwn && !story.isViewed);
-									const seen = filtered.filter(story => !story.isOwn && story.isViewed);
-									const sections = [
-										{ id: 'own', title: ar ? 'حالتي' : 'My status', items: own },
-										{ id: 'recent', title: ar ? 'تحديثات جديدة' : 'Recent updates', items: recent },
-										{ id: 'seen', title: ar ? 'تمت مشاهدتها' : 'Viewed', items: seen },
-									];
-									let cardIndex = 0;
-									const renderCard = (story, position, sectionId) => {
-										const index = cardIndex++;
-										const name = storyName(story);
-										const viewed = story.isViewed;
-										const thumb = storyThumbs[story.latest.id];
-										const kind = kindOf(story);
-										const caption = String(story.latest.caption || '').trim();
-										const avatarUrl = story.latest.contactAvatarUrl || '';
-										const total = story.items.length;
-										const featured = sectionId === 'recent' && position === 0 && !term && storyFilter !== 'text';
-										return (
-											<button
-												type="button"
-												key={story.senderWaId}
-												onClick={() => openStoryGroup(story)}
-												className={`wa-st-card ${viewed ? 'is-viewed' : 'is-unseen'}${featured ? ' is-featured' : ''}`}
-												aria-label={`${name}, ${relativeTime(story.latest.publishedAt, relativeTimeNow, locale)}`}
-											>
-												<span className="wa-st-card__media" style={storyTone(name)}>
-													{thumb?.url ? (
-														thumb.type === 'video' ? (
-															<video src={`${thumb.url}#t=0.1`} muted playsInline preload="metadata" />
-														) : (
-															<img
-																src={thumb.url}
-																alt=""
-																loading={index < 12 ? 'eager' : 'lazy'}
-																decoding="async"
-															/>
-														)
-													) : kind === 'text' ? (
-														<span className="wa-st-card__text" dir="auto">
-															{caption || name}
-														</span>
-													) : avatarUrl ? (
-														<img src={avatarUrl} alt="" className="is-blurred" loading="lazy" referrerPolicy="no-referrer" />
-													) : (
-														<span className="wa-st-card__initials" aria-hidden="true">
-															{String(name || '?').trim().charAt(0).toUpperCase()}
-														</span>
-													)}
-												</span>
-												<span className="wa-st-card__shade" aria-hidden="true" />
-												<span className="wa-st-card__bars" aria-hidden="true">
-													{story.items.slice(0, 12).map(item => (
-														<i key={item.id} className={viewedStatusIds.has(item.id) ? 'is-seen' : ''} />
-													))}
-												</span>
-												<span className="wa-st-card__top">
-													<span className="wa-st-card__avatar">
-														<Avatar label={name} size={featured ? 11 : 9} src={avatarUrl} />
-													</span>
-													{featured ? (
-														<span className="wa-st-card__flag">
-															<Sparkles size={12} strokeWidth={2.4} />
-															{ar ? 'الأحدث' : 'Latest'}
-														</span>
-													) : null}
-													{kind === 'video' ? (
-														<span className="wa-st-card__kind" aria-hidden="true">
-															<Play size={12} strokeWidth={2.6} fill="currentColor" />
-														</span>
-													) : null}
-												</span>
-												<span className="wa-st-card__foot">
-													<b className="wa-privacy-identity" dir="auto">
-														{name}
-													</b>
-													<small>
-														{relativeTime(story.latest.publishedAt, relativeTimeNow, locale)}
-														{total > 1 ? ` · ${total} ${ar ? 'ستوري' : 'stories'}` : ''}
-													</small>
-													{featured && caption && kind !== 'text' ? (
-														<span className="wa-st-card__caption" dir="auto">
-															{caption}
-														</span>
-													) : null}
-												</span>
-												{!viewed && story.unviewedCount ? (
-													<span className="wa-st-card__new">{story.unviewedCount}</span>
-												) : null}
-											</button>
-										);
-									};
-									return (
-										<div className="wa-st">
-											<div className="wa-st-chips" role="tablist" aria-label={ar ? 'تصفية' : 'Filter'}>
-												{filters.map(filter => (
-													<button
-														key={filter.id}
-														type="button"
-														role="tab"
-														aria-selected={storyFilter === filter.id}
-														disabled={filter.id !== 'all' && !counts[filter.id]}
-														onClick={() => setStoryFilter(filter.id)}
-														className={`wa-st-chip${storyFilter === filter.id ? ' is-active' : ''}`}
-													>
-														{filter.icon || null}
-														{filter.label}
-														<span>{counts[filter.id]}</span>
-													</button>
-												))}
-											</div>
-											{filtered.length ? (
-												sections.map(section =>
-													section.items.length ? (
-														<section key={section.id} className={`wa-st__section is-${section.id}`}>
-															<h3 className="wa-st__title">
-																{section.title}
-																<span>{section.items.length}</span>
-															</h3>
-															<div className="wa-st__grid">
-																{section.items.map((story, position) => renderCard(story, position, section.id))}
-															</div>
-														</section>
-													) : null,
-												)
-											) : (
-												<div className="wa-dx__empty">
-													<Search size={22} strokeWidth={1.8} aria-hidden="true" />
-													<p>{ar ? 'مفيش ستوريز بالفلتر ده' : 'No stories match this filter'}</p>
-												</div>
-											)}
-										</div>
-									);
-								})()
+								<WaStoryGrid
+									groupedStatuses={groupedStatuses}
+									storySearch={storySearch}
+									storyFilter={storyFilter}
+									onFilterChange={setStoryFilter}
+									storyThumbs={storyThumbs}
+									viewedStatusIds={viewedStatusIds}
+									now={relativeTimeNow}
+									locale={locale}
+									ownLabel={selectedAccount?.label || t.accounts}
+									onOpen={openStoryFromGrid}
+								/>
 							) : loadingStatusHistory ? (
 								<TabLoading label={t.loading} />
 							) : groupedStatusHistory.length === 0 ? (
@@ -22394,6 +22275,7 @@ function WhatsAppWorkspaceContent() {
 											autoFocus
 											locale={locale}
 											items={effectiveConversations.filter(item => item.accountId === accountId && !item.isArchived)}
+											accountId={accountId}
 											busyId={busyId}
 											onPick={onPick}
 										/>
@@ -23459,6 +23341,8 @@ function WhatsAppWorkspaceContent() {
 								item.accountId === selectedConversation?.accountId,
 						)}
 						busyId={sharingTargetConversationId}
+						accountId={selectedConversation?.accountId || accountId}
+						filterServerItem={item => item.id !== (sharingSourceConversationIdRef.current || conversationId)}
 						onPick={item => void shareMessagesAsOriginal(item.id)}
 						emptyText={locale === 'ar' ? 'لا توجد محادثات أخرى في هذا الحساب' : 'No other chats on this account'}
 					/>
@@ -24910,6 +24794,7 @@ function WhatsAppWorkspaceContent() {
 						autoFocus
 						locale={locale}
 						items={effectiveConversations}
+						accountId={accountId}
 						busyId={sendingStoryShareId}
 						onPick={item => void sendStoryAsMediaToChat(item)}
 						emptyText={locale === 'ar' ? 'لا توجد محادثات' : 'No chats found'}

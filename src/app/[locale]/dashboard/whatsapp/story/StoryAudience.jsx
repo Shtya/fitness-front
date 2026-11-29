@@ -13,6 +13,7 @@ import {
 	Search,
 	ShieldCheck,
 	Smartphone,
+	Trash2,
 	UserCheck,
 	UserMinus,
 	UserPlus,
@@ -306,6 +307,41 @@ export function StoryAudienceDialog({ open, accountId, locale = 'en', onClose, o
 	const [filter, setFilter] = useState('all');
 	const [saving, setSaving] = useState(false);
 	const [reloadKey, setReloadKey] = useState(0);
+	// delete a person from the system: first click arms the button, the second one deletes
+	const [forgetArmed, setForgetArmed] = useState('');
+	const [forgetting, setForgetting] = useState('');
+	useEffect(() => {
+		if (!forgetArmed) return undefined;
+		const timer = window.setTimeout(() => setForgetArmed(''), 4000);
+		return () => window.clearTimeout(timer);
+	}, [forgetArmed]);
+	const forgetPerson = async person => {
+		if (forgetting) return;
+		if (forgetArmed !== person.waId) {
+			setForgetArmed(person.waId);
+			return;
+		}
+		setForgetArmed('');
+		setForgetting(person.waId);
+		try {
+			await api.delete(`/whatsapp/accounts/${accountId}/statuses/audience/people/${encodeURIComponent(person.waId)}`);
+			setState(current => ({ ...current, people: current.people.filter(item => item.waId !== person.waId) }));
+			const drop = set => {
+				if (!set.has(person.waId)) return set;
+				const next = new Set(set);
+				next.delete(person.waId);
+				return next;
+			};
+			setExceptIds(drop);
+			setOnlyIds(drop);
+			setExtraIds(drop);
+			toast.success(ar ? `اتمسح ${personLabel(person)} من النظام` : `${personLabel(person)} was removed from the system`);
+		} catch (error) {
+			toast.error(error?.response?.data?.message || (ar ? 'مقدرناش نمسحه' : 'Could not remove them'));
+		} finally {
+			setForgetting('');
+		}
+	};
 	const requestRef = useRef(0);
 
 	useEffect(() => {
@@ -613,6 +649,29 @@ export function StoryAudienceDialog({ open, accountId, locale = 'en', onClose, o
 					onUnpeek={hidePeek}
 					onOpen={url => openViewer(person, url)}
 				/>
+				<button
+					type="button"
+					className={`wa-sa__forget${forgetArmed === person.waId ? ' is-armed' : ''}`}
+					onClick={() => void forgetPerson(person)}
+					disabled={Boolean(forgetting)}
+					title={
+						forgetArmed === person.waId
+							? ar
+								? 'اضغط تاني للمسح نهائيًا'
+								: 'Click again to delete for good'
+							: ar
+								? 'امسحه من النظام (الشات وجهة الاتصال)'
+								: 'Delete from the system (chat and contact)'
+					}
+					aria-label={ar ? `امسح ${label} من النظام` : `Delete ${label} from the system`}
+				>
+					{forgetting === person.waId ? (
+						<Loader2 size={14} className="animate-spin" aria-hidden="true" />
+					) : (
+						<Trash2 size={14} strokeWidth={2.2} aria-hidden="true" />
+					)}
+					{forgetArmed === person.waId ? <span>{ar ? 'امسح؟' : 'Delete?'}</span> : null}
+				</button>
 			</li>
 		);
 	};

@@ -15651,3 +15651,14 @@ html.dark .wa-kit-tag.is-acquaintances { background: #3a2508; color: #ffc77a; }
 		height: 2px;
 	}
 }
+
+/* chat picker ("Send to" and friends): rows off screen skip layout and paint, so long lists
+   scroll smoothly; the sentinel at the end loads the next batch */
+.wa-chat-picker__list .wa-dx__row {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 56px;
+}
+.wa-chat-picker__more {
+	display: block;
+	height: 1px;
+}

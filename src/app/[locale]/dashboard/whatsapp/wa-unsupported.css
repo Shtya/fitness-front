@@ -1,0 +1,67 @@
+/* A message kind WhatsApp sent that we cannot show yet (UnsupportedMessageCard). */
+.wa-unsupported {
+	display: flex;
+	min-width: min(260px, 70vw);
+	align-items: center;
+	gap: 10px;
+	padding: 8px 8px 8px 10px;
+	border: 1px dashed color-mix(in srgb, #e5484d 45%, transparent);
+	border-radius: 12px;
+	background: color-mix(in srgb, #e5484d 7%, transparent);
+}
+.wa-unsupported__icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 9px;
+	background: color-mix(in srgb, #e5484d 14%, transparent);
+	color: #d0353b;
+}
+.wa-unsupported__text {
+	display: grid;
+	flex: 1;
+	min-width: 0;
+	gap: 2px;
+	line-height: 1.3;
+}
+.wa-unsupported__text b {
+	color: #b4232a;
+	font-size: 13px;
+	font-weight: 700;
+}
+.wa-unsupported__text small {
+	color: #54656f;
+	font-size: 11.5px;
+}
+.wa-unsupported__text code {
+	font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+	font-size: 11px;
+	overflow-wrap: anywhere;
+}
+.wa-unsupported__copy {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: #54656f;
+	cursor: pointer;
+}
+.wa-unsupported__copy:hover {
+	background: rgba(11, 20, 26, 0.06);
+}
+html.dark .wa-unsupported__text b {
+	color: #ff8a8e;
+}
+html.dark .wa-unsupported__text small,
+html.dark .wa-unsupported__copy {
+	color: #aebac1;
+}
+html.dark .wa-unsupported__copy:hover {
+	background: rgba(255, 255, 255, 0.08);
+}

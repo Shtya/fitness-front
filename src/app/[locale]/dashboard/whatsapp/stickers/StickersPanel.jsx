@@ -441,7 +441,24 @@ export default function StickersPanel({
 						: imported || repaired
 							? `Synced: +${imported} new${repaired ? `, repaired ${repaired}` : ''} (${(data?.items || []).length})`
 							: `Sticker library is up to date (${(data?.items || []).length})`,
+				{ duration: 6000 },
 			);
+			// the phone's favourite stickers (synced by WhatsApp, not found in any chat)
+			const phoneFound = Number(data?.phoneFound || 0);
+			const phoneImported = Number(data?.phoneImported || 0);
+			const lottie = Number(data?.phoneSkippedLottie || 0);
+			if (data && 'phoneFound' in data) {
+				toast(
+					ar
+						? phoneFound
+							? `مفضلة الموبايل: ${phoneFound} ستيكر، اتضاف منهم ${phoneImported} جديد${lottie ? ` (${lottie} متحرك من المتجر مش مدعوم)` : ''}.`
+							: 'واتساب لسه ما بعتش ستيكرز المفضلة من الموبايل. جرّب تاني بعد شوية والموبايل متصل.'
+						: phoneFound
+							? `Phone favourites: ${phoneFound} stickers, ${phoneImported} new added${lottie ? ` (${lottie} animated store stickers are not supported)` : ''}.`
+							: 'WhatsApp has not sent your phone’s favourite stickers yet. Try again in a bit with the phone online.',
+					{ duration: 7000 },
+				);
+			}
 		} catch (error) {
 			toast.error(error.response?.data?.message || (ar ? 'فشلت المزامنة' : 'Sync failed'));
 		}
