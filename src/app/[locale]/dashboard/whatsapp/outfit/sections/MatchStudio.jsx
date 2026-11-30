@@ -14,6 +14,8 @@ import { avoidCombos, suggestOutfits } from '../engine/match.js';
 import { itemHex } from '../engine/stylist.js';
 import { colorName } from '../outfit-ui.js';
 import { useOutfit } from '../OutfitContext.jsx';
+import { modelUrl } from '../wardrobe/db.js';
+import { GARMENT_AREA, garmentAreaForItem } from '../3d/garment-model.js';
 import { Chips, Disclosure, ItemImage, PillSelect, ScoreRing, Sheet, Swatch } from '../ui/primitives.jsx';
 
 function StageLoading() {
@@ -78,6 +80,35 @@ export default function MatchStudio() {
 	const selected = suggestions[active] || null;
 	const stageOutfit = preview || selected || (Object.keys(locks).length ? { slots: slotsFromLocks(locks), topSlot } : STARTER);
 	const compare = compareOn ? suggestions[compareIndex ?? (active + 1 < suggestions.length ? active + 1 : -1)] || null : null;
+
+	// Closet pieces on the stage that have their own 3D model (.glb) are worn as that model.
+	const wornKey = JSON.stringify(Object.entries(stageOutfit?.slots || {}).map(([slot, value]) => [slot, value?.itemId || null]));
+	const modelStamp = items.map(item => (item.model3d ? `${item.id}:${item.model3d.addedAt}` : '')).join('|');
+	const [garments, setGarments] = useState([]);
+	useEffect(() => {
+		let alive = true;
+		const seen = new Set();
+		const jobs = [];
+		for (const [slot, value] of Object.entries(stageOutfit?.slots || {})) {
+			const id = value?.itemId;
+			if (!GARMENT_AREA[slot] || !id || seen.has(id)) continue;
+			const item = items.find(piece => piece.id === id);
+			if (!item?.model3d) continue;
+			seen.add(id);
+			jobs.push(
+				modelUrl(id)
+					.then(url => (url ? { url, area: garmentAreaForItem(item) || GARMENT_AREA[slot] } : null))
+					.catch(() => null),
+			);
+		}
+		Promise.all(jobs).then(list => {
+			if (alive) setGarments(list.filter(Boolean));
+		});
+		return () => {
+			alive = false;
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [wornKey, modelStamp]);
 	const tuck = top.tuck === 'tuck';
 
 	const lock = (slot, hex) => {
@@ -134,6 +165,7 @@ export default function MatchStudio() {
 					tuck={tuck}
 					topLoose={preview?.topLoose}
 					label={viewerLabel}
+					garments={garments}
 					apiRef={viewerApi}
 					overlay={
 						<StageControls

@@ -3,7 +3,8 @@
 /**
  * Wardrobe storage: IndexedDB on this device (no server copy of your photos).
  *   items   — item metadata (keyPath id)
- *   images  — Blobs keyed `${id}:thumb` (~256px) and `${id}:medium` (~768px)
+ *   images  — Blobs keyed `${id}:thumb` (~256px) and `${id}:medium` (~768px), and an optional
+ *             3D model of the garment keyed `${id}:model` (.glb, worn by the 3D person)
  *   kv      — settings: profile, body, feedback, plans, consent, ai usage, saved outfits
  *   aicache — AI analyses keyed by image SHA-256, so a photo is never analysed twice
  * All access is lazy and SSR-safe (nothing touches `indexedDB` during server render).
@@ -127,13 +128,14 @@ export async function deleteItem(id) {
 	await tx('images', 'readwrite', store => {
 		store.delete(`${id}:thumb`);
 		store.delete(`${id}:medium`);
+		store.delete(`${id}:model`);
 	});
 }
 
 /* ---------------- Images ---------------- */
 const urlCache = new Map();
 function revokeUrl(id) {
-	for (const size of ['thumb', 'medium']) {
+	for (const size of ['thumb', 'medium', 'model']) {
 		const key = `${id}:${size}`;
 		const url = urlCache.get(key);
 		if (url) URL.revokeObjectURL(url);
@@ -162,6 +164,31 @@ export async function imageUrl(id, size = 'thumb') {
 	const url = URL.createObjectURL(blob);
 	urlCache.set(key, url);
 	return url;
+}
+
+/* ---------------- 3D garment models (.glb) ---------------- */
+/** Max size of one garment model kept on the device. */
+export const MODEL_MAX_BYTES = 30 * 1024 * 1024;
+
+export async function putModel(id, blob) {
+	const key = `${id}:model`;
+	const old = urlCache.get(key);
+	if (old) URL.revokeObjectURL(old);
+	urlCache.delete(key);
+	await tx('images', 'readwrite', store => store.put(blob, key));
+}
+
+export async function removeModel(id) {
+	const key = `${id}:model`;
+	const old = urlCache.get(key);
+	if (old) URL.revokeObjectURL(old);
+	urlCache.delete(key);
+	await tx('images', 'readwrite', store => store.delete(key));
+}
+
+/** Object URL for an item's 3D model (cached; revoked when replaced or deleted). */
+export function modelUrl(id) {
+	return imageUrl(id, 'model');
 }
 
 /* ---------------- Key/value + AI cache ---------------- */
@@ -216,6 +243,10 @@ export async function exportWardrobe() {
 			const blob = await getImage(item.id, size).catch(() => null);
 			if (blob) zip.file(`images/${item.id}-${size}.jpg`, blob);
 		}
+		if (item.model3d) {
+			const model = await getImage(item.id, 'model').catch(() => null);
+			if (model) zip.file(`models/${item.id}.glb`, model);
+		}
 	}
 	return zip.generateAsync({ type: 'blob' });
 }
@@ -231,6 +262,9 @@ export async function importWardrobe(file) {
 		const thumb = await zip.file(`images/${item.id}-thumb.jpg`)?.async('blob');
 		const medium = await zip.file(`images/${item.id}-medium.jpg`)?.async('blob');
 		if (thumb || medium) await putImages(item.id, { thumb: thumb && new Blob([thumb], { type: 'image/jpeg' }), medium: medium && new Blob([medium], { type: 'image/jpeg' }) });
+		const model = await zip.file(`models/${item.id}.glb`)?.async('blob');
+		if (model) await putModel(item.id, new Blob([model], { type: 'model/gltf-binary' }));
+		else if (item.model3d) delete item.model3d;
 	}
 	await putItems(list);
 	for (const [key, value] of Object.entries(data.kv || {})) if (value !== undefined) await kvSet(key, value);

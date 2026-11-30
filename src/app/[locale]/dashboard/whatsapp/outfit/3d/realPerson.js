@@ -50,6 +50,8 @@ function recolorUniforms(mask, avg) {
 		uOn: { value: new THREE.Vector3(0, 0, 0) },
 		uAvg: { value: new THREE.Vector3(...avg) },
 		uSkin: { value: new THREE.Color(1, 1, 1) },
+		// 1 where a 3D garment covers that area (top, pants, shoes): the body under it is not drawn
+		uHide: { value: new THREE.Vector3(0, 0, 0) },
 	};
 }
 
@@ -67,6 +69,7 @@ uniform vec3 uShoes;
 uniform vec3 uOn;
 uniform vec3 uAvg;
 uniform vec3 uSkin;
+uniform vec3 uHide;
 vec3 waRecolor(vec3 original, vec3 target, float avgL) {
 	float L = dot(original, vec3(0.2126, 0.7152, 0.0722));
 	// Keep the fabric's light and shadow (folds, seams) but on the new colour.
@@ -79,6 +82,7 @@ vec3 waRecolor(vec3 original, vec3 target, float avgL) {
 				'#include <map_fragment>',
 				`#include <map_fragment>
 vec4 waM = texture2D(uMask, vMapUv);
+if (max(max(step(0.5, waM.r) * uHide.x, step(0.5, waM.g) * uHide.y), step(0.5, waM.b) * uHide.z) > 0.5) discard;
 float waTop = smoothstep(0.35, 0.65, waM.r) * uOn.x;
 float waPants = smoothstep(0.35, 0.65, waM.g) * uOn.y;
 float waShoes = smoothstep(0.35, 0.65, waM.b) * uOn.z;
@@ -90,7 +94,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, waRecolor(waBase, uShoes, uAvg.z), waSh
 diffuseColor.rgb *= mix(uSkin, vec3(1.0), waCloth);`,
 			);
 	};
-	material.customProgramCacheKey = () => 'wa-recolor-v1';
+	material.customProgramCacheKey = () => 'wa-recolor-v2';
 	material.needsUpdate = true;
 	return uniforms;
 }
@@ -170,11 +174,48 @@ function makeWatch(object) {
 	return group;
 }
 
+/* ---------------- 3D garments (.glb) ---------------- */
+const garmentCache = new Map(); // url → Promise<gltf scene>
+function loadGarment(url) {
+	if (!garmentCache.has(url)) {
+		garmentCache.set(
+			url,
+			new GLTFLoader().loadAsync(url).then(gltf => gltf.scene).catch(error => {
+				garmentCache.delete(url);
+				throw error;
+			}),
+		);
+	}
+	return garmentCache.get(url);
+}
+
+/**
+ * Re-bind a garment's skinned meshes to the avatar's bones (matched by name), so it follows the
+ * pose and the body sliders. Meshes whose bones are not all on the avatar stay as they are.
+ */
+function bindGarment(garment, avatar) {
+	const bones = new Map();
+	avatar.traverse(o => {
+		if (o.isBone) bones.set(o.name, o);
+	});
+	garment.traverse(o => {
+		if (!o.isMesh) return;
+		o.castShadow = true;
+		o.receiveShadow = true;
+		o.frustumCulled = false;
+		if (!o.isSkinnedMesh) return;
+		const mapped = o.skeleton.bones.map(bone => bones.get(bone.name) || null);
+		if (mapped.some(bone => !bone)) return;
+		o.bind(new THREE.Skeleton(mapped, o.skeleton.boneInverses), o.bindMatrix);
+	});
+}
+
 export function createRealPerson() {
 	const root = new THREE.Group();
 	root.name = 'real-person';
-	const state = { kind: null, slots: {}, body: { ...DEFAULT_BODY } };
-	let current = null; // { kind, object, uniforms, skinUniforms[], watch, base }
+	const state = { kind: null, slots: {}, body: { ...DEFAULT_BODY }, garments: [] };
+	let current = null; // { kind, object, avatar, uniforms, skinUniforms[], watch, base, worn[] }
+	let garmentToken = 0;
 	let disposed = false;
 	let loadToken = 0;
 	const listeners = new Set();
@@ -266,10 +307,46 @@ export function createRealPerson() {
 			root.remove(current.object);
 			disposeObject(current.object);
 		}
-		current = { kind, object: holder, uniforms, skinUniforms, watch, base: { height } };
+		current = { kind, object: holder, avatar: object, uniforms, skinUniforms, watch, base: { height }, worn: [] };
 		root.add(holder);
 		applyBody();
 		applyColors();
+		void applyGarments();
+		for (const listener of listeners) listener({ type: 'ready' });
+	}
+
+	/**
+	 * Wear the 3D garments in state.garments ([{ url, area }]): each one is loaded once, cloned,
+	 * re-bound to this avatar's bones and placed in its space; the body area it covers is hidden.
+	 */
+	async function applyGarments() {
+		if (!current) return;
+		const token = (garmentToken += 1);
+		const wanted = state.garments || [];
+		const scenes = await Promise.all(wanted.map(g => loadGarment(g.url).then(scene => ({ ...g, scene })).catch(() => null)));
+		if (disposed || token !== garmentToken || !current) return;
+		for (const worn of current.worn) {
+			worn.parent?.remove(worn);
+			disposeObject(worn);
+		}
+		current.worn = [];
+		const hide = new THREE.Vector3(0, 0, 0);
+		for (const g of scenes) {
+			if (!g) continue;
+			const clone = cloneSkinned(g.scene);
+			// own materials per wearer (geometry and textures stay shared with the cached original)
+			clone.traverse(o => {
+				if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+			});
+			bindGarment(clone, current.avatar);
+			// the garment was made in the avatar's own space: sit it in the same frame
+			current.avatar.add(clone);
+			current.worn.push(clone);
+			if (g.area === 'top') hide.x = 1;
+			if (g.area === 'pants') hide.y = 1;
+			if (g.area === 'shoes') hide.z = 1;
+		}
+		current.uniforms.uHide.value.copy(hide);
 		for (const listener of listeners) listener({ type: 'ready' });
 	}
 
@@ -278,9 +355,14 @@ export function createRealPerson() {
 		if (next.slots !== undefined) state.slots = next.slots || {};
 		if (next.topSlot !== undefined) state.topSlot = next.topSlot;
 		if (next.body !== undefined) state.body = { ...next.body };
+		const garmentsChanged =
+			next.garments !== undefined &&
+			JSON.stringify(next.garments || []) !== JSON.stringify(state.garments || []);
+		if (garmentsChanged) state.garments = next.garments || [];
 		const top = state.slots[state.topSlot] ? state.topSlot : state.slots.shirt ? 'shirt' : 'tshirt';
 		state.kind = top === 'shirt' || state.slots.jacket?.hex ? 'shirt' : 'tee';
 		if (state.kind !== prevKind) void show(state.kind);
+		else if (garmentsChanged) void applyGarments();
 		applyBody();
 		applyColors();
 	}

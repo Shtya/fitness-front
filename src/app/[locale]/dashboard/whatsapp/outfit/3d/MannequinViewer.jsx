@@ -37,6 +37,8 @@ export default function MannequinViewer({
 	tuck,
 	topLoose,
 	modelUrl,
+	// 3D garments the person wears: [{ url, area: 'top' | 'pants' | 'shoes' }]
+	garments = null,
 	label,
 	apiRef,
 	compact = false,
@@ -225,7 +227,7 @@ export default function MannequinViewer({
 		if (!engine) return;
 		const { a, b, camera, controls } = engine;
 		const shape = { body, hem, fit, shoeType, pantsType, tuck: Boolean(tuck), topLoose: Boolean(topLoose) };
-		a.update({ ...shape, slots: outfit?.slots || {}, topSlot: outfit?.topSlot || 'shirt' });
+		a.update({ ...shape, slots: outfit?.slots || {}, topSlot: outfit?.topSlot || 'shirt', garments: garments || [] });
 		const glb = engine.getGlb();
 		if (glb) applyToNamedMeshes(glb, outfit?.slots || {});
 		const comparing = Boolean(compareOn && compareOutfit);
@@ -239,7 +241,7 @@ export default function MannequinViewer({
 			controls.update();
 		}
 		queueMicrotask(() => engine.invalidate());
-	}, [outfit, compareOutfit, compareOn, body, hem, fit, shoeType, pantsType, tuck, topLoose]);
+	}, [outfit, compareOutfit, compareOn, body, hem, fit, shoeType, pantsType, tuck, topLoose, garments]);
 
 	useEffect(() => {
 		const engine = engineRef.current;

@@ -29,7 +29,8 @@ export function ownedToPreview(outfit) {
 	for (const piece of outfitItemList(outfit)) {
 		const sub = SUBCATEGORIES[piece.subcategory] || {};
 		const hex = itemHex(piece);
-		const value = { hex, id: describeColor(hex)?.id };
+		// itemId: the 3D stage wears the piece's own model when it has one
+		const value = { hex, id: describeColor(hex)?.id, itemId: piece.id };
 		if (piece.category === 'top' || (piece.category === 'onepiece' && sub.slot === 'shirt')) {
 			topSlot = sub.slot === 'tshirt' ? 'tshirt' : 'shirt';
 			slots[topSlot] = value;

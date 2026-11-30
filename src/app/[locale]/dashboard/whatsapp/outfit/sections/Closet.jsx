@@ -14,6 +14,7 @@ import { deleteItem, exportWardrobe, imageUrl, importWardrobe, putItem } from '.
 import { Chips, EmptyState, ItemImage, ScoreRing, Sheet, Swatch } from '../ui/primitives.jsx';
 import AddItems from './AddItems.jsx';
 import ItemEditor from './ItemEditor.jsx';
+import Garment3DField from '../components/Garment3DField.jsx';
 
 const GROUPS = {
 	all: null,
@@ -370,6 +371,16 @@ function ItemDrawer({ item, items, onClose, onOpen, scoringProfile }) {
 						</button>
 					) : null}
 				</section>
+
+				<Garment3DField
+					item={item}
+					locale={locale}
+					onTryOn={piece => {
+						// the piece on its own; the stage fills the rest with its calm defaults
+						previewOutfit({ items: { [piece.category]: piece } });
+						onClose();
+					}}
+				/>
 
 				<section>
 					<h3 className="wa-of-subtitle">{t('closet.details')}</h3>

@@ -3050,3 +3050,57 @@ html.dark .wa-of-bubble-me {
 		min-block-size: 50px;
 	}
 }
+
+/* ---------- 3D model of a closet item (.glb) ---------- */
+.wa-of-garment3d {
+	display: grid;
+	gap: 10px;
+	padding: 12px;
+	border: 1px solid var(--wa-ui-border);
+	border-radius: var(--of-radius, 12px);
+	background: var(--wa-ui-surface-2);
+}
+.wa-of-garment3d__head {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+}
+.wa-of-garment3d__icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	inline-size: 32px;
+	block-size: 32px;
+	border-radius: 9px;
+	background: var(--wa-ui-accent-soft);
+	color: var(--wa-ui-accent-strong);
+}
+.wa-of-garment3d__titles {
+	display: grid;
+	min-width: 0;
+	gap: 2px;
+}
+.wa-of-garment3d__titles p {
+	margin: 0;
+	overflow-wrap: anywhere;
+	font-size: 12.5px;
+}
+.wa-of-garment3d__status {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	font-size: 12.5px;
+	font-weight: 600;
+}
+.wa-of-garment3d__status.is-fits {
+	color: var(--wa-ui-accent-strong);
+}
+.wa-of-garment3d__status.is-partial,
+.wa-of-garment3d__status.is-static {
+	color: #b4690e;
+}
+html.dark .wa-of-garment3d__status.is-partial,
+html.dark .wa-of-garment3d__status.is-static {
+	color: #f5b14c;
+}
