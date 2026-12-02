@@ -6,8 +6,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import {
-	ArrowDownLeft,
-	ArrowUpRight,
 	ArrowRight,
 	Banknote,
 	Landmark,
@@ -17,7 +15,6 @@ import {
 	Calendar,
 	Check,
 	ChevronDown,
-	Equal,
 	ChevronLeft,
 	ChevronRight,
 	Coins,
@@ -313,20 +310,6 @@ function removeExpenseLocally(snapshot, expense) {
 	return { ...next, forecast: rebuildForecast(next) };
 }
 
-/** Shared checkbox: this amount repeats every month (salary in / rent out). */
-function RecurringMonthlyToggle({ ar, checked, onChange, kind = 'money' }) {
-	const title = ar ? 'بيتكرر كل شهر' : 'Repeats every month';
-	const hint =
-		kind === 'expense'
-			? ar
-				? 'زي مرتب بتديه أو إيجار — هيتخصم تاني الشهر الجاي في التوقّع'
-				: 'Like rent or a salary you pay — counted again next month in the forecast'
-			: ar
-				? 'زي المرتب — هيتضاف تاني الشهر الجاي في التوقّع'
-				: 'Like a salary — counted again next month in the forecast';
-	return <ToggleCard checked={checked} onChange={onChange} icon={Repeat} title={title} hint={hint} />;
-}
-
 /** Selectable card with a real (visually hidden) checkbox, so keyboard + screen readers still work. */
 function ToggleCard({ checked, onChange, icon: Icon, title, hint }) {
 	return (
@@ -375,6 +358,47 @@ function ToggleCard({ checked, onChange, icon: Icon, title, hint }) {
 			</span>
 		</label>
 	);
+}
+
+/**
+ * A toggle shaped like the fields around it (same height, border and radius), so it can sit in a
+ * row beside the date. The longer explanation stays in the tooltip / accessible description.
+ */
+function ChipToggle({ checked, onChange, icon: Icon, label, hint }) {
+	return (
+		<label
+			title={hint}
+			className={`group relative flex h-12 min-w-0 cursor-pointer items-center gap-2 rounded-xl border px-3 transition [touch-action:manipulation] active:scale-[0.99] sm:h-11 ${
+				checked
+					? 'border-[#1DAB61]/60 bg-[#1DAB61]/[0.08] text-slate-900 dark:border-[#1DAB61]/50 dark:bg-[#1DAB61]/10 dark:text-white'
+					: 'border-slate-200 bg-white text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-300'
+			}`}
+		>
+			<input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} className="peer sr-only" aria-describedby={undefined} />
+			{Icon ? <Icon size={15} strokeWidth={2.2} className={`shrink-0 ${checked ? 'text-[#1DAB61]' : 'text-slate-400'}`} aria-hidden="true" /> : null}
+			<span className="min-w-0 flex-1 truncate text-[12.5px] font-bold">{label}</span>
+			<span
+				aria-hidden="true"
+				className={`relative h-5 w-8.5 shrink-0 rounded-full transition-colors peer-focus-visible:ring-4 peer-focus-visible:ring-[#1DAB61]/25 ${checked ? 'bg-[#1DAB61]' : 'bg-slate-200 dark:bg-slate-700'}`}
+			>
+				<span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${checked ? 'start-4' : 'start-0.5'}`} />
+			</span>
+			{hint ? <span className="sr-only">{hint}</span> : null}
+		</label>
+	);
+}
+
+/** "Every month" beside the date. */
+function RepeatChip({ ar, checked, onChange, kind = 'money' }) {
+	const hint =
+		kind === 'expense'
+			? ar
+				? 'زي إيجار أو مرتب بتديه — بيتكرر كل شهر'
+				: 'Like rent or a salary you pay — repeats every month'
+			: ar
+				? 'زي المرتب — بيتكرر كل شهر'
+				: 'Like a salary — repeats every month';
+	return <ChipToggle checked={checked} onChange={onChange} icon={null} label={ar ? 'كل شهر' : 'Every month'} hint={hint} />;
 }
 
 /** Shared checkbox: deduct this amount from the available cash balance. */
@@ -653,14 +677,14 @@ function pocketsFrom(data) {
 const SPEND_POCKETS = ['cash', 'wallet', 'bank'].map(key => POCKETS.find(item => item.key === key));
 
 /** Which pocket a spend is paid from: cash, mobile wallet or bank, each with what is left in it. */
-function SpendPocketPicker({ ar, money, pockets, value, onChange, amount }) {
+function SpendPocketPicker({ ar, money, pockets, value, onChange, amount, incoming = false }) {
 	const chosen = SPEND_POCKETS.find(item => item.key === value) || SPEND_POCKETS[0];
 	const left = Number(pockets?.[chosen.key]);
-	const short = Number.isFinite(amount) && amount > 0 && Number.isFinite(left) && amount > left;
+	const short = !incoming && Number.isFinite(amount) && amount > 0 && Number.isFinite(left) && amount > left;
 	return (
-		<div className="flex flex-col gap-1.5" role="radiogroup" aria-label={ar ? 'هتدفع من إيه؟' : 'Paid from'}>
+		<div className="flex flex-col gap-1.5" role="radiogroup" aria-label={incoming ? (ar ? 'هتنزل فين؟' : 'Goes into') : ar ? 'هتدفع من إيه؟' : 'Paid from'}>
 			<span className="text-[11.5px] font-bold text-slate-600 dark:text-slate-300">
-				{ar ? 'هيتخصم من' : 'Take it from'}
+				{incoming ? (ar ? 'هتنزل في' : 'Goes into') : ar ? 'هيتخصم من' : 'Take it from'}
 			</span>
 			<div className="grid grid-cols-3 gap-2">
 				{SPEND_POCKETS.map(({ key, Icon, arShort, enShort }) => {
@@ -810,13 +834,16 @@ function UsdFxBadge({ ar, money, amount, rate, inline = false }) {
 }
 
 const nameAmountRow = 'grid grid-cols-[minmax(0,3fr)_minmax(7.5rem,2fr)] items-start gap-3';
-const compactAmountClass = `${fieldClass} px-2.5! text-center font-bold tabular-nums`;
+const compactAmountClass = `${fieldClass} font-bold tabular-nums`;
+/** A date sharing its row with a toggle: less padding so dd/mm/yyyy fits on a phone. */
+const halfDateClass = 'ps-3! pe-9! text-[14px]! sm:text-[13px]!';
 
-function EditItemForm({ item, ar, money, usdToEgp, pending, onSubmit }) {
+function EditItemForm({ item, ar, money, usdToEgp, pending, onSubmit, pockets }) {
 	const [name, setName] = useState(item.name);
 	const [amount, setAmount] = useState(() => (item.currency === 'USD' ? `$${item.amount}` : String(item.amount)));
 	const [date, setDate] = useState(item.date);
 	const [recurring, setRecurring] = useState(item.recurring === true);
+	const [pocket, setPocket] = useState(item.pocket || 'cash');
 	const parsed = parseMoneyInput(amount);
 	const value = parsed.amount;
 	const currency = parsed.currency;
@@ -829,7 +856,7 @@ function EditItemForm({ item, ar, money, usdToEgp, pending, onSubmit }) {
 			className="flex flex-col gap-3"
 			onSubmit={event => {
 				event.preventDefault();
-				if (valid) onSubmit({ name: name.trim(), amount: value, currency, date, recurring });
+				if (valid) onSubmit({ name: name.trim(), amount: value, currency, date, recurring, pocket });
 			}}
 		>
 			<label className="flex flex-col gap-1.5">
@@ -857,7 +884,8 @@ function EditItemForm({ item, ar, money, usdToEgp, pending, onSubmit }) {
 					<DateInput ar={ar} value={date} onChange={event => setDate(event.target.value)} />
 				</label>
 			</div>
-			<RecurringMonthlyToggle ar={ar} checked={recurring} onChange={setRecurring} kind="money" />
+			<RepeatChip ar={ar} checked={recurring} onChange={setRecurring} kind="money" />
+			<SpendPocketPicker ar={ar} money={money} pockets={pockets} value={pocket} onChange={setPocket} incoming />
 			<button type="submit" disabled={!valid || pending} className={`${primaryButton} mt-2`}>
 				{pending ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
 				{ar ? 'حفظ' : 'Save'}
@@ -866,12 +894,13 @@ function EditItemForm({ item, ar, money, usdToEgp, pending, onSubmit }) {
 	);
 }
 
-function AddItemForm({ ar, money, usdToEgp, pending, onSubmit }) {
+function AddItemForm({ ar, money, usdToEgp, pending, onSubmit, pockets }) {
 	const [name, setName] = useState('');
 	const [amount, setAmount] = useState('');
 	const [date, setDate] = useState(todayYmd);
 	const [received, setReceived] = useState(false);
 	const [recurring, setRecurring] = useState(false);
+	const [pocket, setPocket] = useState('cash');
 	const parsed = parseMoneyInput(amount);
 	const value = parsed.amount;
 	const currency = parsed.currency;
@@ -883,7 +912,7 @@ function AddItemForm({ ar, money, usdToEgp, pending, onSubmit }) {
 			className="flex flex-col gap-4"
 			onSubmit={event => {
 				event.preventDefault();
-				if (valid) onSubmit({ name: name.trim(), amount: value, currency, date, received, recurring });
+				if (valid) onSubmit({ name: name.trim(), amount: value, currency, date, received, recurring, pocket });
 			}}
 		>
 			<div className="flex flex-col gap-1.5">
@@ -919,10 +948,13 @@ function AddItemForm({ ar, money, usdToEgp, pending, onSubmit }) {
 					)}
 				</p>
 			</div>
-			<Field label={ar ? 'التاريخ' : 'Date'}>
-				<DateInput ar={ar} value={date} onChange={event => setDate(event.target.value)} />
-			</Field>
-			<RecurringMonthlyToggle ar={ar} checked={recurring} onChange={setRecurring} kind="money" />
+			<div className="grid grid-cols-2 items-end gap-2">
+				<Field label={ar ? 'التاريخ' : 'Date'}>
+					<DateInput ar={ar} value={date} onChange={event => setDate(event.target.value)} className={halfDateClass} />
+				</Field>
+				<RepeatChip ar={ar} checked={recurring} onChange={setRecurring} kind="money" />
+			</div>
+			<SpendPocketPicker ar={ar} money={money} pockets={pockets} value={pocket} onChange={setPocket} incoming />
 			<div className="flex flex-wrap items-center gap-3">
 				<button
 					type="button"
@@ -1163,10 +1195,18 @@ function AddLentForm({ ar, pending, onSubmit, available }) {
 					<p className="text-end text-[11px] font-semibold text-rose-500">{ar ? 'مبلغ غير صحيح' : 'Invalid amount'}</p>
 				) : null}
 			</div>
-			<Field label={ar ? 'تاريخ السلفة' : 'Lent on'}>
-				<DateInput ar={ar} value={date} onChange={event => setDate(event.target.value)} />
-			</Field>
-			<AffectsBalanceToggle ar={ar} checked={affectsBalance} onChange={setAffectsBalance} kind="lent" />
+			<div className="grid grid-cols-2 items-end gap-2">
+				<Field label={ar ? 'تاريخ السلفة' : 'Lent on'}>
+					<DateInput ar={ar} value={date} onChange={event => setDate(event.target.value)} className={halfDateClass} />
+				</Field>
+				<ChipToggle
+					checked={affectsBalance}
+					onChange={setAffectsBalance}
+					icon={Wallet}
+					label={ar ? 'من رصيدي' : 'From balance'}
+					hint={ar ? 'بتتخصم من الرصيد المتاح. لو السلفة من فلوس برة الرصيد، اقفلها' : 'Taken out of your available balance. Turn off if it came from elsewhere'}
+				/>
+			</div>
 			<button type="submit" disabled={!valid || pending} className={`${primaryButton} w-full sm:w-auto sm:self-end`}>
 				{pending ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
 				{ar ? 'إضافة السلفة' : 'Add loan'}
@@ -1235,9 +1275,12 @@ function AddExpenseForm({ ar, money, pockets, pending, onSubmit, available, onRe
 					<p className="text-end text-[11px] font-semibold text-rose-500">{ar ? 'مبلغ غير صحيح' : 'Invalid amount'}</p>
 				) : null}
 			</div>
-			<Field label={ar ? 'تاريخ الصرف' : 'Date'}>
-				<DateInput ar={ar} value={date} onChange={event => setDate(event.target.value)} />
-			</Field>
+			<div className="grid grid-cols-2 items-end gap-2">
+				<Field label={ar ? 'تاريخ الصرف' : 'Date'}>
+					<DateInput ar={ar} value={date} onChange={event => setDate(event.target.value)} className={halfDateClass} />
+				</Field>
+				<RepeatChip ar={ar} checked={recurring} onChange={setRecurring} kind="expense" />
+			</div>
 			{affectsBalance && date > todayYmd() ? (
 				<p className="rounded-xl bg-violet-50 px-3.5 py-2.5 text-[12px] font-semibold leading-snug text-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
 					{ar
@@ -1249,7 +1292,6 @@ function AddExpenseForm({ ar, money, pockets, pending, onSubmit, available, onRe
 			{affectsBalance ? (
 				<SpendPocketPicker ar={ar} money={money} pockets={pockets} value={pocket} onChange={setPocket} amount={value} />
 			) : null}
-			<RecurringMonthlyToggle ar={ar} checked={recurring} onChange={setRecurring} kind="expense" />
 			<button type="submit" disabled={!valid || pending} className={`${primaryButton} w-full sm:w-auto sm:self-end`}>
 				{pending ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
 				{ar ? 'إضافة المصروف' : 'Add expense'}
@@ -1301,7 +1343,7 @@ function AddEntrySheet({
 	};
 	const forms = {
 		money: (
-			<AddItemForm key={`m-${resetKey}`} ar={ar} money={money} usdToEgp={usdToEgp} pending={moneyPending} onSubmit={onAddMoney} />
+			<AddItemForm key={`m-${resetKey}`} ar={ar} money={money} usdToEgp={usdToEgp} pending={moneyPending} onSubmit={onAddMoney} pockets={pockets} />
 		),
 		gold: <AddGoldForm key={`g-${resetKey}`} ar={ar} money={money} gold={gold} pending={goldPending} onSubmit={onAddGold} />,
 		lent: <AddLentForm key={`l-${resetKey}`} ar={ar} available={lent?.available} pending={lentPending} onSubmit={onAddLent} />,
@@ -1467,7 +1509,7 @@ function ExpenseEditForm({ expense, ar, money, pockets, pending, onSubmit }) {
 			{affectsBalance ? (
 				<SpendPocketPicker ar={ar} money={money} pockets={pocketsForEdit} value={pocket} onChange={setPocket} amount={value} />
 			) : null}
-			<RecurringMonthlyToggle ar={ar} checked={recurring} onChange={setRecurring} kind="expense" />
+			<RepeatChip ar={ar} checked={recurring} onChange={setRecurring} kind="expense" />
 			<button type="submit" disabled={!valid || pending} className={`${primaryButton} mt-2`}>
 				{pending ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
 				{ar ? 'حفظ' : 'Save'}
@@ -2076,7 +2118,7 @@ function SpendDailyChart({ open, ar, money, series, entries = [], today, onClose
 													return (
 														<li key={item.key} className="flex items-center gap-3 px-3 py-2.5">
 															<span className="min-w-0 flex-1">
-																<span className="block truncate text-[13px] font-bold text-slate-800 dark:text-slate-100" dir="auto">
+																<span className="block truncate text-[13px] font-bold text-slate-800 dark:text-slate-100" dir="auto" style={{ textAlign: ar ? "right" : "left" }}>
 																	{item.name}
 																</span>
 																<span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] font-semibold text-slate-400">
@@ -2317,7 +2359,7 @@ function LedgerTable({
 				<div
 					role="tablist"
 					aria-label={ar ? 'نوع الحركة' : 'Entry type'}
-					className="wl-tabs grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800"
+					className="wl-tabs flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 [scrollbar-width:none] dark:bg-slate-800 sm:grid sm:grid-cols-5 [&::-webkit-scrollbar]:hidden"
 				>
 					<div className="contents">
 						{tabs.map(([key, label, Icon, count]) => {
@@ -2329,7 +2371,7 @@ function LedgerTable({
 									role="tab"
 									aria-selected={active}
 									onClick={() => onTypeChange(key)}
-									className={`flex min-w-0 flex-col items-center justify-center min-h-12 gap-0.5 whitespace-nowrap rounded-lg px-1 py-1.5 text-[11px] font-bold transition [touch-action:manipulation] sm:h-9 sm:min-h-0 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-0 sm:text-xs ${
+									className={`flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition [touch-action:manipulation] sm:min-w-0 ${
 										active
 											? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white'
 											: 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
@@ -2339,7 +2381,7 @@ function LedgerTable({
 										size={14}
 										className={active && key !== 'all' ? LEDGER_TONES[key].icon : ''}
 									/>
-									<span className="max-w-full truncate">
+									<span>
 										{label}
 										<span className="ms-1 tabular-nums opacity-50 sm:hidden">{count}</span>
 									</span>
@@ -2522,21 +2564,26 @@ function LedgerTable({
 						{rows.map(row => {
 							const locked = lockedIds.has(row.id);
 							const muted = row.type === 'money' && row.source.kind === 'received';
+							const pocketMeta =
+								(row.type === 'money' || row.type === 'expense') && row.source?.pocket && row.source.pocket !== 'cash'
+									? POCKETS.find(item => item.key === row.source.pocket)
+									: null;
 							const details = [
-								showType ? (
-									<span key="type" className="font-bold text-slate-500 dark:text-slate-300">
-										{ledgerTypeLabel(row.type, ar)}
-									</span>
-								) : null,
 								row.date ? (
 									<span key="date" className="tabular-nums">
 										{formatDay(row.date, ar)}
 									</span>
 								) : null,
+								pocketMeta ? (
+									<span key="pocket" className="inline-flex items-center gap-1 font-semibold text-slate-500 dark:text-slate-300">
+										<pocketMeta.Icon size={11} aria-hidden="true" />
+										{ar ? pocketMeta.arShort : pocketMeta.enShort}
+									</span>
+								) : null,
 								row.source?.recurring ? (
-									<span key="monthly" className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
+									<span key="monthly" className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400" title={ar ? 'كل شهر' : 'Monthly'}>
 										<Repeat size={11} aria-hidden="true" />
-										{ar ? 'كل شهر' : 'Monthly'}
+										{pocketMeta ? <span className="sr-only">{ar ? 'كل شهر' : 'Monthly'}</span> : ar ? 'كل شهر' : 'Monthly'}
 									</span>
 								) : null,
 								row.type === 'gold' || (row.type === 'money' && row.source?.currency === 'USD' && row.source?.fxRate) ? (
@@ -2549,21 +2596,27 @@ function LedgerTable({
 										type="button"
 										onClick={() => onOpenRow(row)}
 										aria-busy={locked || undefined}
-										className={`flex w-full items-center gap-2 px-4 py-3 text-start transition-colors [touch-action:manipulation] active:bg-slate-100 dark:active:bg-slate-800/70 ${
+										className={`flex w-full items-center gap-3 px-3.5 py-3 text-start transition-colors [touch-action:manipulation] active:bg-slate-100 dark:active:bg-slate-800/70 ${
 											locked ? 'opacity-60' : ''
 										}`}
 									>
-										<span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
+										<span className={muted ? 'opacity-70' : ''} title={ledgerTypeLabel(row.type, ar)}>
+											<LedgerIcon type={row.type} size="sm" />
+										</span>
+										<span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+											{/* dir=auto keeps Arabic letters in order; the side follows the page (left in English) */}
 											<span
-												className={`min-w-0 truncate text-[15px] font-bold leading-tight ${muted ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}
+												className={`min-w-0 truncate text-[14.5px] font-bold leading-tight ${muted ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}
 												dir="auto"
+												style={{ textAlign: ar ? 'right' : 'left' }}
 											>
+												<span className="sr-only">{showType ? `${ledgerTypeLabel(row.type, ar)}: ` : ''}</span>
 												{row.name}
 											</span>
-											<span className="text-end text-[15px] leading-tight">
+											<span className="text-end text-[14.5px] leading-tight">
 												<LedgerAmount row={row} money={money} />
 											</span>
-											<span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11.5px] font-medium text-slate-400">
+											<span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11px] font-medium text-slate-400">
 												{details.map((part, index) => (
 													<Fragment key={part.key}>
 														{index > 0 ? <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span> : null}
@@ -2602,6 +2655,14 @@ function MoneyFigure({ value, ar, className = '', unitClassName = '' }) {
 	);
 }
 
+const FULL_NF = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const COMPACT_NF = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+/** Small amounts in full (40 · 9,500), bigger ones compact (19.8K · 534.7K · 1.2M) so a pocket never cuts. */
+function shortMoney(value) {
+	const n = Number(value) || 0;
+	return Math.abs(n) < 10000 ? FULL_NF.format(Math.round(n)) : COMPACT_NF.format(n);
+}
+
 const surfaceCard =
 	'rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-16px_rgba(15,23,42,0.12)] dark:border-slate-800 dark:bg-slate-900/60';
 
@@ -2614,16 +2675,16 @@ function QuickActions({ ar, onPick }) {
 		['expense', Receipt, ar ? 'مصروف' : 'Expense', 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300'],
 	];
 	return (
-		<nav aria-label={ar ? 'إضافة' : 'Add'} className={`${surfaceCard} grid grid-cols-4 gap-1 p-2`}>
+		<nav aria-label={ar ? 'إضافة' : 'Add'} className={`${surfaceCard} grid grid-cols-4 gap-1 p-1.5`}>
 			{actions.map(([key, Icon, label, tone]) => (
 				<button
 					key={key}
 					type="button"
 					onClick={() => onPick(key)}
 					aria-label={ar ? `إضافة ${label}` : `Add ${label.toLowerCase()}`}
-					className="group flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 transition [touch-action:manipulation] hover:bg-slate-50 active:scale-[0.97] active:bg-slate-100 dark:hover:bg-slate-800/60 dark:active:bg-slate-800"
+					className="group flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 transition [touch-action:manipulation] hover:bg-slate-50 active:scale-[0.97] active:bg-slate-100 dark:hover:bg-slate-800/60 dark:active:bg-slate-800"
 				>
-					<span className={`relative grid h-11 w-11 place-items-center rounded-2xl ${tone}`}>
+					<span className={`relative grid h-10 w-10 place-items-center rounded-[14px] ${tone}`}>
 						<Icon size={20} aria-hidden="true" />
 						<span className="absolute -end-1 -bottom-1 grid h-4.5 w-4.5 place-items-center rounded-full bg-[#1DAB61] text-white ring-2 ring-white dark:ring-slate-900">
 							<Plus size={11} strokeWidth={3.5} aria-hidden="true" />
@@ -3053,12 +3114,9 @@ const GUILLOCHE = guillochePaths();
  * (cash, gold, lent out, on the way). Monthly coming-in / going-out / forecast live in the
  * same footer language as "spent this month" so the top stays one composition.
  */
-function BalanceHero({ ar, summary, pockets, forecast, goldValueNow, lentTotal, onEditBalance, onJump, onCalc }) {
+function BalanceHero({ ar, summary, pockets, goldValueNow, lentTotal, onEditBalance, onJump, onCalc, onBack }) {
 	const balance = Number(summary?.balance) || 0;
 	const pending = Number(summary?.pendingTotal) || 0;
-	const nextIn = Number(forecast?.nextMonthIn) || 0;
-	const nextOut = Number(forecast?.nextMonthOut) || 0;
-	const showForecast = nextIn > 0 || nextOut > 0;
 	const parts = [
 		// Explicit white: the dark palette remaps `.wa-dk .bg-white` to a dark surface, which hid this slice.
 		{ key: 'cash', label: ar ? 'الرصيد' : 'Balance', value: Math.max(0, balance), swatch: 'bg-[#ffffff]' },
@@ -3072,39 +3130,6 @@ function BalanceHero({ ar, summary, pockets, forecast, goldValueNow, lentTotal, 
 		},
 	];
 	const total = parts.reduce((sum, part) => sum + part.value, 0);
-	const flowCells = [
-		{
-			key: 'in',
-			label: ar ? 'هيدخل' : 'Coming in',
-			value: nextIn,
-			Icon: ArrowDownLeft,
-			tone: 'text-emerald-200',
-			amount: 'text-emerald-100',
-			prefix: '+ ',
-		},
-		{
-			key: 'out',
-			label: ar ? 'هيخرج' : 'Going out',
-			value: nextOut,
-			Icon: ArrowUpRight,
-			tone: 'text-rose-200',
-			amount: 'text-rose-100',
-			prefix: '− ',
-		},
-	];
-
-	const nextNet = round2(nextIn - nextOut);
-	flowCells.push({
-		key: 'net',
-		label: ar ? 'الشهر الجاي' : 'Next month',
-		value: nextNet,
-		Icon: Equal,
-		tone: nextNet < 0 ? 'text-rose-200' : 'text-white/85',
-		amount: nextNet < 0 ? 'text-rose-100' : 'text-white',
-		prefix: nextNet < 0 ? flowCells[1].prefix : nextNet > 0 ? flowCells[0].prefix : '',
-		net: true,
-	});
-
 	return (
 		<section className="relative isolate overflow-hidden rounded-[30px] bg-[#0c4430] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)_inset,0_24px_48px_-28px_rgba(6,40,27,0.95)] dark:bg-[#0a3a29]">
 			{/* Light from the top edge + the rosette, both quiet enough to read over */}
@@ -3124,14 +3149,27 @@ function BalanceHero({ ar, summary, pockets, forecast, goldValueNow, lentTotal, 
 
 			<div className="px-5 pt-5 sm:px-7 sm:pt-6">
 				<div className="flex items-center justify-between gap-3">
-					<p className="text-sm font-semibold text-emerald-100/80">{ar ? 'الرصيد المتاح' : 'Available balance'}</p>
+					<div className="flex min-w-0 items-center gap-2">
+						{onBack ? (
+							<button
+								type="button"
+								onClick={onBack}
+								aria-label={ar ? 'رجوع إلى المحادثات' : 'Back to chats'}
+								title={ar ? 'رجوع' : 'Back'}
+								className="-ms-1.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition [touch-action:manipulation] hover:bg-white/15 active:scale-95"
+							>
+								<ArrowRight size={18} className={ar ? '' : 'rotate-180'} aria-hidden="true" />
+							</button>
+						) : null}
+						<p className="truncate text-sm font-semibold text-emerald-100/80">{ar ? 'الرصيد المتاح' : 'Available balance'}</p>
+					</div>
 					<div className="-me-1.5 flex items-center">
 						<button
 							type="button"
 							onClick={onCalc}
 							aria-label={ar ? 'حاسبة' : 'Calculator'}
 							title={ar ? 'حاسبة' : 'Calculator'}
-							className="grid h-11 w-11 place-items-center rounded-full text-emerald-50/90 transition [touch-action:manipulation] hover:bg-white/10 active:scale-95 active:bg-white/15"
+							className="grid h-10 w-10 place-items-center rounded-full text-emerald-50/90 transition [touch-action:manipulation] hover:bg-white/10 active:scale-95 active:bg-white/15"
 						>
 							<Calculator size={17} />
 						</button>
@@ -3140,7 +3178,7 @@ function BalanceHero({ ar, summary, pockets, forecast, goldValueNow, lentTotal, 
 							onClick={() => onEditBalance('cash')}
 							aria-label={ar ? 'تعديل الرصيد' : 'Edit balance'}
 							title={ar ? 'تعديل الرصيد' : 'Edit balance'}
-							className="grid h-11 w-11 place-items-center rounded-full text-emerald-50/90 transition [touch-action:manipulation] hover:bg-white/10 active:scale-95 active:bg-white/15"
+							className="grid h-10 w-10 place-items-center rounded-full text-emerald-50/90 transition [touch-action:manipulation] hover:bg-white/10 active:scale-95 active:bg-white/15"
 						>
 							<Pencil size={17} />
 						</button>
@@ -3164,6 +3202,7 @@ function BalanceHero({ ar, summary, pockets, forecast, goldValueNow, lentTotal, 
 								key={key}
 								type="button"
 								onClick={() => onEditBalance(key)}
+								title={`${ar ? arLabel : en}: ${FULL_NF.format(value)}`}
 								aria-label={ar ? `تعديل ${arLabel}` : `Edit ${en.toLowerCase()}`}
 								className="group min-w-0 rounded-2xl bg-white/[0.08] px-3 py-2.5 text-start ring-1 ring-white/10 transition [touch-action:manipulation] hover:bg-white/[0.14] active:scale-[0.98]"
 							>
@@ -3173,12 +3212,10 @@ function BalanceHero({ ar, summary, pockets, forecast, goldValueNow, lentTotal, 
 									<span className="wl-pocket-long hidden truncate sm:inline">{ar ? arLabel : en}</span>
 									<Pencil size={11} className="ms-auto hidden shrink-0 opacity-0 transition group-hover:opacity-70 sm:block" aria-hidden />
 								</span>
-								<MoneyFigure
-									value={value}
-									ar={ar}
-									className={`mt-1 block truncate text-[17px] font-black leading-tight tabular-nums sm:text-lg ${value < 0 ? 'text-rose-200' : 'text-white'}`}
-									unitClassName="ms-1 text-[10px] font-bold text-emerald-100/55"
-								/>
+								<span className={`mt-1 block truncate text-[16px] font-black leading-tight tabular-nums sm:text-lg ${value < 0 ? 'text-rose-200' : 'text-white'}`}>
+									{shortMoney(value)}
+									<span className="ms-1 text-[10px] font-bold text-emerald-100/55">{ar ? 'ج.م' : 'EGP'}</span>
+								</span>
 							</button>
 						);
 					})}
@@ -3237,40 +3274,6 @@ function BalanceHero({ ar, summary, pockets, forecast, goldValueNow, lentTotal, 
 				})}
 			</div>
 
-			{showForecast ? (
-				<div
-					className="border-t border-white/[0.08] bg-black/[0.14]"
-					aria-label={ar ? 'هيبقى معايا الشهر الجاي' : 'What you’ll have next month'}
-				>
-					<div className="grid grid-cols-3 gap-1 px-3 py-2.5 sm:px-5">
-						{flowCells.map(cell => {
-							const Icon = cell.Icon;
-							return (
-								<div
-									key={cell.key}
-									className={`flex min-w-0 flex-col justify-center rounded-2xl px-2.5 py-2 sm:px-3 ${
-										cell.net ? 'bg-white/[0.07] ring-1 ring-white/10' : ''
-									}`}
-								>
-									<span className={`inline-flex items-center gap-1 text-[10.5px] font-bold ${cell.tone}`}>
-										<Icon size={11} aria-hidden="true" />
-										<span className="truncate">{cell.label}</span>
-									</span>
-									<p className={`mt-1 truncate text-[14px] font-black leading-tight tabular-nums sm:text-[15px] ${cell.amount}`}>
-										{cell.prefix}
-										<MoneyFigure
-											value={Math.abs(cell.value)}
-											ar={ar}
-											className="inline"
-											unitClassName="text-[9px] font-semibold text-emerald-100/45"
-										/>
-									</p>
-								</div>
-							);
-						})}
-					</div>
-				</div>
-			) : null}
 		</section>
 	);
 }
@@ -3501,7 +3504,7 @@ export default function WhatsAppWalletTab({ locale = 'en', onExit }) {
 	return (
 		<div
 			className={`wa-dk wl-root mx-auto flex w-full max-w-4xl flex-col gap-4 p-3 sm:gap-5 sm:p-4 md:p-6 lg:max-w-[1320px] ${
-				phone && onExit ? 'min-h-full pb-[max(24px,env(safe-area-inset-bottom))] pt-0' : 'pb-6'
+				phone && onExit ? 'min-h-full pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(12px,env(safe-area-inset-top))]' : 'pb-6'
 			}`}
 			dir={ar ? 'rtl' : 'ltr'}
 		>
@@ -3538,21 +3541,6 @@ export default function WhatsAppWalletTab({ locale = 'en', onExit }) {
 							) : null}
 						</div>
 					) : null}
-				</header>
-			) : null}
-			{phone && onExit ? (
-				<header className="sticky top-0 z-20 -mx-3 mb-1 flex items-center gap-2 border-b border-slate-200/80 bg-white/95 px-2 py-1.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90 sm:mx-0">
-					<button
-						type="button"
-						onClick={onExit}
-						aria-label={ar ? 'رجوع إلى المحادثات' : 'Back to chats'}
-						className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-700 transition [touch-action:manipulation] hover:bg-slate-100 active:scale-95 dark:text-slate-200 dark:hover:bg-slate-800"
-					>
-						<ArrowRight size={22} className={ar ? '' : 'rotate-180'} aria-hidden="true" />
-					</button>
-					<div className="min-w-0 flex-1">
-						<p className="truncate text-[17px] font-black text-slate-900 dark:text-white">{ar ? 'محفظتي' : 'Wallet'}</p>
-					</div>
 				</header>
 			) : null}
 			{trackerQuery.isLoading ? (
@@ -3616,8 +3604,8 @@ export default function WhatsAppWalletTab({ locale = 'en', onExit }) {
 						ar={ar}
 						summary={summary}
 						pockets={pocketsFrom(data)}
-						forecast={data?.forecast}
 						goldValueNow={goldValueNow}
+						onBack={phone && onExit ? onExit : undefined}
 						lentTotal={lentTotal}
 						onEditBalance={pocket => {
 							setBalancePocket(pocket || 'cash');
@@ -3721,6 +3709,7 @@ export default function WhatsAppWalletTab({ locale = 'en', onExit }) {
 				ar={ar}
 				money={money}
 				usdToEgp={usdToEgp}
+				pockets={pocketsFrom(data)}
 				pending={editMutation.isPending}
 				onClose={() => setEditing(null)}
 				onSubmit={payload => editMutation.mutate({ item: editing, payload })}

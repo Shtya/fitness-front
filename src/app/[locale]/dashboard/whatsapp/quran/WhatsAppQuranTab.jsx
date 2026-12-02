@@ -165,6 +165,7 @@ const L = {
 		deleted: 'اتمسحت',
 		undo: 'تراجع',
 		edit: 'تعديل',
+		goToMushaf: 'افتحها في المصحف',
 		close: 'إغلاق',
 		mistakesCount: (c, n) => arCount(c, n, 'غلطة واحدة', 'غلطتين', 'أخطاء', 'غلطة'),
 		dueCount: (c, n) => `${n(c)} مستحقة`,
@@ -281,6 +282,7 @@ const L = {
 		deleted: 'Deleted',
 		undo: 'Undo',
 		edit: 'Edit',
+		goToMushaf: 'Open in the mushaf',
 		close: 'Close',
 		mistakesCount: (c, n) => `${n(c)} ${c === 1 ? 'mistake' : 'mistakes'}`,
 		dueCount: (c, n) => `${n(c)} due`,
@@ -838,7 +840,7 @@ function Logger({ t, ar, fmt, initial, editing, onSave, onClose }) {
 
 /* ───────────────────────── practice card (surah view) ───────────────────────── */
 
-const MistakeCard = memo(function MistakeCard({ m, t, ar, fmt, ayahs, hideAnswer, onEdit, onDelete, onGrade, onMaster }) {
+const MistakeCard = memo(function MistakeCard({ m, t, ar, fmt, ayahs, hideAnswer, onEdit, onDelete, onGrade, onMaster, onGoTo }) {
 	const words = useMemo(() => (ayahs?.[m.ayah - 1] ? ayahWords(ayahs[m.ayah - 1], m.surahId, m.ayah) : null), [ayahs, m.ayah, m.surahId]);
 	const nextWords = useMemo(() => (m.spot === 'link' && ayahs?.[m.ayah] ? ayahWords(ayahs[m.ayah], m.surahId, m.ayah + 1) : null), [ayahs, m.spot, m.ayah, m.surahId]);
 	const wholeAyah = m.spot === 'whole' && m.wordStart == null;
@@ -868,6 +870,11 @@ const MistakeCard = memo(function MistakeCard({ m, t, ar, fmt, ayahs, hideAnswer
 					{due ? <span className="wa-qn-pill is-due">{t.dueShort}</span> : null}
 				</span>
 				<span className="wa-qn-card-actions">
+					{onGoTo ? (
+						<button type="button" className="wa-qn-icon is-sm is-go" onClick={() => onGoTo(m.surahId, m.ayah)} aria-label={t.goToMushaf} title={t.goToMushaf}>
+							<BookOpenText size={16} />
+						</button>
+					) : null}
 					<button type="button" className="wa-qn-icon is-sm" onClick={() => onEdit(m)} aria-label={t.edit}>
 						<Pencil size={16} />
 					</button>
@@ -1176,31 +1183,24 @@ function FilterSheet({ t, value, onChange, onClose }) {
 	);
 }
 
-function SurahView({ t, ar, fmt, surahId, mistakes, onEdit, onDelete, onWarmup, onLog, onGrade, onMaster, onReopen }) {
+function useSurahViewOptions() {
 	const [opts, setOpts] = useState(() => {
 		const saved = typeof window !== 'undefined' ? readJson(LS_SURAH_VIEW, null) : null;
 		return saved && typeof saved === 'object' ? { ...DEFAULT_VIEW, ...saved } : DEFAULT_VIEW;
 	});
 	useEffect(() => writeJson(LS_SURAH_VIEW, opts), [opts]);
+	return [opts, setOpts];
+}
+
+function SurahView({ t, ar, fmt, surahId, mistakes, onEdit, onDelete, onWarmup, onLog, onGrade, onMaster, onReopen, onGoTo, opts, setOpts }) {
 	const [filterOpen, setFilterOpen] = useState(false);
 	const [masteredOpen, setMasteredOpen] = useState(false);
 	const { ayahs } = useSurahText(surahId);
 	const total = versesCountOf(surahId);
 	const view = useMemo(() => surahView(mistakes, surahId, total, opts), [mistakes, surahId, total, opts]);
 	const activeFilters = ['place', 'kind', 'status'].filter(k => opts[k] !== 'all').length + (opts.sort !== 'mushaf' ? 1 : 0);
-	const pct = view.total ? Math.round((view.mastered.length / view.total) * 100) : 0;
 	return (
 		<div className="wa-qn-page">
-			<section className="wa-qn-progress-card">
-				<div className="wa-qn-progress-top">
-					<b>{t.masteredOf(view.mastered.length, view.total, fmt.n)}</b>
-					{view.due ? <span className="wa-qn-pill is-due">{t.dueCount(view.due, fmt.n)}</span> : null}
-				</div>
-				<div className="wa-qn-progress-bar" aria-hidden="true">
-					<i style={{ inlineSize: `${pct}%` }} />
-				</div>
-			</section>
-
 			<div className="wa-qn-warm-row">
 				<button type="button" className="wa-qn-hero is-warm" onClick={onWarmup} disabled={!view.active.length}>
 					<Flame size={22} />
@@ -1218,16 +1218,14 @@ function SurahView({ t, ar, fmt, surahId, mistakes, onEdit, onDelete, onWarmup, 
 				</button>
 			</div>
 
-			<div className="wa-qn-list-bar">
-				<span className="wa-qn-muted">
-					{opts.sort !== 'mushaf' ? t.sorts[opts.sort] : t.sorts.mushaf}
-					{opts.status !== 'all' ? ` · ${t.statuses[opts.status]}` : ''}
-				</span>
-				<button type="button" className={cx('wa-qn-toggle', opts.hide && 'is-on')} onClick={() => setOpts(o => ({ ...o, hide: !o.hide }))} aria-pressed={opts.hide}>
-					{opts.hide ? <EyeOff size={16} /> : <Eye size={16} />}
-					{opts.hide ? t.answersHidden : t.answersShown}
-				</button>
-			</div>
+			{opts.sort !== 'mushaf' || opts.status !== 'all' ? (
+				<div className="wa-qn-list-bar">
+					<span className="wa-qn-muted">
+						{t.sorts[opts.sort]}
+						{opts.status !== 'all' ? ` · ${t.statuses[opts.status]}` : ''}
+					</span>
+				</div>
+			) : null}
 
 			<div className="wa-qn-list">
 				{view.active.map(m => (
@@ -1243,6 +1241,7 @@ function SurahView({ t, ar, fmt, surahId, mistakes, onEdit, onDelete, onWarmup, 
 						onDelete={onDelete}
 						onGrade={onGrade}
 						onMaster={onMaster}
+						onGoTo={onGoTo}
 					/>
 				))}
 				{!view.active.length ? (
@@ -1381,7 +1380,7 @@ function Home({ t, ar, fmt, mistakes, onReview, onOpenSurah, onBack }) {
 
 /* ───────────────────────── shell ───────────────────────── */
 
-function MistakesNotebook({ locale = 'ar', onExit, embedded = false, onInnerChange }) {
+function MistakesNotebook({ locale = 'ar', onExit, embedded = false, onInnerChange, onGoTo }) {
 	const ar = String(locale).toLowerCase().startsWith('ar');
 	const t = ar ? L.ar : L.en;
 	const fmt = useFormat(ar);
@@ -1391,6 +1390,25 @@ function MistakesNotebook({ locale = 'ar', onExit, embedded = false, onInnerChan
 	const [logger, setLogger] = useState(null);
 	const [undo, setUndo] = useState(null);
 	const scrollRef = useRef(null);
+	const [opts, setOpts] = useSurahViewOptions();
+	// The header slides up while you scroll down the cards and comes back as soon as you scroll up.
+	const [tucked, setTucked] = useState(false);
+	useEffect(() => {
+		let last = null;
+		const onScroll = e => {
+			const el = e.target === document || e.target === document.documentElement ? document.scrollingElement : e.target;
+			if (!el?.contains?.(scrollRef.current) && el !== document.scrollingElement) return;
+			const y = el.scrollTop;
+			if (last == null) last = y;
+			if (y < 40) setTucked(false);
+			else if (y > last + 6) setTucked(true);
+			else if (y < last - 6) setTucked(false);
+			if (Math.abs(y - last) > 6) last = y;
+		};
+		document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+		return () => document.removeEventListener('scroll', onScroll, { capture: true });
+	}, []);
+	useEffect(() => setTucked(false), [view.name]);
 
 	const go = useCallback(next => {
 		setView(next);
@@ -1488,7 +1506,7 @@ function MistakesNotebook({ locale = 'ar', onExit, embedded = false, onInnerChan
 	return (
 		<div className="wa-qn" dir={ar ? 'rtl' : 'ltr'} ref={scrollRef}>
 			{embedded && view.name === 'home' ? null : (
-			<header className="wa-qn-header">
+			<header className={cx('wa-qn-header', tucked && 'is-tucked')}>
 				{onExit || view.name !== 'home' ? (
 					<button type="button" className="wa-qn-icon" onClick={back} aria-label={t.back}>
 						<ArrowRight size={22} className={ar ? '' : 'wa-qn-flip'} />
@@ -1502,6 +1520,23 @@ function MistakesNotebook({ locale = 'ar', onExit, embedded = false, onInnerChan
 					<a className="wa-qn-icon" href={`/${locale}/dashboard/quran-revision`} aria-label={t.studio} title={t.studio}>
 						<BookOpenText size={20} />
 					</a>
+				) : null}
+				{view.name === 'surah' ? (
+					<button
+						type="button"
+						className={cx('wa-qn-icon', 'wa-qn-head-hide', opts.hide && 'is-on')}
+						onClick={() => setOpts(o => ({ ...o, hide: !o.hide }))}
+						aria-pressed={opts.hide}
+						aria-label={opts.hide ? t.answersHidden : t.answersShown}
+						title={opts.hide ? t.answersHidden : t.answersShown}
+					>
+						{opts.hide ? <EyeOff size={19} /> : <Eye size={19} />}
+					</button>
+				) : null}
+				{view.name !== 'review' && list != null ? (
+					<button type="button" className="wa-qn-head-log" onClick={() => openLogger()}>
+						<Plus size={17} strokeWidth={2.6} /> {t.log}
+					</button>
 				) : null}
 			</header>
 			)}
@@ -1522,12 +1557,15 @@ function MistakesNotebook({ locale = 'ar', onExit, embedded = false, onInnerChan
 					onGrade={api.grade}
 					onMaster={api.master}
 					onReopen={api.reopen}
+					onGoTo={onGoTo}
+					opts={opts}
+					setOpts={setOpts}
 				/>
 			) : (
 				<Home t={t} ar={ar} fmt={fmt} mistakes={mistakes} onReview={startReview} onOpenSurah={id => go({ name: 'surah', surahId: id })} onBack={embedded ? onExit : undefined} />
 			)}
 
-			{view.name !== 'review' && list != null ? (
+			{embedded && view.name === 'home' && list != null ? (
 				<div className="wa-qn-fab-bar">
 					<button type="button" className="wa-qn-fab" onClick={() => openLogger()}>
 						<Plus size={22} /> {t.log}
@@ -1588,6 +1626,12 @@ export default function WhatsAppQuranTab({ onExit }) {
 	const [mushafOpened, setMushafOpened] = useState(section !== 'notes');
 	const [notesInner, setNotesInner] = useState(false);
 	const [due, setDue] = useState(0);
+	// "Open in the mushaf" from a mistake card: the reader goes to that ayah
+	const [jump, setJump] = useState(null);
+	const goToAyah = useCallback((s, a) => {
+		setJump({ s, a, at: Date.now() });
+		setSection('mushaf');
+	}, []);
 
 	useEffect(() => {
 		writeJson(LS_SECTION, section);
@@ -1623,10 +1667,11 @@ export default function WhatsAppQuranTab({ onExit }) {
 						due={due}
 						active={section !== 'notes'}
 						onToggleLang={toggleLang}
+						jumpTo={jump}
 					/>
 				</div>
 			) : null}
-			{section === 'notes' ? <MistakesNotebook locale={locale} onExit={() => setSection('mushaf')} embedded onInnerChange={setNotesInner} /> : null}
+			{section === 'notes' ? <MistakesNotebook locale={locale} onExit={() => setSection('mushaf')} embedded onInnerChange={setNotesInner} onGoTo={goToAyah} /> : null}
 		</div>
 	);
 }

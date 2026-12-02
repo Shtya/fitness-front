@@ -196,3 +196,21 @@ html.dark .wl-sheet > div[tabindex='-1'] {
 		transform: none !important;
 	}
 }
+
+/*
+ * One type voice: the wallet and its popups use the same Inter as the form fields (set above),
+ * but its 900-weight figures and titles read like another font next to the regular inputs.
+ * Cap them at 800 so the page and the fields look like one family.
+ */
+html body .wl-root .font-black,
+html body .wl-sheet .font-black {
+	font-weight: 800;
+}
+html body :is(.wl-root, .wl-sheet) :is(h1, h2, h3) {
+	letter-spacing: -0.01em;
+}
+/* placeholders a size smaller than what you type */
+html body .wl-sheet :is(input, textarea)::placeholder {
+	font-size: 14px;
+	font-weight: 400;
+}

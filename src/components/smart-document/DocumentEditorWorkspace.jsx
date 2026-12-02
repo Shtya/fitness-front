@@ -177,7 +177,7 @@ export function useDocumentEditorLabels() {
  * /dashboard/super-admin/document-editor page and the WhatsApp "Documents" tab
  * (admin + super admin), so both open the same documents and history (same storage key).
  */
-export default function DocumentEditorWorkspace({ className = 'min-h-[calc(100vh-3.25rem)] px-2 py-2 sm:px-3 sm:py-3' }) {
+export default function DocumentEditorWorkspace({ className = 'min-h-[calc(100vh-3.25rem)] px-2 py-2 sm:px-3 sm:py-3', onBack = null }) {
 	const t = useTranslations('documentEditor');
 	const labels = useDocumentEditorLabels();
 
@@ -191,6 +191,7 @@ export default function DocumentEditorWorkspace({ className = 'min-h-[calc(100vh
 				toolbarEnd={<DocsTimer />}
 				// Documents live in the user's account; the browser keeps a cache for instant opens.
 				remoteSync
+				onBack={onBack}
 			/>
 		</div>
 	);

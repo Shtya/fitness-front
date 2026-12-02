@@ -315,3 +315,134 @@ html.dark .mr-pno-check,
 		transform: translateY(-50%) scale(0.4);
 	}
 }
+
+/* ───── bottom corner: today's live reading time + a red dot when this page has a mistake ───── */
+
+.mr-live-wrap {
+	position: absolute;
+	bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+	right: 10px;
+	z-index: 22;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	pointer-events: none;
+	transition: transform 0.3s cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+/* the bars are open: sit just above the bottom bar */
+.mr.is-chrome .mr-live-wrap {
+	transform: translateY(calc(-1 * var(--mr-live-lift, 96px)));
+}
+.mr-live {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 7px 2px 6px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in srgb, var(--mr-card-line) 60%, transparent);
+	background: color-mix(in srgb, var(--mr-card) 80%, transparent);
+	color: var(--mr-ink-3);
+	font: 600 10.5px/1.25 ui-sans-serif, system-ui, sans-serif;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.6;
+	transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.mr-live b {
+	font-weight: 700;
+}
+.mr-live__dot {
+	inline-size: 5px;
+	block-size: 5px;
+	border-radius: 50%;
+	background: currentColor;
+	opacity: 0.55;
+}
+.mr-live.is-running {
+	opacity: 0.95;
+	color: #1d8a4e;
+	border-color: rgb(29 138 78 / 0.4);
+}
+.mr-live.is-running .mr-live__dot {
+	opacity: 1;
+	background: #22b05f;
+	animation: mr-live-pulse 1.4s ease-in-out infinite;
+}
+@keyframes mr-live-pulse {
+	0%, 100% { box-shadow: 0 0 0 0 rgb(34 176 95 / 0.55); }
+	60% { box-shadow: 0 0 0 4px rgb(34 176 95 / 0); }
+}
+.mr-mistake-dot {
+	flex: none;
+	inline-size: 9px;
+	block-size: 9px;
+	border-radius: 50%;
+	background: #e0362c;
+	box-shadow: 0 0 0 2px var(--mr-paper), 0 0 0 3.5px rgb(224 54 44 / 0.3);
+	pointer-events: auto;
+}
+html.dark .mr-live.is-running,
+.mr[data-eye-dark] .mr-live.is-running {
+	color: #5fd894;
+	border-color: rgb(95 216 148 / 0.4);
+}
+html.dark .mr-mistake-dot,
+.mr[data-eye-dark] .mr-mistake-dot {
+	background: #ff5a4f;
+}
+
+/* ───── hide my mistakes (index): the words you got wrong are covered until tapped ───── */
+
+.mr-w.is-mistake-hidden {
+	color: transparent !important;
+	text-decoration: none !important;
+	cursor: pointer;
+	border-radius: 0.32em;
+	background:
+		repeating-linear-gradient(-45deg, color-mix(in srgb, #c0392b 22%, transparent) 0 3px, transparent 3px 7px),
+		color-mix(in srgb, #c0392b 8%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, #c0392b 28%, transparent);
+}
+.mr-w.is-mistake-hidden.is-playing {
+	background:
+		repeating-linear-gradient(-45deg, color-mix(in srgb, var(--mr-gold) 40%, transparent) 0 3px, transparent 3px 7px),
+		var(--mr-gold-soft);
+}
+.mr-hide-btn.is-on {
+	border-color: #b8322a;
+	background: #b8322a;
+	color: #fff;
+}
+
+/* ───── the ayah you jumped to from "My mistakes" glows for a moment ───── */
+
+.mr-w.is-jump {
+	border-radius: 0.3em;
+	animation: mr-jump-glow 3s ease-out both;
+}
+@keyframes mr-jump-glow {
+	0%, 55% { background: color-mix(in srgb, var(--mr-gold) 34%, transparent); }
+	100% { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mr-live-wrap { transition: none; }
+	.mr-live.is-running .mr-live__dot { animation: none; }
+	.mr-w.is-jump { animation: none; background: color-mix(in srgb, var(--mr-gold) 28%, transparent); }
+}
+
+/* the index header holds one more round button now: keep it on one line on phones */
+@media (max-width: 440px) {
+	.mr-idx-head {
+		gap: 6px;
+	}
+	.mr-idx-head .mr-eye-btn {
+		inline-size: 32px;
+		block-size: 32px;
+	}
+	.mr-idx-head .mr-time-pill {
+		block-size: 32px;
+		padding: 0 8px;
+		gap: 3px;
+		font-size: 12px;
+	}
+}

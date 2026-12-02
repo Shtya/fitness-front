@@ -17102,6 +17102,7 @@ function WhatsAppWorkspaceContent() {
 				activeTab !== 'wallet' &&
 				activeTab !== 'outfit' &&
 				activeTab !== 'quran' &&
+				activeTab !== 'documents' &&
 				activeTab !== 'adhkar' &&
 				activeTab !== 'learn' &&
 				activeTab !== 'reading' &&
@@ -22432,7 +22433,8 @@ function WhatsAppWorkspaceContent() {
 				{activeTab === 'documents' && isAdmin && (
 					<div className="wa-dk wa-secondary-pane wa-documents-pane">
 						<Suspense fallback={<WaPaneLoading label={t.loading} />}>
-							<DocumentEditorWorkspace className="wa-documents-editor" />
+							{/* Phone: the whole screen is for writing; the back arrow sits beside the title. */}
+							<DocumentEditorWorkspace className="wa-documents-editor" onBack={() => void loadTabData('chats')} />
 						</Suspense>
 					</div>
 				)}
@@ -22741,6 +22743,7 @@ function WhatsAppWorkspaceContent() {
 				activeTab !== 'wallet' &&
 				activeTab !== 'outfit' &&
 				activeTab !== 'quran' &&
+				activeTab !== 'documents' &&
 				activeTab !== 'reading' &&
 				activeTab !== 'facebook' && (
 				<MobileWhatsAppNav

@@ -5,6 +5,8 @@ import {
 	Bookmark,
 	Check,
 	Clock3,
+	ArrowLeft,
+	ArrowRight,
 	Code2,
 	Copy,
 	Eye,
@@ -169,6 +171,8 @@ export default function SmartDocumentEditor({
 	onStats,
 	// Keep the history in the signed-in user's account (database); the browser copy is a cache.
 	remoteSync = false,
+	// Phone: a back arrow before the title (the host hides its own header and tab bar).
+	onBack = null,
 }) {
 	const locale = useLocale();
 	const controlled = Boolean(doc);
@@ -238,7 +242,8 @@ export default function SmartDocumentEditor({
 						updatedAt: entry.updatedAt || Date.now(),
 					})
 					.catch(() => {
-						/* offline: the local copy is kept and the next open syncs it */
+						// offline / server down: the local copy is kept and the next sync sends it again
+						setRemoteState('offline');
 					});
 			};
 			timers.set(entry.id, { timer: setTimeout(send, REMOTE_PUSH_MS), send });
@@ -427,8 +432,35 @@ export default function SmartDocumentEditor({
 	 * back and becomes the history. The local list opened instantly; this only refines it.
 	 */
 	const [remoteState, setRemoteState] = useState('idle');
+	const [syncTick, setSyncTick] = useState(0);
+	const lastSyncRef = useRef(0);
+	useEffect(() => {
+		if (!synced) return undefined;
+		const again = (minGap) => {
+			if (Date.now() - lastSyncRef.current < minGap) return;
+			setSyncTick((n) => n + 1);
+		};
+		const onOnline = () => again(0);
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') again(15000);
+		};
+		window.addEventListener('online', onOnline);
+		document.addEventListener('visibilitychange', onVisible);
+		window.addEventListener('focus', onVisible);
+		return () => {
+			window.removeEventListener('online', onOnline);
+			document.removeEventListener('visibilitychange', onVisible);
+			window.removeEventListener('focus', onVisible);
+		};
+	}, [synced]);
+	useEffect(() => {
+		if (!synced || remoteState !== 'offline') return undefined;
+		const id = window.setInterval(() => setSyncTick((n) => n + 1), 30000);
+		return () => window.clearInterval(id);
+	}, [synced, remoteState]);
 	useEffect(() => {
 		if (!synced || !ready) return undefined;
+		lastSyncRef.current = Date.now();
 		let cancelled = false;
 		const local = readJson(historyKey, []);
 		const outgoing = Array.isArray(local) ? local.filter((h) => h && h.id && String(h.content || '').trim()) : [];
@@ -476,9 +508,9 @@ export default function SmartDocumentEditor({
 		return () => {
 			cancelled = true;
 		};
-		// Once per open (ready flips once).
+		// On open, then again when back online / back on the page / retrying a failed save.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [synced, ready]);
+	}, [synced, ready, syncTick]);
 
 	useEffect(() => {
 		try {
@@ -1104,6 +1136,11 @@ export default function SmartDocumentEditor({
 					{compactChrome ? <div className="sd-chrome-start">{toolbarStart}</div> : null}
 					{compactChrome ? null : (
 					<div className="sd-chrome-lead">
+						{onBack ? (
+							<button type="button" className="sd-tool-btn sd-back-btn" onClick={onBack} aria-label={locale === 'ar' ? 'رجوع' : 'Back'} title={locale === 'ar' ? 'رجوع' : 'Back'}>
+								{uiDir === 'rtl' ? <ArrowRight size={19} /> : <ArrowLeft size={19} />}
+							</button>
+						) : null}
 						{showHistory ? (
 						<button
 							type="button"
@@ -1155,11 +1192,6 @@ export default function SmartDocumentEditor({
 							)}
 							<span className="sd-chrome-sub" aria-live="polite">
 								<span className="sd-chrome-kind">{labels.badge || 'Document'}</span>
-								{synced && remoteState === 'offline' ? (
-									<span className="sd-sync-off" title={locale === 'ar' ? 'هيتحفظ في حسابك أول ما النت يرجع' : 'It will reach your account when you are back online'}>
-										{locale === 'ar' ? 'محفوظ على الجهاز بس' : 'Saved on this device only'}
-									</span>
-								) : null}
 								{savedFlash ? (
 									<span className="sd-saved">
 										<Check size={12} strokeWidth={2.6} aria-hidden />

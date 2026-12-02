@@ -10,7 +10,7 @@
  */
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Bookmark, Brain, Check, BookmarkPlus, BookOpenText, Clock3, Eye, Flame, Moon, Sun, MapPin, Plus, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, List, Pause, Play, Repeat, RotateCcw, RotateCw, Search, Settings2, SkipBack, SkipForward, TextSelect, Trash2, X } from 'lucide-react';
+import { ArrowRight, EyeOff, Bookmark, Brain, Check, BookmarkPlus, BookOpenText, Clock3, Eye, Flame, Moon, Sun, MapPin, Plus, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, List, Pause, Play, Repeat, RotateCcw, RotateCw, Search, Settings2, SkipBack, SkipForward, TextSelect, Trash2, X } from 'lucide-react';
 import { playableAyahUrl, prefetchAyahAudio } from '../../quran-revision/ayah-audio-cache';
 import { SURAHS, BUILTIN_RECITERS, ayahAudioUrl } from '../../quran-revision/quran-data';
 import {
@@ -32,6 +32,7 @@ import { DEFAULT_REVISE, ayahList, groupRange, inSpan, isVeiled, nextStep, pageR
 import ReviseSheet from './ReviseSheet';
 import { loadQcf, prefetchQcf, qcfFamily, qcfReady } from './qcf-fonts';
 import { BOOKMARKS_EVENT, addBookmark, bookmarksOnPage, isAutoBookmark, isFixedBookmark, pushBookmarks, readBookmarks, removeBookmark, setBookmarkPage, setListenMark, syncBookmarksFromCloud, visibleBookmarks, writeBookmarks } from './quran-bookmarks';
+import TodayReadingTimer from './TodayReadingTimer';
 import { IDLE_MS, READING_EVENT, lastDays, logReading, pushReading, readAllReading, splitDuration, streak, syncReadingFromCloud } from './reading-time';
 import { fetchQuranRevisionState } from '../../quran-revision/quran-revision-api';
 import { PAGES_READ_EVENT, pageStreak, pagesOn, readPagesRead, recentDays, syncPagesReadFromCloud, togglePageRead } from './pages-read';
@@ -126,6 +127,13 @@ const L = {
 		readMarked: (p, n, f) => `اتسجّلت صفحة ${f(p)} — النهارده ${n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتين' : `${f(n)} صفحات`}`,
 		readUnmarked: (p, f) => `اتشالت صفحة ${f(p)} من قراية النهارده`,
 		readBadge: 'قريتها النهارده',
+		pageMistake: 'الصفحة دي فيها غلطة متسجلة',
+		todayTimer: 'وقت القراية النهارده',
+		timerOn: 'بيعدّ دلوقتي',
+		timerOff: 'متوقف',
+		hideMistakes: 'خبّي أخطائي في المصحف',
+		showMistakes: 'اظهر أخطائي',
+		hidingNote: 'أخطائك مستخبية: اضغط على الكلمة عشان تكشفها',
 		readHint: 'دوس مرتين على الصفحة عشان تسجّلها إنك قريتها النهارده',
 		pagesToday: 'الصفحات اللي قريتها النهارده',
 		pagesNone: 'لسه ما سجّلتش صفحات النهارده — دوس مرتين على أي صفحة.',
@@ -230,7 +238,7 @@ const L = {
 		prev: 'الصفحة السابقة',
 		next: 'الصفحة التالية',
 		kinds: [
-			{ id: 'ayah', label: 'نسيت الآية كلها', hint: 'تتخفي، وتشتغل الآية اللي قبلها عشان تفتكرها' },
+			{ id: 'ayah', label: 'نسيت الآية كلها', hint: 'تتضاف للي هتراجعه' },
 			{ id: 'link', label: 'نسيت الربط بالآية الجاية', hint: 'أول الآية اللي بعدها' },
 			{ id: 'forgot', label: 'وقفت عند الكلمة دي', hint: 'نسيت الكلمة أو اللي بعدها', wordOnly: true },
 			{ id: 'swap', label: 'قلت كلمة بدلها', wordOnly: true },
@@ -290,6 +298,13 @@ const L = {
 		readMarked: (p, n, f) => `Page ${f(p)} logged — ${f(n)} ${n === 1 ? 'page' : 'pages'} today`,
 		readUnmarked: (p, f) => `Page ${f(p)} taken off today's log`,
 		readBadge: 'Read today',
+		pageMistake: 'This page has a recorded mistake',
+		todayTimer: 'Reading time today',
+		timerOn: 'Counting now',
+		timerOff: 'Paused',
+		hideMistakes: 'Hide my mistakes in the mushaf',
+		showMistakes: 'Show my mistakes',
+		hidingNote: 'Your mistakes are hidden: tap a word to reveal it',
 		readHint: 'Double-tap a page to log it as read today',
 		pagesToday: 'Pages you read today',
 		pagesNone: 'No pages logged today yet — double-tap any page.',
@@ -394,7 +409,7 @@ const L = {
 		prev: 'Previous page',
 		next: 'Next page',
 		kinds: [
-			{ id: 'ayah', label: 'Forgot the whole ayah', hint: 'It hides, and the ayah before it plays to help you recall' },
+			{ id: 'ayah', label: 'Forgot the whole ayah', hint: 'Added to what you review' },
 			{ id: 'link', label: 'Lost the link to the next ayah', hint: 'Start of the next ayah' },
 			{ id: 'forgot', label: 'Got stuck at this word', hint: 'Forgot it or what follows', wordOnly: true },
 			{ id: 'swap', label: 'Said another word', wordOnly: true },
@@ -437,7 +452,8 @@ function inRange(w, range) {
 
 /* ───────── one page ───────── */
 
-const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt, ar, playingKey, marks, selectedKey, onMeasure, labelNumber, fsKey, range, veil, readToday = false }) {
+const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt, ar, playingKey, marks, selectedKey, onMeasure, labelNumber, fsKey, range, veil, readToday = false, hideMarks = false, peek = '', flashKey = null }) {
+	const peeked = hideMarks ? new Set(peek.split(',').filter(Boolean)) : null;
 	const ref = useRef(null);
 	const [fit, setFit] = useState(null); // { short: 'n,n', squeeze: { n: scale } }
 	// The page's own mushaf font: words become single glyphs with the printed letter stretching.
@@ -632,6 +648,9 @@ const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt
 											playingKey === key && 'is-playing',
 											marks?.has(wk) && 'is-marked',
 											marks?.has(`${key}:ayah`) && 'is-forgot-ayah',
+											// hide-my-mistakes: the words you got wrong are covered until you tap them
+											peeked && !peeked.has(key) && (marks?.has(wk) || marks?.has(`${key}:ayah`) || (w.p <= 3 && marks?.has(`${key}:link`))) && 'is-mistake-hidden',
+											flashKey === key && 'is-jump',
 											selectedKey === wk && 'is-selected',
 											range && inRange(w, range) && 'is-range',
 											range && range.start && cmpRef(w, range.start) === 0 && 'is-range-start',
@@ -666,7 +685,27 @@ const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt
 
 const RENDER_SPAN = 2;
 
-const PageStrip = memo(function PageStrip({ page, pages, errors, ready, t, fmt, ar, playing, marks, selectedKey, onMeasure, onRetry, fsKey, range, veil, readPages = '' }) {
+const LS_HIDE_MISTAKES = 'so7ba:quran-revision:hide-mistakes:v1';
+const ayahPageCache = new Map();
+/** The mushaf page (Madani, 604) an ayah is on; falls back to its surah's first page offline. */
+function pageOfAyah(s, a) {
+	const key = `${s}:${a}`;
+	if (!ayahPageCache.has(key)) {
+		ayahPageCache.set(
+			key,
+			fetch(`https://api.quran.com/api/v4/verses/by_key/${key}?fields=page_number`)
+				.then(r => (r.ok ? r.json() : null))
+				.then(j => Number(j?.verse?.page_number) || SURAH_START_PAGES[s - 1] || 1)
+				.catch(() => {
+					ayahPageCache.delete(key);
+					return SURAH_START_PAGES[s - 1] || 1;
+				}),
+		);
+	}
+	return ayahPageCache.get(key);
+}
+
+const PageStrip = memo(function PageStrip({ page, pages, errors, ready, t, fmt, ar, playing, marks, selectedKey, onMeasure, onRetry, fsKey, range, veil, readPages = '', hideMarks = false, peek = '', flashKey = null }) {
 	const read = new Set(readPages.split(',').filter(Boolean).map(Number));
 	const slots = [];
 	for (let i = 1; i <= PAGE_COUNT; i += 1) {
@@ -684,7 +723,7 @@ const PageStrip = memo(function PageStrip({ page, pages, errors, ready, t, fmt, 
 						fmt={fmt}
 						ar={ar}
 						playingKey={d && playing && d.keys.includes(playing) ? playing : null}
-						marks={i === page ? marks : null}
+						marks={i === page || hideMarks ? marks : null}
 						selectedKey={i === page ? selectedKey : null}
 						onMeasure={onMeasure}
 						labelNumber={fmt(i)}
@@ -692,6 +731,9 @@ const PageStrip = memo(function PageStrip({ page, pages, errors, ready, t, fmt, 
 						range={range}
 						veil={veil}
 						readToday={read.has(i)}
+						hideMarks={hideMarks}
+						peek={hideMarks ? peek : ''}
+						flashKey={d && flashKey && d.keys.includes(flashKey) ? flashKey : null}
 					/>
 				) : null}
 			</section>,
@@ -795,7 +837,7 @@ function TafsirSheet({ s, a, t, ar, fmt, onClose, onPlay }) {
 
 /* ───────── reader ───────── */
 
-export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, active = true, mode = 'read', onMode, onToggleLang }) {
+export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, active = true, mode = 'read', onMode, onToggleLang, jumpTo = null }) {
 	const ar = String(locale).toLowerCase().startsWith('ar');
 	const t = ar ? L.ar : L.en;
 	const nf = useMemo(() => new Intl.NumberFormat(ar ? 'ar-EG' : 'en-US'), [ar]);
@@ -806,6 +848,28 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 	const [errors, setErrors] = useState(() => ({}));
 	const [chrome, setChrome] = useState(true);
 	const [indexOpen, setIndexOpen] = useState(false);
+	// Hide my mistakes (from the index): the words you got wrong are covered so you can test yourself.
+	const [hideMistakes, setHideMistakes] = useState(() => {
+		try {
+			return typeof window !== 'undefined' && localStorage.getItem(LS_HIDE_MISTAKES) === '1';
+		} catch {
+			return false;
+		}
+	});
+	const [peeked, setPeeked] = useState(() => new Set());
+	const toggleHideMistakes = useCallback(() => {
+		setPeeked(new Set());
+		setHideMistakes(on => {
+			try {
+				localStorage.setItem(LS_HIDE_MISTAKES, on ? '0' : '1');
+			} catch {
+				/* private mode */
+			}
+			return !on;
+		});
+	}, []);
+	// the ayah you jumped to from the log glows for a moment
+	const [flashKey, setFlashKey] = useState(null);
 	const [tafsirFor, setTafsirFor] = useState(null);
 	const [markMode, setMarkMode] = useState(false);
 	// Range: { start, end?, picking } — start word chosen from the action sheet, end word tapped next.
@@ -1057,9 +1121,20 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 	const readingRef = useRef(false);
 	const playingRef = useRef(false);
 	const flushRef = useRef(null);
+	// start of the stretch being counted now (0 = not counting): the live timer adds it to today
+	const stretchFromRef = useRef(0);
+	/** For the live timer: is the reader counting right now, and the seconds of this stretch not saved yet. */
+	const getLiveReading = useCallback(() => {
+		const from = stretchFromRef.current;
+		if (!from || document.hidden || !readingRef.current) return { running: false, pending: 0 };
+		const now = Date.now();
+		const until = playingRef.current ? now : Math.min(now, lastAct.current + IDLE_MS);
+		return { running: until >= now - 1000, pending: Math.max(0, (until - from) / 1000) };
+	}, []);
 	useEffect(() => {
 		if (!active) return undefined;
 		let from = Date.now();
+		stretchFromRef.current = from;
 		let hiddenAt = 0;
 		lastAct.current = from;
 		// Reading without a break: after 20 minutes, the rest card (if turned on).
@@ -1075,6 +1150,7 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 			// bars / a sheet were showing (or the app was away) since the last count: not reading time
 			if (document.hidden || !readingRef.current) {
 				from = now;
+				stretchFromRef.current = from;
 				return;
 			}
 			const until = playingRef.current ? now : Math.min(now, lastAct.current + IDLE_MS);
@@ -1083,6 +1159,7 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 				countRest(until - from);
 			}
 			from = now;
+			stretchFromRef.current = from;
 		};
 		flushRef.current = flush;
 		const onVis = () => {
@@ -1095,10 +1172,12 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 				countRest(until - from);
 			}
 				from = now;
+				stretchFromRef.current = from;
 				hiddenAt = now;
 				pushReading();
 			} else {
 				from = Date.now();
+				stretchFromRef.current = from;
 				// a minute or more away from the screen counts as a break
 				if (hiddenAt && from - hiddenAt > 60000) sinceBreak.current = 0;
 				lastAct.current = from;
@@ -1121,6 +1200,7 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 			flush();
 			pushReading();
 			flushRef.current = null;
+			stretchFromRef.current = 0;
 			window.clearInterval(id);
 			document.removeEventListener('visibilitychange', onVis);
 			window.removeEventListener('pointerdown', act);
@@ -1161,6 +1241,27 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 		[scrollToPage],
 	);
 
+	// Jump to an ayah (from "My mistakes"): find its page, go there, and let the ayah glow.
+	useEffect(() => {
+		if (!jumpTo?.s || !jumpTo?.a) return undefined;
+		let alive = true;
+		const key = `${jumpTo.s}:${jumpTo.a}`;
+		const known = Object.entries(pages).find(([, d]) => d?.keys?.includes(key));
+		const land = p => {
+			if (!alive) return;
+			goTo(p);
+			setFlashKey(key);
+		};
+		if (known) land(Number(known[0]));
+		else void pageOfAyah(jumpTo.s, jumpTo.a).then(land);
+		const off = window.setTimeout(() => alive && setFlashKey(null), 3200);
+		return () => {
+			alive = false;
+			window.clearTimeout(off);
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [jumpTo?.at]);
+
 	// Keyboard: ← next page, → previous page (the mushaf reads right to left).
 	useEffect(() => {
 		if (!active) return undefined;
@@ -1188,8 +1289,15 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 			window.removeEventListener('focus', refresh);
 		};
 	}, []);
+	// "surah:ayah" of every active mistake (a page with one of them shows a red dot)
+	const mistakeKeys = useMemo(() => [...new Set(mistakes.map(m => `${m.surahId}:${m.ayah}`))].sort().join(','), [mistakes]);
 	const [textTick, setTextTick] = useState(0);
 	const data = pages[page];
+	const pageHasMistake = useMemo(() => {
+		if (!data?.keys || !mistakeKeys) return false;
+		const set = new Set(mistakeKeys.split(','));
+		return data.keys.some(key => set.has(key));
+	}, [data, mistakeKeys]);
 	useEffect(() => {
 		if (!data) return;
 		const wanted = new Set(mistakes.filter(m => data.chapters.includes(m.surahId)).map(m => m.surahId));
@@ -1203,6 +1311,7 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 			if (m.wordStart == null) {
 				set.add(`${m.surahId}:${m.ayah}:end`);
 				if (m.spot === 'whole') set.add(`${m.surahId}:${m.ayah}:ayah`);
+				if (m.spot === 'link') set.add(`${m.surahId}:${m.ayah + 1}:link`);
 				return;
 			}
 			for (let i = m.wordStart; i <= (m.wordEnd ?? m.wordStart); i += 1) {
@@ -1660,7 +1769,7 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 	const onPointerDown = e => {
 		const word = e.target.closest?.('.mr-w, .mr-end');
 		press.current = { x: e.clientX, y: e.clientY, long: false, timer: 0, el: null };
-		if (word && !markMode && !range?.picking && !word.classList.contains('is-veiled')) {
+		if (word && !markMode && !range?.picking && !word.classList.contains('is-veiled') && !word.classList.contains('is-mistake-hidden')) {
 			// Instant feedback: a soft gold fill grows on the word while you hold.
 			word.classList.add('is-pressing');
 			press.current.el = word;
@@ -1694,6 +1803,11 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 			return;
 		}
 		const word = e.target.closest?.('.mr-w, .mr-end');
+		if (word?.classList.contains('is-mistake-hidden')) {
+			const key = `${word.dataset.s}:${word.dataset.a}`;
+			setPeeked(prev => new Set(prev).add(key));
+			return;
+		}
 		if (word?.classList.contains('is-veiled')) {
 			const key = `${word.dataset.s}:${word.dataset.a}`;
 			setRevealed(prev => new Set(prev).add(key));
@@ -1794,7 +1908,6 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 		}
 		const saved = saveNewMistake(fields);
 		if (saved) setToast({ ids: [saved.id], at: Date.now() });
-		if (kind === 'ayah') startRecall(m.s, m.a);
 	};
 
 	/** Hide the forgotten ayah and recite the one before it, once, so you can carry on from memory. */
@@ -1828,13 +1941,15 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 
 	return (
 		<div
-			className={cx('mr', chrome && 'is-chrome', markMode && 'is-marking', eye.bold && 'is-bold')}
+			className={cx('mr', chrome && 'is-chrome', markMode && 'is-marking', eye.bold && 'is-bold', hideMistakes && 'is-hiding-mistakes')}
 			data-eye={eyeTheme !== 'paper' ? eyeTheme : undefined}
 			data-eye-dark={DARK_THEMES.has(eyeTheme) ? '' : undefined}
 			ref={rootRef}
 			dir={ar ? 'rtl' : 'ltr'}
 			style={sizing ? { '--mr-fs': `${sizing.fs}px`, '--mr-lh': `${sizing.lineH}px`, '--mr-pw': `${sizing.pageW}px` } : undefined}
 		>
+			{/* today's reading time, live: always in the top corner */}
+			<TodayReadingTimer t={t} getLive={getLiveReading} mistake={pageHasMistake} />
 			<div
 				className="mr-pager"
 				ref={pagerRef}
@@ -1863,6 +1978,9 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 					range={range}
 					veil={veil}
 					readPages={pagesOn(readLog, dayKey(Date.now())).map(x => x.page).join(',')}
+					hideMarks={hideMistakes}
+					peek={[...peeked].join(',')}
+					flashKey={flashKey}
 				/>
 			</div>
 
@@ -2263,6 +2381,8 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 
 			{indexOpen ? (
 				<IndexSheet
+					hideMistakes={hideMistakes}
+					onHideMistakes={toggleHideMistakes}
 					onToggleLang={onToggleLang}
 					eye={eye}
 					eyeTheme={eyeTheme}
@@ -2735,7 +2855,7 @@ function BookmarkRow({ t, fmt, ar, page, bookmarks, onChange, onGo, onListen }) 
 
 /* ───────── index ───────── */
 
-function IndexSheet({ t, ar, fmt, page, onClose, onGo, onListen, onToggleLang, bookmarks = [], onBookmarks, eye, eyeTheme, onEye, readLog = {} }) {
+function IndexSheet({ t, ar, fmt, page, onClose, onGo, onListen, onToggleLang, bookmarks = [], onBookmarks, eye, eyeTheme, onEye, readLog = {}, hideMistakes = false, onHideMistakes }) {
 	const [panel, setPanel] = useState(null); // 'time' | 'eye'
 	const timeOpen = panel === 'time';
 	const togglePanel = id => setPanel(p => (p === id ? null : id));
@@ -2783,6 +2903,18 @@ function IndexSheet({ t, ar, fmt, page, onClose, onGo, onListen, onToggleLang, b
 						<Clock3 size={15} strokeWidth={2.3} />
 						<span>{durText(today, t, fmt)}</span>
 					</button>
+					{onHideMistakes ? (
+						<button
+							type="button"
+							className={cx('mr-eye-btn', 'mr-hide-btn', hideMistakes && 'is-on')}
+							onClick={onHideMistakes}
+							aria-pressed={hideMistakes}
+							aria-label={hideMistakes ? t.showMistakes : t.hideMistakes}
+							title={hideMistakes ? t.showMistakes : t.hideMistakes}
+						>
+							<EyeOff size={17} strokeWidth={2.2} />
+						</button>
+					) : null}
 					{eye ? (
 						<button
 							type="button"

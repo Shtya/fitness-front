@@ -366,3 +366,233 @@ html.dark .wa-qn-mastered-head {
 .wa-qn-float-back:active {
 	transform: scale(0.92);
 }
+
+/* ───── compact mistake cards: more of them on screen ───── */
+
+.wa-qr .wa-qn-list {
+	gap: 8px;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+	align-items: start;
+}
+.wa-qr .wa-qn-card {
+	gap: 4px;
+	padding: 8px 11px 7px;
+	contain-intrinsic-size: auto 120px;
+}
+.wa-qr .wa-qn-card-head {
+	gap: 6px;
+}
+.wa-qr .wa-qn-card .wa-qn-ayah-no {
+	min-inline-size: 24px;
+	block-size: 24px;
+	padding: 0 4px;
+	border-width: 1.25px;
+	font-size: 11px;
+}
+.wa-qr .wa-qn-card .wa-qn-card-tags {
+	gap: 4px;
+}
+.wa-qr .wa-qn-card .wa-qn-pill {
+	min-block-size: 20px;
+	padding: 0 7px;
+	font-size: 10.5px;
+}
+.wa-qr .wa-qn-card .wa-qn-icon.is-sm {
+	inline-size: 28px;
+	block-size: 28px;
+}
+.wa-qr .wa-qn-card .wa-qn-icon.is-sm svg {
+	width: 14px;
+	height: 14px;
+}
+/* open this ayah in the mushaf */
+.wa-qr .wa-qn-card .wa-qn-icon.is-go {
+	background: color-mix(in srgb, var(--qx-accent, #1f4d36) 10%, transparent);
+	color: var(--qx-accent, #1f4d36);
+}
+html.dark .wa-qr .wa-qn-card .wa-qn-icon.is-go {
+	color: #7fd4a4;
+	background: rgb(127 212 164 / 0.12);
+}
+.wa-qr .wa-qn-card .wa-qn-quran.is-sm {
+	font-size: 17.5px;
+	line-height: 1.85;
+}
+.wa-qr .wa-qn-card .wa-qn-quran.is-cue.is-sm {
+	font-size: 15px;
+	line-height: 1.7;
+}
+.wa-qr .wa-qn-card .wa-qn-card-note {
+	font-size: 12px;
+}
+.wa-qr .wa-qn-card .wa-qn-tap {
+	min-block-size: 30px;
+	gap: 5px;
+	border-radius: 9px;
+	font-size: 11.5px;
+}
+.wa-qr .wa-qn-card .wa-qn-tap svg {
+	width: 14px;
+	height: 14px;
+}
+.wa-qr .wa-qn-card .wa-qn-card-acts {
+	gap: 6px;
+}
+.wa-qr .wa-qn-card .wa-qn-act {
+	min-block-size: 32px;
+	padding: 0 8px;
+	gap: 4px;
+	border-radius: 9px;
+	font-size: 12px;
+}
+.wa-qr .wa-qn-card .wa-qn-act svg {
+	width: 14px;
+	height: 14px;
+}
+.wa-qr .wa-qn-card .wa-qn-act.is-icon {
+	inline-size: 32px;
+}
+.wa-qr .wa-qn-card .wa-qn-card-foot {
+	gap: 8px;
+	font-size: 11px;
+}
+.wa-qr .wa-qn-card .wa-qn-meter i {
+	inline-size: 9px;
+	block-size: 4px;
+}
+/* the reveal / grade buttons and the progress meter share one row */
+.wa-qr .wa-qn-card {
+	grid-template-columns: minmax(0, 1fr) auto;
+	column-gap: 10px;
+}
+.wa-qr .wa-qn-card > * {
+	grid-column: 1 / -1;
+}
+.wa-qr .wa-qn-card > .wa-qn-tap,
+.wa-qr .wa-qn-card > .wa-qn-card-acts {
+	grid-column: 1;
+}
+.wa-qr .wa-qn-card > .wa-qn-card-foot {
+	grid-column: 2;
+	display: grid;
+	justify-items: end;
+	align-content: center;
+	gap: 3px;
+	font-size: 10.5px;
+	line-height: 1.2;
+}
+.wa-qr .wa-qn-card > .wa-qn-card-foot .wa-qn-push {
+	margin: 0;
+}
+
+/* ───── header: log a mistake + hide answers live here; it tucks away while scrolling down ───── */
+
+.wa-qn-header {
+	transition: transform 0.28s cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+.wa-qn-header.is-tucked {
+	transform: translateY(-105%);
+}
+.wa-qn-head-hide {
+	inline-size: 36px;
+	block-size: 36px;
+	border: 1px solid var(--qx-line-2, var(--wa-ui-border));
+	background: var(--wa-ui-surface);
+	color: var(--wa-ui-text-2);
+}
+.wa-qn-head-hide.is-on {
+	border-color: var(--qx-accent, #1f4d36);
+	background: var(--qx-accent, #1f4d36);
+	color: #fff;
+}
+.wa-qn-head-log {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	flex: none;
+	min-block-size: 36px;
+	padding: 0 13px 0 12px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--qx-accent, var(--wa-ui-accent));
+	color: var(--qx-on-accent, #fff) !important;
+	font-size: 13px;
+	font-weight: 800;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: 0 0 0 2px var(--wa-ui-surface), 0 0 0 3px color-mix(in srgb, var(--qx-gold, #a3802f) 70%, transparent);
+	transition: transform 0.12s;
+}
+.wa-qn-head-log:active {
+	transform: scale(0.96);
+}
+/* nothing floats over the last card any more */
+.wa-qr .wa-qn-header ~ .wa-qn-page {
+	padding-block-end: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ───── warm-up: a slimmer row, the "more" button a small square ───── */
+
+.wa-qr .wa-qn-warm-row {
+	gap: 6px;
+	align-items: center;
+}
+.wa-qr .wa-qn-warm-row .wa-qn-hero.is-warm {
+	gap: 10px;
+	padding: 8px 12px;
+	border-radius: 14px;
+}
+.wa-qr .wa-qn-warm-row .wa-qn-hero.is-warm > svg {
+	width: 18px;
+	height: 18px;
+}
+.wa-qr .wa-qn-warm-row .wa-qn-hero.is-warm b {
+	font-size: 13.5px;
+}
+.wa-qr .wa-qn-warm-row .wa-qn-hero.is-warm small {
+	font-size: 11px;
+}
+.wa-qr .wa-qn-more {
+	inline-size: 40px;
+	block-size: 40px;
+	border-width: 1px;
+	border-radius: 12px;
+}
+.wa-qr .wa-qn-more svg {
+	width: 18px;
+	height: 18px;
+}
+.wa-qr .wa-qn-more-badge {
+	inset-block-start: -5px;
+	inset-inline-end: -5px;
+	min-inline-size: 16px;
+	block-size: 16px;
+	font-size: 9.5px;
+}
+
+/* ───── card tags on one line: scroll sideways when they do not fit ───── */
+
+.wa-qr .wa-qn-card .wa-qn-card-tags {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+	-webkit-mask-image: linear-gradient(to left, #000 calc(100% - 14px), transparent);
+	mask-image: linear-gradient(to left, #000 calc(100% - 14px), transparent);
+}
+[dir='ltr'] .wa-qr .wa-qn-card .wa-qn-card-tags,
+.wa-qr[dir='ltr'] .wa-qn-card .wa-qn-card-tags {
+	-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+	mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+}
+.wa-qr .wa-qn-card .wa-qn-card-tags::-webkit-scrollbar {
+	display: none;
+}
+.wa-qr .wa-qn-card .wa-qn-card-tags .wa-qn-pill {
+	flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.wa-qn-header {
+		transition: none;
+	}
+}
