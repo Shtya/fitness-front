@@ -844,11 +844,10 @@ const MistakeCard = memo(function MistakeCard({ m, t, ar, fmt, ayahs, hideAnswer
 	const words = useMemo(() => (ayahs?.[m.ayah - 1] ? ayahWords(ayahs[m.ayah - 1], m.surahId, m.ayah) : null), [ayahs, m.ayah, m.surahId]);
 	const nextWords = useMemo(() => (m.spot === 'link' && ayahs?.[m.ayah] ? ayahWords(ayahs[m.ayah], m.surahId, m.ayah + 1) : null), [ayahs, m.spot, m.ayah, m.surahId]);
 	const wholeAyah = m.spot === 'whole' && m.wordStart == null;
-	const prevTail = useMemo(() => {
+	// A whole ayah forgotten: the whole ayah before it, so you start there and carry on into this one.
+	const prevAyah = useMemo(() => {
 		if (!wholeAyah || !ayahs || m.ayah < 2) return null;
-		return ayahWords(ayahs[m.ayah - 2], m.surahId, m.ayah - 1)
-			.filter(x => !x.hidden)
-			.slice(-6);
+		return ayahWords(ayahs[m.ayah - 2], m.surahId, m.ayah - 1).filter(x => !x.hidden);
 	}, [wholeAyah, ayahs, m.ayah, m.surahId]);
 	// Practice: the part you got wrong stays hidden until you have recited it yourself.
 	const [revealed, setRevealed] = useState(!hideAnswer);
@@ -859,7 +858,6 @@ const MistakeCard = memo(function MistakeCard({ m, t, ar, fmt, ayahs, hideAnswer
 	const hideMain = words && !isLink ? maskFor(m, words) : null;
 	const hideNext = isLink ? maskFor(m, nextWords) : null;
 	const hi = m.wordStart != null ? { from: m.wordStart, to: m.wordEnd ?? m.wordStart } : hideMain;
-	const due = m.dueAt <= Date.now();
 	return (
 		<article className={cx('wa-qn-card', m.lapses > 1 && 'is-weak', !revealed && 'is-hidden')}>
 			<header className="wa-qn-card-head">
@@ -867,7 +865,6 @@ const MistakeCard = memo(function MistakeCard({ m, t, ar, fmt, ayahs, hideAnswer
 				<span className="wa-qn-card-tags">
 					<span className={cx('wa-qn-pill', `kind-${m.kind}`)}>{wholeAyah && m.kind === 'forgot' ? t.forgotAyah : t.kinds[m.kind]}</span>
 					{!wholeAyah ? <span className="wa-qn-pill is-muted">{t.spots[spot]}</span> : null}
-					{due ? <span className="wa-qn-pill is-due">{t.dueShort}</span> : null}
 				</span>
 				<span className="wa-qn-card-actions">
 					{onGoTo ? (
@@ -883,7 +880,16 @@ const MistakeCard = memo(function MistakeCard({ m, t, ar, fmt, ayahs, hideAnswer
 					</button>
 				</span>
 			</header>
-			{prevTail?.length ? <p className="wa-qn-quran wa-quran-face is-cue is-sm" dir="rtl">… {prevTail.map(w => w.w).join(' ')}</p> : null}
+			{prevAyah?.length ? (
+				<div className="wa-qn-card-prev">
+					<span className="wa-qn-prev-label">
+						{t.startFromPrev} ({fmt.n(m.ayah - 1)})
+					</span>
+					<p className="wa-qn-quran wa-quran-face is-prev is-sm" dir="rtl">
+						{prevAyah.map(w => w.w).join(' ')}
+					</p>
+				</div>
+			) : null}
 			{words ? (
 				<button
 					type="button"

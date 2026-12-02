@@ -124,6 +124,16 @@ export default async function RootLayout({ children, params }) {
               "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__so7baInstallPrompt=e;window.dispatchEvent(new Event('so7ba:installprompt'));});",
           }}
         />
+        {/* Blank-screen guard: when the app is reopened after being swiped away, a page whose
+            scripts never start (an old saved copy, a stalled load) stays white. If React has not
+            come alive after 9 s while the page is on screen, reload once from the network
+            (__fresh tells the service worker to wait for it). Once per 2 minutes at most. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){var K='so7ba:revived',W=9000;function check(){if(window.__so7baReady||document.visibilityState!=='visible')return;try{var last=+sessionStorage.getItem(K)||0;if(Date.now()-last<120000)return;sessionStorage.setItem(K,String(Date.now()));}catch(e){}var u=new URL(location.href);u.searchParams.set('__fresh',String(Date.now()));location.replace(u.toString());}var t=setTimeout(check,W);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&!window.__so7baReady){clearTimeout(t);t=setTimeout(check,W);}});})();",
+          }}
+        />
       </head>
 
       <body className={`bg-[#fff] scroll ${arabicFont.variable} ${dmSans.variable} ${openSans.variable} ${spaceGrotesk.variable} ${robotoMono.variable} ${inter.variable}`}>

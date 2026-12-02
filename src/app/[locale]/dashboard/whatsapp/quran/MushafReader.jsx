@@ -950,7 +950,7 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 	const sizing = useMemo(() => {
 		const { w, h } = box;
 		if (!w || !h) return null;
-		const padTop = 14;
+		const padTop = 30; // the timer + mistake dot sit in this strip, above the first line
 		const padBottom = 30; // page number
 		const lineH = Math.max(18, (h - padTop - padBottom) / 15.2);
 		const pageW = Math.min(w - 20, Math.max(280, (h - padTop - padBottom) * 0.7));

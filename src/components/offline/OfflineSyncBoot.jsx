@@ -12,6 +12,17 @@ import { registerOfflineSenders } from '@/lib/offline/senders';
  */
 export default function OfflineSyncBoot() {
 	useEffect(() => {
+		// The page came alive: the blank-screen guard in the root layout stands down.
+		window.__so7baReady = true;
+		try {
+			const url = new URL(window.location.href);
+			if (url.searchParams.has('__fresh')) {
+				url.searchParams.delete('__fresh');
+				window.history.replaceState(window.history.state, '', url.toString());
+			}
+		} catch {
+			/* keep the address as it is */
+		}
 		registerServiceWorker();
 		registerOfflineSenders();
 		startOutbox();

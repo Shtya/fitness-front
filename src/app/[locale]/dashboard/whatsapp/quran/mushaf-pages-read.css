@@ -316,22 +316,22 @@ html.dark .mr-pno-check,
 	}
 }
 
-/* ───── bottom corner: today's live reading time + a red dot when this page has a mistake ───── */
+/* ───── top-right corner: today's live reading time + a red dot when this page has a mistake ───── */
 
 .mr-live-wrap {
 	position: absolute;
-	bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+	top: calc(5px + env(safe-area-inset-top, 0px));
 	right: 10px;
 	z-index: 22;
 	display: flex;
 	align-items: center;
 	gap: 6px;
 	pointer-events: none;
-	transition: transform 0.3s cubic-bezier(0.2, 0.85, 0.25, 1);
+	transition: opacity 0.2s ease;
 }
-/* the bars are open: sit just above the bottom bar */
+/* the bars are open (counting is paused then): the top bar has the corner */
 .mr.is-chrome .mr-live-wrap {
-	transform: translateY(calc(-1 * var(--mr-live-lift, 96px)));
+	opacity: 0;
 }
 .mr-live {
 	display: inline-flex;
@@ -445,4 +445,9 @@ html.dark .mr-mistake-dot,
 		gap: 3px;
 		font-size: 12px;
 	}
+}
+
+/* room above the first line for the corner group, so it never sits on the text */
+.mr .mr-page {
+	padding-block-start: calc(30px + env(safe-area-inset-top, 0px));
 }

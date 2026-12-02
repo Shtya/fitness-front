@@ -82,6 +82,16 @@ function readUserCookie(req) {
 export default function middleware(req) {
   const { nextUrl } = req;
   const pathname = nextUrl.pathname;
+
+  // The installed app (manifest start_url /open?source=pwa) must open with a page, not a 307:
+  // on iPhone a redirected start page through the service worker could leave the app on a blank
+  // screen with Safari's back / share bar. iOS keeps the start address it was installed with, so
+  // answer /open itself (Arabic, like the default redirect) instead of changing the manifest.
+  if (normalize(pathname) === '/open') {
+    const url = nextUrl.clone();
+    url.pathname = '/ar/open';
+    return NextResponse.rewrite(url);
+  }
   const currentLocale = getLocaleFromPath(pathname) || 'ar';
 
   // Always remove locale before checks to avoid loops

@@ -266,12 +266,15 @@ async function handleNavigation(event) {
 		return response;
 	});
 
+	// A reload asked for a fresh page (the blank-screen guard adds ?__fresh=…): wait for the
+	// network instead of answering from the saved copy after a few seconds.
+	const fresh = new URL(request.url).searchParams.has('__fresh');
 	const saved = await savedPage(request.url);
-	if (!saved) {
+	if (!saved || fresh) {
 		try {
 			return await network;
 		} catch {
-			return offlineResponse(request.url);
+			return saved || offlineResponse(request.url);
 		}
 	}
 	// A saved copy exists: give the network a few seconds (slow mobile data), then use the copy.
