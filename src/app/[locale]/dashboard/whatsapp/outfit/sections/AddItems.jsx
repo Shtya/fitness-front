@@ -10,6 +10,8 @@ import { findDuplicates } from '../engine/planner.js';
 import { newId } from '../outfit-ui.js';
 import { useOutfit } from '../OutfitContext.jsx';
 import { analyzePhoto } from '../wardrobe/ai-client.js';
+import { SHAPE_VERSION } from '../wardrobe/shape-backfill.js';
+import { classifyOnDevice } from '../wardrobe/garment-ai.js';
 import { putImages, putItem, useKv } from '../wardrobe/db.js';
 import { preparePhoto, runQueue } from '../wardrobe/photo.js';
 import { ItemImage, Sheet } from '../ui/primitives.jsx';
@@ -21,11 +23,16 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 function draftFromAnalysis(prepared, analysis) {
 	const pixelHex = prepared?.colors?.[0]?.hex || null;
 	const colorChoice = reconcileColor(analysis?.primaryHex, pixelHex);
-	const sub = analysis?.subcategory || 'tshirt';
+	// No AI answer: the on-device photo reader (shirt, hoodie, half-zip, shoes…), else the outline.
+	const onDevice = prepared?.clip && prepared.clip.confidence >= 0.3 ? prepared.clip : null;
+	const shape = !analysis?.category && !analysis?.subcategory ? onDevice || prepared?.shape : null;
+	const sub = analysis?.subcategory || shape?.subcategory || 'tshirt';
 	return {
 		id: newId('item'),
 		createdAt: Date.now(),
-		category: analysis?.category || SUBCATEGORIES[sub]?.category || 'top',
+		category: analysis?.category || shape?.category || SUBCATEGORIES[sub]?.category || 'top',
+		shapeChecked: Boolean(shape),
+		...(shape ? { shapeVersion: SHAPE_VERSION, shapeAuto: `${shape.category}/${sub}` } : {}),
 		subcategory: sub,
 		colors: {
 			primary: { hex: colorChoice.hex || '#808080' },
@@ -43,7 +50,7 @@ function draftFromAnalysis(prepared, analysis) {
 		seasons: analysis?.seasons || [],
 		styleTags: analysis?.styleTags || [],
 		details: analysis?.details || [],
-		confidence: analysis?.confidence || { category: 0, subcategory: 0, pattern: 0.5, fabric: 0.3, fit: 0.4, formality: 0.4, seasons: 0.3, color: pixelHex ? 0.8 : 0 },
+		confidence: analysis?.confidence || { category: shape?.confidence || 0, subcategory: shape ? shape.confidence * 0.7 : 0, pattern: 0.5, fabric: 0.3, fit: 0.4, formality: 0.4, seasons: 0.3, color: pixelHex ? 0.8 : 0 },
 		aiTagged: Boolean(analysis),
 		status: 'clean',
 		timesWorn: 0,
@@ -110,6 +117,8 @@ function CameraShot({ onShot, t }) {
 export default function AddItems({ open, onClose }) {
 	const t = useTranslations('outfitMatcher');
 	const { locale, items, colorBlind, prefs, setPrefs } = useOutfit();
+	const itemsRef = useRef(items);
+	itemsRef.current = items;
 	const [consent, setConsent] = useKv('aiConsent', null);
 	const [stage, setStage] = useState('choose'); // choose | camera | queue | review
 	const [queue, setQueue] = useState([]); // { key, file, status, prepared, draft, error }
@@ -136,6 +145,7 @@ export default function AddItems({ open, onClose }) {
 			if (files.length > MAX_FILES) toast(t('add.tooMany', { max: MAX_FILES }));
 			setQueue(entries);
 			setStage('queue');
+			let savedCount = 0;
 			await runQueue(
 				entries.filter(entry => entry.status === 'waiting'),
 				async entry => {
@@ -154,15 +164,43 @@ export default function AddItems({ open, onClose }) {
 								update(entry.key, { aiError: error.code || 'ai_failed' });
 							}
 						}
-						update(entry.key, { status: 'ready', prepared, draft: draftFromAnalysis(prepared, analysis) });
+						if (!analysis?.category) {
+							update(entry.key, { status: 'analyzing', prepared });
+							prepared.clip = await classifyOnDevice(prepared.medium);
+						}
+						const draft = draftFromAnalysis(prepared, analysis);
+						// Saved straight away (no approve / next for every photo): edit any piece later.
+						if (analysis?.isClothing === false) {
+							update(entry.key, { status: 'skipped', prepared, draft, notClothing: true });
+							return;
+						}
+						// the very same photo again: keep the one already in the closet
+						if (prepared.sha && itemsRef.current.some(item => item.sha && item.sha === prepared.sha)) {
+							update(entry.key, { status: 'skipped', prepared, draft, duplicate: true });
+							return;
+						}
+						const { colorCandidates, ...item } = draft;
+						void colorCandidates;
+						try {
+							await putImages(item.id, { thumb: prepared.thumb, medium: prepared.medium });
+							await putItem(item);
+							savedCount += 1;
+							update(entry.key, { status: 'saved', prepared, draft: item });
+						} catch {
+							update(entry.key, { status: 'error', error: 'storage' });
+						}
 					} catch {
 						update(entry.key, { status: 'error', error: 'unreadable' });
 					}
 				},
 				3,
 			);
+			if (savedCount) {
+				toast.success(t('add.savedAll', { count: savedCount }));
+				onClose();
+			}
 		},
-		[locale, t, update],
+		[locale, onClose, t, update],
 	);
 
 	const start = files => {
@@ -236,9 +274,9 @@ export default function AddItems({ open, onClose }) {
 							</button>
 						</div>
 					) : stage === 'queue' ? (
-						<button type="button" className="wa-of-btn wa-of-btn-primary wa-of-btn-block" disabled={!ready.length} onClick={() => setStage('review')}>
+						<button type="button" className="wa-of-btn wa-of-btn-primary wa-of-btn-block" disabled={busy} onClick={onClose}>
 							{busy ? <Loader2 size={18} className="wa-of-spin" aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
-							{t('add.reviewCount', { count: ready.length })}
+							{busy ? t('add.savingAll') : t('common.close')}
 						</button>
 					) : null
 				}
@@ -289,6 +327,7 @@ export default function AddItems({ open, onClose }) {
 									<span className="wa-of-queue-name">{entry.file?.name || t('add.manual')}</span>
 									<span className="wa-of-muted">
 										{t(`add.status.${entry.status}`)}
+										{entry.duplicate ? ` · ${t('add.duplicatePhoto')}` : entry.notClothing ? ` · ${t('add.notClothingShort')}` : ''}
 										{entry.aiError ? ` · ${t(`add.aiErrors.${entry.aiError in AI_ERRORS ? entry.aiError : 'ai_failed'}`)}` : ''}
 									</span>
 									<span className="wa-of-progress" data-step={entry.status} aria-hidden="true" />

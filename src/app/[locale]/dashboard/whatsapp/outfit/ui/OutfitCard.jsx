@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { AlertTriangle, Check, Eye, Send, Share2, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { AlertTriangle, Check, Eye, Layers, LayoutGrid, Send, Share2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { SUBCATEGORIES } from '../config/outfit-config.js';
 import { itemHex, outfitItemList } from '../engine/stylist.js';
 import { colorName } from '../outfit-ui.js';
 import { ItemImage, ScoreRing } from './primitives.jsx';
+import CutoutImage from './CutoutImage.jsx';
 
 /** Turns engine explanations ({ key, params }) into localised sentences. */
 export function useExplain(locale) {
@@ -50,15 +51,49 @@ export default function OutfitCard({ outfit, locale, colorBlind, onWear, worn, o
 	const pieces = outfitItemList(outfit);
 	const main = pieces.filter(piece => ['outerwear', 'onepiece', 'top', 'bottom', 'shoes'].includes(piece.category));
 	const extras = pieces.filter(piece => !main.includes(piece));
+	// Flip the photos over to see the outfit put together (layer, top, trousers, shoes stacked).
+	const [flipped, setFlipped] = useState(false);
+	const [built, setBuilt] = useState(false); // the stacked side is made on the first flip
+	const stack = ['outerwear', 'onepiece', 'top', 'bottom', 'shoes'].map(cat => main.find(piece => piece.category === cat)).filter(Boolean);
 	return (
 		<article className="wa-of-ocard" data-compact={compact || undefined}>
-			<div className="wa-of-ocard-collage" data-count={Math.min(main.length, 4)}>
-				{main.slice(0, 4).map(piece => (
-					<figure key={piece.id} className="wa-of-ocard-piece">
-						<ItemImage item={piece} colorBlind={colorBlind} />
-						<figcaption>{nameOf(piece)}</figcaption>
-					</figure>
-				))}
+			<div className="wa-of-ocard-flip" data-flipped={flipped || undefined}>
+				<div className="wa-of-ocard-flip-inner">
+					<div className="wa-of-ocard-face is-front" aria-hidden={flipped || undefined}>
+						<div className="wa-of-ocard-collage" data-count={Math.min(main.length, 4)}>
+							{main.slice(0, 4).map(piece => (
+								<figure key={piece.id} className="wa-of-ocard-piece">
+									<ItemImage item={piece} colorBlind={colorBlind} />
+									<figcaption>{nameOf(piece)}</figcaption>
+								</figure>
+							))}
+						</div>
+					</div>
+					<div className="wa-of-ocard-face is-back" aria-hidden={!flipped || undefined}>
+						{built ? (
+							<div className="wa-of-ocard-stack">
+								{stack.map(piece => (
+									<div key={piece.id} className="wa-of-ocard-stack-slot" data-slot={piece.category} title={nameOf(piece)}>
+										<CutoutImage item={piece} colorBlind={colorBlind} />
+									</div>
+								))}
+							</div>
+						) : null}
+					</div>
+				</div>
+				<button
+					type="button"
+					className="wa-of-ocard-flipbtn"
+					aria-pressed={flipped}
+					onClick={() => {
+						setBuilt(true);
+						setFlipped(v => !v);
+					}}
+					title={flipped ? t('stylist.showPieces') : t('stylist.showTogether')}
+				>
+					{flipped ? <LayoutGrid size={15} aria-hidden="true" /> : <Layers size={15} aria-hidden="true" />}
+					<span>{flipped ? t('stylist.showPieces') : t('stylist.showTogether')}</span>
+				</button>
 			</div>
 			<div className="wa-of-ocard-body">
 				<div className="wa-of-ocard-head">

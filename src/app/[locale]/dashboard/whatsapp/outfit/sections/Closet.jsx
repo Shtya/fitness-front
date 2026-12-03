@@ -3,14 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import toast from 'react-hot-toast';
-import { Archive, BarChart3, Check, Download, Eye, Heart, MoreHorizontal, Plus, Scissors, Search, Shirt, SlidersHorizontal, Trash2, Upload, WashingMachine } from 'lucide-react';
+import { Archive, BarChart3, Bot, Check, Download, Loader2, Eye, Heart, MoreHorizontal, Plus, Scissors, Search, Shirt, SlidersHorizontal, Trash2, Upload, WashingMachine } from 'lucide-react';
 import { ITEM_FITS, ITEM_STATUSES, PATTERNS, SEASONS } from '../config/outfit-config.js';
 import { describeColor } from '../engine/color.js';
 import { costPerWear, markWashed, markWorn, overDuplicated, wardrobeStats } from '../engine/planner.js';
 import { goesBestWith, itemHex, versatility } from '../engine/stylist.js';
 import { colorName } from '../outfit-ui.js';
 import { useOutfit } from '../OutfitContext.jsx';
-import { deleteItem, exportWardrobe, imageUrl, importWardrobe, putItem } from '../wardrobe/db.js';
+import { deleteItem, exportWardrobe, imageUrl, importWardrobe, putItem, useKv } from '../wardrobe/db.js';
+import { recheckWithAi } from '../wardrobe/shape-backfill.js';
 import { Chips, EmptyState, ItemImage, ScoreRing, Sheet, Swatch } from '../ui/primitives.jsx';
 import AddItems from './AddItems.jsx';
 import ItemEditor from './ItemEditor.jsx';
@@ -38,6 +39,41 @@ export default function Closet() {
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [adding, setAdding] = useState(false);
 	const [openId, setOpenId] = useState(null);
+	// Delete from the card: the first tap arms the button, the second deletes (3 s to change your mind).
+	const [armedId, setArmedId] = useState(null);
+	useEffect(() => {
+		if (!armedId) return undefined;
+		const id = window.setTimeout(() => setArmedId(null), 3000);
+		return () => window.clearTimeout(id);
+	}, [armedId]);
+	const [deleteAllOpen, setDeleteAllOpen] = useState(false);
+	// The AI photo check for pieces it never read (tells shirts, sweaters and polos apart).
+	const [aiConsent] = useKv('aiConsent', null);
+	const [aiRun, setAiRun] = useState(null); // { done, total }
+	const unreadByAi = items.filter(item => !item.aiTagged && !item.noPhoto).length;
+	const runAiRecheck = async () => {
+		setMenuOpen(false);
+		if (aiConsent !== 'granted') {
+			toast(t('closet.aiAllowFirst'));
+			return;
+		}
+		setAiRun({ done: 0, total: unreadByAi });
+		const result = await recheckWithAi(items, locale, (done, total) => setAiRun({ done, total }));
+		setAiRun(null);
+		if (result.error) toast.error(`${t('closet.aiRecheckStopped', { done: result.done, total: result.total })} · ${t(`add.aiErrors.${result.error}`)}`);
+		else toast.success(t('closet.aiRecheckDone', { count: result.changed }));
+	};
+	const [deletingAll, setDeletingAll] = useState(false);
+	const deleteAll = async () => {
+		setDeletingAll(true);
+		try {
+			for (const item of [...items]) await deleteItem(item.id);
+			toast.success(t('closet.deletedAll'));
+			setDeleteAllOpen(false);
+		} finally {
+			setDeletingAll(false);
+		}
+	};
 	const [limit, setLimit] = useState(PAGE);
 	const sentinel = useRef(null);
 	const importRef = useRef(null);
@@ -157,6 +193,12 @@ export default function Closet() {
 							<button type="button" role="menuitem" onClick={() => { setMenuOpen(false); importRef.current?.click(); }}>
 								<Upload size={16} aria-hidden="true" /> {t('closet.import')}
 							</button>
+							<button type="button" role="menuitem" disabled={!unreadByAi || Boolean(aiRun)} onClick={() => void runAiRecheck()}>
+								<Bot size={16} aria-hidden="true" /> {t('closet.aiRecheck', { count: unreadByAi })}
+							</button>
+							<button type="button" role="menuitem" className="wa-of-menu-danger" disabled={!items.length} onClick={() => { setMenuOpen(false); setDeleteAllOpen(true); }}>
+								<Trash2 size={16} aria-hidden="true" /> {t('closet.deleteAll')}
+							</button>
 						</div>
 					) : null}
 				</div>
@@ -167,6 +209,11 @@ export default function Closet() {
 				<input ref={importRef} type="file" accept=".zip,application/zip" hidden onChange={event => { void doImport(event.target.files?.[0]); event.target.value = ''; }} />
 			</div>
 
+			{aiRun ? (
+				<p className="wa-of-note" role="status">
+					<Loader2 size={15} className="wa-of-spin" aria-hidden="true" /> {t('closet.aiRechecking', { done: aiRun.done, total: aiRun.total })}
+				</p>
+			) : null}
 			<div className="wa-of-cat-row" role="tablist" aria-label={t('closet.categories')}>
 				{Object.keys(GROUPS).map(id => (
 					<button key={id} type="button" role="tab" aria-selected={group === id} className="wa-of-cat" data-active={group === id || undefined} onClick={() => setGroup(id)}>
@@ -201,7 +248,26 @@ export default function Closet() {
 					{items.length < 5 ? <p className="wa-of-note">{t('closet.unlockHint', { count: 5 - items.length })}</p> : null}
 					<ul className="wa-of-grid">
 						{visible.slice(0, limit).map(item => (
-							<li key={item.id}>
+							<li key={item.id} className="wa-of-card-wrap">
+								<button
+									type="button"
+									className="wa-of-card-del"
+									data-armed={armedId === item.id || undefined}
+									aria-label={armedId === item.id ? t('closet.deleteOneConfirm') : t('closet.deleteOne')}
+									title={armedId === item.id ? t('closet.deleteOneConfirm') : t('closet.deleteOne')}
+									onClick={async () => {
+										if (armedId !== item.id) {
+											setArmedId(item.id);
+											return;
+										}
+										setArmedId(null);
+										await deleteItem(item.id);
+										toast.success(t('closet.deleted'));
+									}}
+								>
+									<Trash2 size={15} aria-hidden="true" />
+									{armedId === item.id ? <span>{t('closet.deleteOneConfirm')}</span> : null}
+								</button>
 								<button type="button" className="wa-of-card-item" onClick={() => setOpenId(item.id)}>
 									<ItemImage item={item} colorBlind={colorBlind} />
 									{item.status && item.status !== 'clean' ? <span className="wa-of-status-badge" data-status={item.status}>{t(`closet.status.${item.status}`)}</span> : null}
@@ -226,6 +292,23 @@ export default function Closet() {
 			</button>
 
 			<AddItems open={adding} onClose={() => setAdding(false)} />
+			<Sheet
+				open={deleteAllOpen}
+				onClose={() => !deletingAll && setDeleteAllOpen(false)}
+				title={t('closet.deleteAllTitle')}
+				footer={
+					<div className="wa-of-row-gap wa-of-end">
+						<button type="button" className="wa-of-btn" onClick={() => setDeleteAllOpen(false)} disabled={deletingAll}>
+							{t('common.cancel')}
+						</button>
+						<button type="button" className="wa-of-btn wa-of-btn-danger" onClick={() => void deleteAll()} disabled={deletingAll}>
+							<Trash2 size={16} aria-hidden="true" /> {t('closet.deleteAllConfirm')}
+						</button>
+					</div>
+				}
+			>
+				<p className="wa-of-muted">{t('closet.deleteAllText', { count: items.length })}</p>
+			</Sheet>
 			<FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} filters={filters} setFilters={setFilters} count={visible.length} />
 			{openItem ? <ItemDrawer item={openItem} items={items} onClose={() => setOpenId(null)} onOpen={setOpenId} scoringProfile={scoringProfile} /> : null}
 			{statsOpen ? <StatsSheet onClose={() => setStatsOpen(false)} onOpen={id => { setStatsOpen(false); setOpenId(id); }} /> : null}

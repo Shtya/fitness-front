@@ -254,6 +254,8 @@ export const SUBCATEGORIES = {
 	knit: { category: 'top', formality: 3, slot: 'shirt' },
 	sweatshirt: { category: 'top', formality: 1, slot: 'shirt' },
 	hoodie: { category: 'top', formality: 1, slot: 'shirt' },
+	zipHoodie: { category: 'top', formality: 1, slot: 'shirt' },
+	halfZip: { category: 'top', formality: 2, slot: 'shirt' },
 	tank: { category: 'top', formality: 1, slot: 'tshirt' },
 	jeans: { category: 'bottom', formality: 2, slot: 'pants', pantsType: 'jeans' },
 	chinos: { category: 'bottom', formality: 3, slot: 'pants', pantsType: 'chinos' },

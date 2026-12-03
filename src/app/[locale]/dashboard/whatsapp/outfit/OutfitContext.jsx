@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import toast from 'react-hot-toast';
 import { DEFAULT_BODY, FIT_TO_PANTS_FIT, SUBCATEGORIES } from './config/outfit-config.js';
@@ -10,6 +10,7 @@ import { markWorn } from './engine/planner.js';
 import { STORE_KEYS, useLocalStore } from './hooks/useLocalStore.js';
 import { isArabic } from './outfit-ui.js';
 import { putItems, useKv, useWardrobeItems } from './wardrobe/db.js';
+import { backfillShapes } from './wardrobe/shape-backfill.js';
 import { renderCollage, sendToMyWhatsApp, shareImage } from './wardrobe/share.js';
 import { useExplain, useItemName } from './ui/OutfitCard.jsx';
 
@@ -73,6 +74,14 @@ export function OutfitProvider({ locale, accountId, accountPhone, children }) {
 	const t = useTranslations('outfitMatcher');
 	const ar = isArabic(locale);
 	const { items, loaded } = useWardrobeItems();
+	// Pieces saved as the default "T-shirt" before the photo outline check: fix their type once.
+	useEffect(() => {
+		if (!loaded || !items.length) return;
+		void backfillShapes(items).then(changed => {
+			if (changed) toast.success(t('closet.shapesFixed', { count: changed }));
+		});
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [loaded, items.length]);
 	const [profile, setProfile] = useLocalStore(STORE_KEYS.profile, EMPTY_PROFILE);
 	const [body, setBody] = useLocalStore('wa.outfit.body.v1', DEFAULT_BODY);
 	const [prefs, setPrefs] = useLocalStore(STORE_KEYS.prefs, DEFAULT_PREFS);

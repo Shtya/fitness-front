@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowRight, CalendarRange, Settings2, ShieldCheck, Shirt, Sparkles, Wand2 } from 'lucide-react';
+import { ArrowRight, CalendarRange, Combine, Settings2, ShieldCheck, Shirt, Sparkles, Wand2 } from 'lucide-react';
 import { OutfitProvider, useOutfit } from './OutfitContext.jsx';
 import MatchStudio from './sections/MatchStudio.jsx';
 import Closet from './sections/Closet.jsx';
 import Stylist from './sections/Stylist.jsx';
 import Plan from './sections/Plan.jsx';
+import Pairs from './sections/Pairs.jsx';
 import './outfit.css';
 import './outfit-studio.css';
 
@@ -27,6 +28,7 @@ function usePhone() {
 const SECTIONS = [
 	{ id: 'match', icon: Sparkles },
 	{ id: 'closet', icon: Shirt },
+	{ id: 'pairs', icon: Combine },
 	{ id: 'stylist', icon: Wand2 },
 	{ id: 'plan', icon: CalendarRange },
 ];
@@ -125,6 +127,7 @@ function OutfitShell({ onExit }) {
 				{section === 'closet' ? <Closet /> : null}
 				{section === 'stylist' ? <Stylist /> : null}
 				{section === 'plan' ? <Plan /> : null}
+				{section === 'pairs' ? <Pairs /> : null}
 			</main>
 
 			{phone ? nav : null}

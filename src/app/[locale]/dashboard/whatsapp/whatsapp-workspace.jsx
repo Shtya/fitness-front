@@ -25056,6 +25056,24 @@ function WhatsAppWorkspaceContent() {
 				activeId={activeChatImageId}
 				onClose={() => setActiveChatImageId(null)}
 				onChange={setActiveChatImageId}
+				onImageAction={(viewerImage, action) => {
+					if (action === 'addToStickers') {
+						// this exact picture (an album message holds several)
+						if (!accountId || !viewerImage?.id) return;
+						const pending = toast.loading(locale === 'ar' ? 'بنضيف الستيكر…' : 'Adding the sticker…');
+						addStickerFromAttachment(accountId, String(viewerImage.id))
+							.then(() => toast.success(locale === 'ar' ? 'اتضافت لستيكراتك المفضلة' : 'Added to your favourite stickers', { id: pending }))
+							.catch(error =>
+								toast.error(error?.response?.data?.message || (locale === 'ar' ? 'مقدرناش نضيف الستيكر' : 'Could not add the sticker'), { id: pending }),
+							);
+						return;
+					}
+					const message = effectiveMessages.find(item => String(item.id) === String(viewerImage?.messageId));
+					if (!message) return;
+					setActiveChatImageId(null);
+					if (action === 'showInChat') void jumpToPinnedMessage(message);
+					else void handleMessageAction(message, action);
+				}}
 				hasMoreOlder={hasMoreMessages}
 				loadingOlder={loadingOlder}
 				loadMoreLabel={t.loadMoreImages}

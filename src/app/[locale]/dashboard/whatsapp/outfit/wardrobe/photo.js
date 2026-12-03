@@ -6,6 +6,7 @@
  * SHA-256 used to cache AI results per photo.
  */
 import { dHash, dominantColors } from '../engine/pixels.js';
+import { classifyGarment } from '../engine/shape.js';
 
 export const MEDIUM_EDGE = 768;
 export const THUMB_EDGE = 256;
@@ -85,8 +86,15 @@ export async function preparePhoto(file, { rotation = 0, zoom = 1, applyGains } 
 	const imageData = ctx.getImageData(0, 0, analysisCanvas.width, analysisCanvas.height);
 	if (applyGains) applyGains(imageData.data);
 	const colors = dominantColors(imageData.data, analysisCanvas.width, analysisCanvas.height, { k: 3 });
+	// What kind of piece it is, from its outline (used when the AI photo check does not run).
+	let shape = null;
+	try {
+		shape = classifyGarment(imageData.data, analysisCanvas.width, analysisCanvas.height, { primaryHex: colors?.[0]?.hex });
+	} catch {
+		shape = null;
+	}
 	const [sha] = await Promise.all([sha256(medium)]);
-	return { medium, thumb, colors, hash: hashOf(thumbCanvas), sha, width: mediumCanvas.width, height: mediumCanvas.height };
+	return { medium, thumb, colors, shape, hash: hashOf(thumbCanvas), sha, width: mediumCanvas.width, height: mediumCanvas.height };
 }
 
 export async function blobToBase64(blob) {

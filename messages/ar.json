@@ -10531,7 +10531,9 @@
 			"matchHint": "اختار لون وشوف الطقم على جسمك",
 			"closetHint": "كل هدومك في مكان واحد",
 			"stylistHint": "أطقم من هدومك إنت",
-			"planHint": "الأسبوع والسفر والغسيل وتشتري إيه"
+			"planHint": "الأسبوع والسفر والغسيل وتشتري إيه",
+			"pairs": "ماتشينج",
+			"pairsHint": "اختار قطعة وشوف إيه اللي يليق عليها"
 		},
 		"settings": {
 			"title": "الإعدادات",
@@ -10622,7 +10624,13 @@
 				"needLayer": "ضيف جاكيت — الجو برد.",
 				"tooWarm": "الجاكيت حر النهارده.",
 				"recentlyWorn": "لبست شوية من دول قريب."
-			}
+			},
+			"anyMood": "أي مود",
+			"avoidRecentShort": "مش اللي لبسته قريب",
+			"outfitCount": "{count, plural, one {طقم واحد} two {طقمين} few {# أطقم} other {# طقم}} للمناسبة دي",
+			"showMore": "اعرض كمان {count}",
+			"showTogether": "شوفه متركّب",
+			"showPieces": "القطع"
 		},
 		"chat": {
 			"intro": "اسأل أي حاجة عن هدومك. بستخدم القطع اللي عندك بس.",
@@ -10711,7 +10719,20 @@
 			"mostWorn": "الأكتر لبسًا",
 			"wears": "{count, plural, =0 {ولا مرة} one {مرة} two {مرتين} few {# مرات} many {# مرة} other {# مرة}}",
 			"duplicates": "متشابهين أوي",
-			"duplicateGroup": "عندك {count} قطع شبه بعض جدًا: {name}."
+			"duplicateGroup": "عندك {count} قطع شبه بعض جدًا: {name}.",
+			"deleteOne": "امسح القطعة",
+			"deleteOneConfirm": "اضغط تاني للمسح",
+			"deleteAll": "امسح كل الهدوم",
+			"deleteAllTitle": "تمسح كل الهدوم؟",
+			"deleteAllText": "هيتمسح {count, plural, one {قطعة واحدة} two {قطعتين} few {# قطع} other {# قطعة}} وصورهم من الجهاز ده. مش هتقدر ترجعهم إلا من نسخة احتياطية.",
+			"deleteAllConfirm": "أيوه، امسح الكل",
+			"deletedAll": "اتمسحت كل الهدوم",
+			"shapesFixed": "اتصلّح نوع {count, plural, one {قطعة} two {قطعتين} few {# قطع} other {# قطعة}} من صورهم",
+			"aiRecheck": "حدّد الأنواع بالـ AI ({count})",
+			"aiAllowFirst": "اسمح بفحص الصور بالـ AI الأول من «ضيف هدوم».",
+			"aiRechecking": "الـ AI بيقرا القطع… {done} من {total}",
+			"aiRecheckDone": "خلص. اتغيّر نوع {count, plural, =0 {ولا قطعة} one {قطعة} two {قطعتين} few {# قطع} other {# قطعة}}.",
+			"aiRecheckStopped": "وقف بعد {done} من {total}"
 		},
 		"add": {
 			"title": "ضيف هدوم",
@@ -10732,7 +10753,7 @@
 				"preparing": "بنجهّز الصورة",
 				"analyzing": "الذكاء الاصطناعي بيقراها",
 				"ready": "جاهزة للمراجعة",
-				"saved": "اتحفظت",
+				"saved": "اتضافت",
 				"skipped": "اتعدّت",
 				"error": "مقدرناش نقرا الصورة"
 			},
@@ -10760,7 +10781,11 @@
 			"skip": "عدّي",
 			"save": "احفظ",
 			"saveNext": "احفظ واللي بعده",
-			"allSaved": "كله اتحفظ في دولابك"
+			"allSaved": "كله اتحفظ في دولابك",
+			"savedAll": "اتضاف {count, plural, one {قطعة} two {قطعتين} few {# قطع} other {# قطعة}} لدولابك. اضغط على أي قطعة لو عايز تعدّلها.",
+			"savingAll": "بنضيفهم…",
+			"duplicatePhoto": "نفس الصورة موجودة",
+			"notClothingShort": "مش هدوم"
 		},
 		"consent": {
 			"title": "تستخدم الذكاء الاصطناعي لتصنيف هدومك؟",
@@ -10898,7 +10923,9 @@
 				"cap": "كاب",
 				"scarf": "سكارف",
 				"socks": "شراب",
-				"accessory": "إكسسوار"
+				"accessory": "إكسسوار",
+				"zipHoodie": "هودي بسوستة",
+				"halfZip": "سويت شيرت بسوستة"
 			},
 			"patterns": {
 				"solid": "سادة",
@@ -10953,6 +10980,41 @@
 			},
 			"shareFailed": "المشاركة منفعتش. الصورة اتنزلت بدلها.",
 			"storageFull": "المساحة خلصت. امسح شوية صور أو قطع."
+		},
+		"pairs": {
+			"pick": "اختار قطعة",
+			"kinds": {
+				"bottom": "بناطيل",
+				"top": "فوق",
+				"outerwear": "طبقات",
+				"shoes": "جزم"
+			},
+			"goesWith": "إيه اللي يليق على",
+			"with": {
+				"top": "لبس فوق يليق عليها",
+				"bottom": "بناطيل تليق عليها",
+				"outerwear": "جواكت وطبقات",
+				"shoes": "جزم تليق عليها"
+			},
+			"count": "{count}",
+			"verdict": {
+				"great": "ممتاز",
+				"good": "كويس",
+				"weak": "ضعيف"
+			},
+			"outfits": "أحسن أطقم بالقطعة دي",
+			"nothingElse": "ضيف قطع من أنواع تانية (فوق، بناطيل، جزم) علشان نقولك إيه يليق عليها.",
+			"emptyTitle": "مفيش هدوم لسه",
+			"emptyText": "ضيف هدومك من «دولابي» وبعدين اختار أي قطعة هنا تشوف إيه اللي يليق عليها.",
+			"board": "الطقم",
+			"boardHint": "اضغط على أي قطعة تحت علشان تحطها في الطقم.",
+			"tryOn": "جرّبه على المجسّم",
+			"putOn": "حطّها في الطقم",
+			"more": "كمان {count}",
+			"less": "أقل",
+			"expand": "اعرض الطقم كبير",
+			"prev": "اللي قبلها",
+			"next": "اللي بعدها"
 		}
 	},
 	"projectmind": {

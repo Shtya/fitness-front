@@ -10328,7 +10328,9 @@
 			"matchHint": "Pick a colour, see outfits on your body",
 			"closetHint": "Every piece you own, in one place",
 			"stylistHint": "Outfits from your own clothes",
-			"planHint": "Week, trips, laundry and what to buy"
+			"planHint": "Week, trips, laundry and what to buy",
+			"pairs": "Pairs",
+			"pairsHint": "Pick a piece, see what goes with it"
 		},
 		"settings": {
 			"title": "Settings",
@@ -10419,7 +10421,13 @@
 				"needLayer": "Add a jacket — it is cold.",
 				"tooWarm": "A jacket is too warm today.",
 				"recentlyWorn": "You wore some of these recently."
-			}
+			},
+			"anyMood": "Any",
+			"avoidRecentShort": "Skip recent",
+			"outfitCount": "{count, plural, one {# outfit} other {# outfits}} for this occasion",
+			"showMore": "Show {count} more",
+			"showTogether": "See it on",
+			"showPieces": "Pieces"
 		},
 		"chat": {
 			"intro": "Ask anything about your clothes. I only use pieces you own.",
@@ -10508,7 +10516,20 @@
 			"mostWorn": "Most worn",
 			"wears": "{count, plural, =0 {never} one {# wear} other {# wears}}",
 			"duplicates": "Too similar",
-			"duplicateGroup": "You have {count} very similar pieces: {name}."
+			"duplicateGroup": "You have {count} very similar pieces: {name}.",
+			"deleteOne": "Delete piece",
+			"deleteOneConfirm": "Tap again to delete",
+			"deleteAll": "Delete all clothes",
+			"deleteAllTitle": "Delete all your clothes?",
+			"deleteAllText": "{count, plural, one {# piece} other {# pieces}} and their photos will be removed from this device. Only a backup can bring them back.",
+			"deleteAllConfirm": "Yes, delete all",
+			"deletedAll": "All clothes deleted",
+			"shapesFixed": "Fixed the type of {count, plural, one {# piece} other {# pieces}} from their photos",
+			"aiRecheck": "Detect types with AI ({count})",
+			"aiAllowFirst": "Allow the AI photo check first (in Add clothes).",
+			"aiRechecking": "AI is reading your pieces… {done} of {total}",
+			"aiRecheckDone": "Done. {count, plural, =0 {No piece changed} one {# piece changed type} other {# pieces changed type}}.",
+			"aiRecheckStopped": "Stopped after {done} of {total}"
 		},
 		"add": {
 			"title": "Add clothes",
@@ -10529,7 +10550,7 @@
 				"preparing": "Preparing photo",
 				"analyzing": "AI is reading it",
 				"ready": "Ready to review",
-				"saved": "Saved",
+				"saved": "Added",
 				"skipped": "Skipped",
 				"error": "Couldn't read this photo"
 			},
@@ -10557,7 +10578,11 @@
 			"skip": "Skip",
 			"save": "Save",
 			"saveNext": "Save & next",
-			"allSaved": "All saved to your closet"
+			"allSaved": "All saved to your closet",
+			"savedAll": "Added {count, plural, one {# piece} other {# pieces}} to your closet. Tap any piece to edit it.",
+			"savingAll": "Adding them…",
+			"duplicatePhoto": "same photo already in your closet",
+			"notClothingShort": "not clothing"
 		},
 		"consent": {
 			"title": "Use AI to tag your clothes?",
@@ -10695,7 +10720,9 @@
 				"cap": "Cap",
 				"scarf": "Scarf",
 				"socks": "Socks",
-				"accessory": "Accessory"
+				"accessory": "Accessory",
+				"zipHoodie": "Zip hoodie",
+				"halfZip": "Half-zip sweater"
 			},
 			"patterns": {
 				"solid": "Plain",
@@ -10750,6 +10777,41 @@
 			},
 			"shareFailed": "Couldn't share. The image was downloaded instead.",
 			"storageFull": "Storage is full. Delete some photos or pieces."
+		},
+		"pairs": {
+			"pick": "Pick a piece",
+			"kinds": {
+				"bottom": "Trousers",
+				"top": "Tops",
+				"outerwear": "Layers",
+				"shoes": "Shoes"
+			},
+			"goesWith": "What goes with",
+			"with": {
+				"top": "Tops that go with it",
+				"bottom": "Trousers that go with it",
+				"outerwear": "Jackets & layers",
+				"shoes": "Shoes that go with it"
+			},
+			"count": "{count}",
+			"verdict": {
+				"great": "Great",
+				"good": "Good",
+				"weak": "Weak"
+			},
+			"outfits": "Best outfits with this piece",
+			"nothingElse": "Add pieces of other kinds (tops, trousers, shoes) to see what goes with it.",
+			"emptyTitle": "No clothes yet",
+			"emptyText": "Add your clothes in My closet, then pick any piece here to see what goes with it.",
+			"board": "The outfit",
+			"boardHint": "Tap any piece below to put it in the outfit.",
+			"tryOn": "Try it on the model",
+			"putOn": "Put it in the outfit",
+			"more": "+{count} more",
+			"less": "Show less",
+			"expand": "Show the outfit big",
+			"prev": "Previous",
+			"next": "Next"
 		}
 	},
 	"projectmind": {

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Bot, Loader2, MapPin, Send, Shirt, Sparkles, Wand2, X } from 'lucide-react';
+import { Bot, ChevronDown, History, Loader2, MapPin, Send, Shirt, Sparkles, Wand2, X } from 'lucide-react';
 import { MOODS, OCCASIONS, SEASONS } from '../config/outfit-config.js';
 import { buildOutfits, itemHex, outfitId } from '../engine/stylist.js';
 import { colorName } from '../outfit-ui.js';
@@ -31,6 +31,24 @@ export default function Stylist() {
 	const t = useTranslations('outfitMatcher');
 	const [mode, setMode] = useState('today');
 	const { items, setSection } = useOutfit();
+	const [occasion, setOccasion] = useState('casual');
+	const [weather, setWeather] = useState('mild');
+	const [mood, setMood] = useState(null);
+	const [avoidRecent, setAvoidRecent] = useState(true);
+	const [weatherInfo, setWeatherInfo] = useState(null);
+	const [locating, setLocating] = useState(false);
+	const locate = async () => {
+		setLocating(true);
+		try {
+			const info = await fetchWeather();
+			setWeather(info.weather);
+			setWeatherInfo(info);
+		} catch {
+			setWeatherInfo({ error: true });
+		} finally {
+			setLocating(false);
+		}
+	};
 	const wearable = items.filter(item => item.status !== 'archived');
 	const hasCore = wearable.some(i => i.category === 'top') && wearable.some(i => i.category === 'bottom');
 
@@ -50,17 +68,42 @@ export default function Stylist() {
 	}
 	return (
 		<div className="wa-of-stack-lg">
-			<Segmented
-				value={mode}
-				onChange={setMode}
-				label={t('nav.stylist')}
-				options={[
-					{ id: 'today', label: t('stylist.tabs.today'), icon: Sparkles },
-					{ id: 'match', label: t('stylist.tabs.match'), icon: Wand2 },
-					{ id: 'ask', label: t('stylist.tabs.ask'), icon: Bot },
-				]}
-			/>
-			{mode === 'today' ? <Today /> : mode === 'match' ? <MatchThese /> : <AskStylist />}
+			{/* the tabs and, for Today, a slim line of settings beside them */}
+			<div className="wa-of-stylist-bar">
+				<Segmented
+					value={mode}
+					onChange={setMode}
+					label={t('nav.stylist')}
+					size="sm"
+					options={[
+						{ id: 'today', label: t('stylist.tabs.today'), icon: Sparkles },
+						{ id: 'match', label: t('stylist.tabs.match'), icon: Wand2 },
+						{ id: 'ask', label: t('stylist.tabs.ask'), icon: Bot },
+					]}
+				/>
+				{mode === 'today' ? (
+					<div className="wa-of-filterbar" role="group" aria-label={t('context.occasion')}>
+						<PillSelect label={t('context.occasion')} value={occasion} onChange={setOccasion} options={OCCASIONS.map(id => [id, t(`context.occasions.${id}`)])} />
+						<PillSelect label={t('context.weather')} value={weather} onChange={setWeather} options={SEASONS.map(id => [id, t(`wardrobe.seasonNames.${id}`)])} />
+						<button type="button" className="wa-of-pill-btn" onClick={locate} disabled={locating} title={t('stylist.useMyWeather')} aria-label={t('stylist.useMyWeather')} data-error={weatherInfo?.error || undefined}>
+							{locating ? <Loader2 size={14} className="wa-of-spin" aria-hidden="true" /> : <MapPin size={14} aria-hidden="true" />}
+							{weatherInfo?.temp != null ? <span>{weatherInfo.temp}°</span> : null}
+						</button>
+						<PillSelect label={t('stylist.mood')} value={mood || ''} onChange={value => setMood(value || null)} options={[['', t('stylist.anyMood')], ...MOODS.map(id => [id, t(`stylist.moods.${id}`)])]} />
+						<button type="button" className="wa-of-pill-btn" aria-pressed={avoidRecent} data-on={avoidRecent || undefined} onClick={() => setAvoidRecent(v => !v)} title={t('stylist.avoidRecent')}>
+							<History size={14} aria-hidden="true" />
+							<span className="wa-of-hide-sm">{t('stylist.avoidRecentShort')}</span>
+						</button>
+					</div>
+				) : null}
+			</div>
+			{mode === 'today' ? (
+				<Today occasion={occasion} weather={weather} mood={mood} avoidRecent={avoidRecent} />
+			) : mode === 'match' ? (
+				<MatchThese />
+			) : (
+				<AskStylist />
+			)}
 		</div>
 	);
 }
@@ -82,63 +125,56 @@ function useCardActions() {
 	};
 }
 
-function Today() {
+/** A pill that opens a list: the occasion / weather / mood picker in the slim bar. */
+function PillSelect({ label, value, onChange, options }) {
+	const current = options.find(([id]) => id === value);
+	return (
+		<label className="wa-of-pill-select" title={label}>
+			<span className="wa-of-pill-select-label">{label}</span>
+			<b>{current ? current[1] : ''}</b>
+			<ChevronDown size={14} aria-hidden="true" />
+			<select value={value} onChange={event => onChange(event.target.value)} aria-label={label}>
+				{options.map(([id, text]) => (
+					<option key={id} value={id}>
+						{text}
+					</option>
+				))}
+			</select>
+		</label>
+	);
+}
+
+const FIRST_OUTFITS = 9;
+const MORE_OUTFITS = 6;
+
+function Today({ occasion, weather, mood, avoidRecent }) {
 	const t = useTranslations('outfitMatcher');
 	const { items, locale, colorBlind, scoringProfile, feedback } = useOutfit();
-	const [occasion, setOccasion] = useState('casual');
-	const [weather, setWeather] = useState('mild');
-	const [mood, setMood] = useState(null);
-	const [avoidRecent, setAvoidRecent] = useState(true);
-	const [weatherInfo, setWeatherInfo] = useState(null);
-	const [locating, setLocating] = useState(false);
 	const actions = useCardActions();
+	const [shown, setShown] = useState(FIRST_OUTFITS);
+	// many outfits for the occasion, each top at most twice so they really differ
 	const outfits = useMemo(
-		() => buildOutfits(items, { occasion, weather, mood, profile: scoringProfile, feedback, avoidRecent }, { limit: 3 }),
+		() => buildOutfits(items, { occasion, weather, mood, profile: scoringProfile, feedback, avoidRecent }, { limit: 60, maxPerTop: 2 }),
 		[items, occasion, weather, mood, scoringProfile, feedback, avoidRecent],
 	);
-	const locate = async () => {
-		setLocating(true);
-		try {
-			const info = await fetchWeather();
-			setWeather(info.weather);
-			setWeatherInfo(info);
-		} catch {
-			setWeatherInfo({ error: true });
-		} finally {
-			setLocating(false);
-		}
-	};
 	return (
 		<div className="wa-of-stack-lg">
-			<section className="wa-of-card wa-of-card-tight">
-				<p className="wa-of-label">{t('context.occasion')}</p>
-				<Chips value={occasion} options={OCCASIONS} onChange={setOccasion} label={t('context.occasion')} render={id => t(`context.occasions.${id}`)} size="sm" />
-				<div className="wa-of-row-gap wa-of-wrap wa-of-space">
-					<div className="wa-of-grow">
-						<p className="wa-of-label">{t('context.weather')}</p>
-						<Chips value={weather} options={SEASONS} onChange={setWeather} label={t('context.weather')} render={id => t(`wardrobe.seasonNames.${id}`)} size="sm" />
-					</div>
-					<button type="button" className="wa-of-btn wa-of-btn-sm" onClick={locate} disabled={locating}>
-						{locating ? <Loader2 size={16} className="wa-of-spin" aria-hidden="true" /> : <MapPin size={16} aria-hidden="true" />}
-						{weatherInfo?.temp != null ? t('stylist.weatherNow', { temp: weatherInfo.temp }) : t('stylist.useMyWeather')}
-					</button>
-				</div>
-				{weatherInfo?.error ? <p className="wa-of-hint wa-of-hint-error">{t('stylist.weatherFailed')}</p> : null}
-				<p className="wa-of-label">{t('stylist.mood')}</p>
-				<Chips value={mood} options={MOODS} onChange={value => setMood(value === mood ? null : value)} label={t('stylist.mood')} render={id => t(`stylist.moods.${id}`)} size="sm" />
-				<label className="wa-of-toggle">
-					<input type="checkbox" checked={avoidRecent} onChange={event => setAvoidRecent(event.target.checked)} />
-					<span className="wa-of-toggle-title">{t('stylist.avoidRecent')}</span>
-				</label>
-			</section>
 			{!outfits.length ? (
 				<EmptyState icon={Sparkles} title={t('stylist.noneClean')} text={t('stylist.noneCleanHint')} />
 			) : (
-				<div className="wa-of-cards">
-					{outfits.map((outfit, i) => (
-						<OutfitCard key={outfit.id} rank={i + 1} outfit={outfit} locale={locale} colorBlind={colorBlind} onWear={actions.onWear} worn={actions.isWorn(outfit)} onPreview={actions.onPreview} onFeedback={actions.onFeedback} feedback={actions.feedbackFor(outfit)} onShare={actions.onShare} onSend={actions.onSend} />
-					))}
-				</div>
+				<>
+					<p className="wa-of-muted wa-of-stylist-count">{t('stylist.outfitCount', { count: outfits.length })}</p>
+					<div className="wa-of-cards wa-of-cards-many">
+						{outfits.slice(0, shown).map((outfit, i) => (
+							<OutfitCard key={outfit.id} rank={i + 1} outfit={outfit} locale={locale} colorBlind={colorBlind} onWear={actions.onWear} worn={actions.isWorn(outfit)} onPreview={actions.onPreview} onFeedback={actions.onFeedback} feedback={actions.feedbackFor(outfit)} onShare={actions.onShare} onSend={actions.onSend} />
+						))}
+					</div>
+					{outfits.length > shown ? (
+						<button type="button" className="wa-of-btn wa-of-more-outfits" onClick={() => setShown(n => n + MORE_OUTFITS)}>
+							{t('stylist.showMore', { count: Math.min(MORE_OUTFITS, outfits.length - shown) })}
+						</button>
+					) : null}
+				</>
 			)}
 		</div>
 	);

@@ -593,3 +593,1128 @@ html.dark .wa-of .wa-of-cat[data-active] {
 		transform: none !important;
 	}
 }
+
+/* ───── closet cards: the whole garment, clear, on a calm studio backdrop ───── */
+.wa-of .wa-of-card-item .wa-of-itemimg {
+	aspect-ratio: 4 / 5;
+	background: linear-gradient(180deg, #faf9f7, #f1efeb);
+}
+.wa-of .wa-of-card-item .wa-of-itemimg img {
+	object-fit: contain;
+	padding: 8px;
+	background: transparent;
+	mix-blend-mode: multiply; /* white product backgrounds melt into the backdrop */
+	filter: contrast(1.04) saturate(1.05);
+}
+html.dark .wa-of .wa-of-card-item .wa-of-itemimg {
+	background: linear-gradient(180deg, #f4f2ee, #e7e4de);
+}
+.wa-of .wa-of-card-item-name {
+	font-size: 13px;
+}
+
+/* delete from the card: a small round button in the corner; armed = red with its label */
+.wa-of .wa-of-card-wrap {
+	position: relative;
+}
+.wa-of .wa-of-card-del {
+	position: absolute;
+	inset-block-start: 8px;
+	inset-inline-end: 8px;
+	z-index: 3;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	block-size: 30px;
+	min-inline-size: 30px;
+	padding: 0 8px;
+	justify-content: center;
+	border: 1px solid rgb(15 23 42 / 0.08);
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.92);
+	color: #475569;
+	font: inherit;
+	font-size: 11.5px;
+	font-weight: 700;
+	box-shadow: 0 2px 8px -2px rgb(15 23 42 / 0.25);
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.wa-of .wa-of-card-wrap:hover .wa-of-card-del,
+.wa-of .wa-of-card-wrap:focus-within .wa-of-card-del,
+.wa-of .wa-of-card-del[data-armed] {
+	opacity: 1;
+}
+@media (hover: none) {
+	.wa-of .wa-of-card-del {
+		opacity: 0.92;
+	}
+}
+.wa-of .wa-of-card-del:hover {
+	color: #dc2626;
+}
+.wa-of .wa-of-card-del[data-armed] {
+	background: #dc2626;
+	border-color: #dc2626;
+	color: #fff;
+}
+.wa-of .wa-of-menu .wa-of-menu-danger {
+	color: #dc2626;
+}
+
+/* ───── Pairs: pick a piece, see what goes with it ───── */
+.wa-of-pairs {
+	display: grid;
+	gap: 18px;
+}
+.wa-of-pairs-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+.wa-of-pairs-head .wa-of-subtitle {
+	margin: 0;
+}
+.wa-of-pairs-strip {
+	display: flex;
+	gap: 10px;
+	margin: 12px 0 0;
+	padding: 2px 2px 8px;
+	list-style: none;
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.wa-of-pairs-choice {
+	display: block;
+	inline-size: 84px;
+	padding: 0;
+	border: 2px solid transparent;
+	border-radius: 14px;
+	overflow: hidden;
+	background: linear-gradient(180deg, #faf9f7, #f1efeb);
+	cursor: pointer;
+	transition: border-color 0.15s, transform 0.15s;
+}
+.wa-of-pairs-choice .wa-of-itemimg {
+	aspect-ratio: 4 / 5;
+	border-radius: 0;
+	background: transparent;
+}
+.wa-of-pairs-choice .wa-of-itemimg img,
+.wa-of-pairs-card .wa-of-itemimg img,
+.wa-of-pairs-hero .wa-of-itemimg img {
+	object-fit: contain;
+	padding: 6px;
+	background: transparent;
+	mix-blend-mode: multiply;
+}
+.wa-of-pairs-choice:hover {
+	transform: translateY(-2px);
+}
+.wa-of-pairs-choice[data-active] {
+	border-color: var(--of-accent, #1dab61);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--of-accent, #1dab61) 22%, transparent);
+}
+.wa-of-pairs-anchor {
+	display: grid;
+	gap: 18px;
+}
+.wa-of-pairs-hero {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 12px;
+	border-radius: 18px;
+	border: 1px solid var(--wa-ui-border);
+	background: var(--wa-ui-surface);
+}
+.wa-of-pairs-hero .wa-of-itemimg {
+	inline-size: 110px;
+	flex: none;
+	aspect-ratio: 4 / 5;
+	border-radius: 12px;
+	background: linear-gradient(180deg, #faf9f7, #f1efeb);
+}
+.wa-of-pairs-hero-text {
+	display: grid;
+	gap: 4px;
+	min-inline-size: 0;
+}
+.wa-of-pairs-eyebrow {
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--wa-ui-text-3);
+}
+.wa-of-pairs-hero-text b {
+	font-size: 18px;
+	font-weight: 800;
+}
+.wa-of-pairs-group {
+	display: grid;
+	gap: 10px;
+}
+.wa-of-pairs-group-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 15px;
+	font-weight: 800;
+}
+.wa-of-pairs-row {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.wa-of-pairs-card {
+	position: relative;
+	display: grid;
+	gap: 6px;
+	padding: 0 0 10px;
+	border-radius: 16px;
+	border: 1px solid var(--wa-ui-border);
+	background: var(--wa-ui-surface);
+	overflow: hidden;
+}
+.wa-of-pairs-card .wa-of-itemimg {
+	aspect-ratio: 4 / 5;
+	border-radius: 0;
+	background: linear-gradient(180deg, #faf9f7, #f1efeb);
+}
+.wa-of-pairs-card[data-verdict='weak'] {
+	opacity: 0.6;
+}
+.wa-of-pairs-score {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 10px;
+	font-size: 12px;
+	font-weight: 800;
+}
+.wa-of-pairs-card[data-verdict='great'] .wa-of-pairs-score {
+	color: #128c4f;
+}
+.wa-of-pairs-card[data-verdict='good'] .wa-of-pairs-score {
+	color: #a16207;
+}
+.wa-of-pairs-name {
+	padding: 0 10px;
+	font-size: 12.5px;
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.wa-of-pairs-try {
+	position: absolute;
+	inset-block-start: 8px;
+	inset-inline-end: 8px;
+	display: grid;
+	place-items: center;
+	inline-size: 30px;
+	block-size: 30px;
+	border: 1px solid rgb(15 23 42 / 0.08);
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.92);
+	color: #334155;
+	cursor: pointer;
+}
+.wa-of-pairs-outfits {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 12px;
+}
+@media (max-width: 520px) {
+	.wa-of-pairs-row {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.wa-of-pairs-hero .wa-of-itemimg {
+		inline-size: 86px;
+	}
+}
+
+/* Pairs: never wider than the page (the row of 24 tops scrolls inside itself) */
+.wa-of-pairs,
+.wa-of-pairs-anchor {
+	grid-template-columns: minmax(0, 1fr);
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+.wa-of-pairs-pick {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow: hidden;
+}
+.wa-of-pairs-strip {
+	max-inline-size: 100%;
+	overscroll-behavior-x: contain;
+}
+.wa-of-pairs-choice {
+	flex: none;
+}
+
+/* ───── the outfit board: pieces stacked as worn, like a flat-lay ───── */
+.wa-of-board {
+	display: grid;
+	grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+	gap: 22px;
+	align-items: start;
+	padding: 18px;
+	border-radius: 22px;
+	border: 1px solid var(--wa-ui-border);
+	background:
+		radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 0.9), transparent 70%),
+		linear-gradient(180deg, #f7f5f1, #eeebe5);
+}
+html.dark .wa-of-board {
+	background: linear-gradient(180deg, #f1efeb, #e4e0d9);
+	color: #1f2937;
+}
+.wa-of-board-stack {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 8px 0;
+}
+.wa-of-board-slot {
+	position: relative;
+	display: grid;
+	place-items: center;
+	inline-size: 100%;
+}
+.wa-of-board-slot + .wa-of-board-slot {
+	margin-block-start: -14px; /* pieces overlap a touch, like laid on top of each other */
+}
+.wa-of-board-slot .wa-of-itemimg {
+	background: transparent;
+	border-radius: 0;
+	aspect-ratio: auto;
+}
+.wa-of-board-slot .wa-of-itemimg img {
+	object-fit: contain;
+	mix-blend-mode: multiply;
+	background: transparent;
+	filter: drop-shadow(0 10px 14px rgb(15 23 42 / 0.14));
+}
+.wa-of-board-slot[data-slot='outerwear'] .wa-of-itemimg {
+	inline-size: 70%;
+	block-size: 150px;
+}
+.wa-of-board-slot[data-slot='top'] .wa-of-itemimg {
+	inline-size: 78%;
+	block-size: 190px;
+}
+.wa-of-board-slot[data-slot='bottom'] .wa-of-itemimg {
+	inline-size: 62%;
+	block-size: 230px;
+}
+.wa-of-board-slot[data-slot='shoes'] .wa-of-itemimg {
+	inline-size: 52%;
+	block-size: 96px;
+}
+.wa-of-board-slot[data-anchor]::after {
+	content: '';
+	position: absolute;
+	inset-inline-start: 8%;
+	inset-block-start: 50%;
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 50%;
+	background: var(--of-accent, #1dab61);
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--of-accent, #1dab61) 25%, transparent);
+}
+.wa-of-board-slot.is-empty {
+	block-size: 90px;
+	inline-size: 70%;
+	border: 2px dashed rgb(15 23 42 / 0.14);
+	border-radius: 16px;
+	color: #64748b;
+	font-size: 12.5px;
+	font-weight: 700;
+}
+.wa-of-board-side {
+	display: grid;
+	gap: 12px;
+	align-content: start;
+	padding-block-start: 8px;
+}
+.wa-of-board-score {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 18px;
+}
+.wa-of-board-score[data-verdict='great'] b {
+	color: #128c4f;
+}
+.wa-of-board-score[data-verdict='good'] b {
+	color: #a16207;
+}
+.wa-of-board-score[data-verdict='weak'] b {
+	color: #b91c1c;
+}
+.wa-of-board-list {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 14px;
+	font-weight: 600;
+}
+.wa-of-board-list li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-inline-size: 0;
+}
+.wa-of-board-list li span:last-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.wa-of-board-hint {
+	margin: 0;
+	font-size: 12.5px;
+}
+.wa-of-board-side .wa-of-btn {
+	justify-self: start;
+}
+/* partner cards: the photo puts the piece on the board; the picked one is outlined */
+.wa-of-pairs-pick-btn {
+	display: block;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+.wa-of-pairs-card[data-picked] {
+	border-color: var(--of-accent, #1dab61);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--of-accent, #1dab61) 25%, transparent);
+	opacity: 1;
+}
+@media (max-width: 720px) {
+	.wa-of-board {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 12px;
+	}
+	.wa-of-board-slot[data-slot='top'] .wa-of-itemimg {
+		block-size: 170px;
+	}
+	.wa-of-board-slot[data-slot='bottom'] .wa-of-itemimg {
+		block-size: 200px;
+	}
+}
+/* on the board the pieces float: no tile frame around them */
+.wa-of .wa-of-board-slot .wa-of-itemimg {
+	box-shadow: none;
+}
+
+/* ═════════════════ header: a slim flat bar (was a big floating rounded card) ═════════════════ */
+.wa-of .wa-of-header {
+	margin: 0;
+	padding: 8px 16px;
+	min-block-size: 54px;
+	border: 0;
+	border-block-end: 1px solid var(--wa-ui-border);
+	border-radius: 0;
+	background: color-mix(in srgb, var(--wa-ui-surface) 92%, transparent);
+	box-shadow: none;
+	inset-block-start: 0;
+}
+.wa-of .wa-of-brand {
+	inline-size: 30px;
+	block-size: 30px;
+	border-radius: 9px;
+	box-shadow: none;
+}
+.wa-of .wa-of-brand svg {
+	width: 16px;
+	height: 16px;
+}
+.wa-of .wa-of-header-title h1 {
+	font-size: 15.5px;
+}
+.wa-of .wa-of-header-title p {
+	display: none;
+}
+/* the sections: underline tabs, not a pill switcher */
+.wa-of .wa-of-topnav {
+	padding: 0;
+	gap: 4px;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	align-self: stretch;
+}
+.wa-of .wa-of-topnav .wa-of-navbtn {
+	position: relative;
+	min-block-size: 0;
+	block-size: 100%;
+	padding-inline: 12px;
+	border-radius: 0;
+	background: none;
+	color: var(--wa-ui-text-3);
+	font-weight: 650;
+}
+.wa-of .wa-of-topnav .wa-of-navbtn:hover {
+	color: var(--wa-ui-text);
+	background: none;
+}
+.wa-of .wa-of-topnav .wa-of-navbtn[data-active] {
+	color: var(--wa-ui-accent-strong, var(--wa-ui-accent));
+	background: none;
+	box-shadow: none;
+}
+.wa-of .wa-of-topnav .wa-of-navbtn[data-active]::after {
+	content: '';
+	position: absolute;
+	inset-inline: 10px;
+	inset-block-end: -9px;
+	block-size: 2.5px;
+	border-radius: 2px 2px 0 0;
+	background: currentColor;
+}
+
+/* ═════════════════ Pairs: the outfit on one side, everything to choose from on the other ═════════════════ */
+.wa-of-pairs.is-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 18px;
+}
+@media (min-width: 980px) {
+	.wa-of-pairs.is-split {
+		grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+		align-items: start;
+	}
+	.wa-of-pairs-board-col {
+		position: sticky;
+		inset-block-start: 12px;
+	}
+}
+.wa-of-pairs-board-col,
+.wa-of-pairs-main {
+	min-inline-size: 0;
+}
+.wa-of-pairs-main {
+	display: grid;
+	gap: 16px;
+	align-content: start;
+}
+.wa-of-pairs.is-split .wa-of-board {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	padding: 14px 16px 16px;
+}
+.wa-of-board-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+.wa-of-board-top .wa-of-pairs-hero-text b {
+	font-size: 15px;
+}
+.wa-of-board-score {
+	font-size: 15px;
+	gap: 8px;
+}
+.wa-of-pairs.is-split .wa-of-board-slot[data-slot='top'] .wa-of-itemimg {
+	block-size: 170px;
+}
+.wa-of-pairs.is-split .wa-of-board-slot[data-slot='bottom'] .wa-of-itemimg {
+	block-size: 200px;
+}
+.wa-of-pairs.is-split .wa-of-board-slot[data-slot='shoes'] .wa-of-itemimg {
+	block-size: 84px;
+}
+.wa-of-pairs.is-split .wa-of-board-slot[data-slot='outerwear'] .wa-of-itemimg {
+	block-size: 130px;
+}
+.wa-of-board-list {
+	font-size: 13px;
+	gap: 6px;
+}
+
+/* kind switch: one segmented control */
+.wa-of-seg {
+	display: inline-flex;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--wa-ui-text) 6%, transparent);
+}
+.wa-of-seg button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-block-size: 32px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 9px;
+	background: none;
+	color: var(--wa-ui-text-2);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 650;
+	cursor: pointer;
+}
+.wa-of-seg button span {
+	font-size: 11px;
+	opacity: 0.55;
+}
+.wa-of-seg button[data-active] {
+	background: var(--wa-ui-surface);
+	color: var(--wa-ui-text);
+	box-shadow: 0 1px 2px rgb(15 23 42 / 0.1);
+}
+.wa-of-seg button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/* the pieces to start from: a wrapping grid (no scrollbar), the rest behind "+N more" */
+.wa-of-pairs-choices {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+	gap: 8px;
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+.wa-of-pairs-choices .wa-of-pairs-choice {
+	inline-size: 100%;
+	border-radius: 12px;
+}
+.wa-of-pairs-more {
+	display: grid;
+	place-items: center;
+	inline-size: 100%;
+	aspect-ratio: 4 / 5;
+	border: 1.5px dashed color-mix(in srgb, var(--wa-ui-text) 18%, transparent);
+	border-radius: 12px;
+	background: none;
+	color: var(--wa-ui-text-2);
+	font: inherit;
+	font-size: 12px;
+	font-weight: 700;
+	cursor: pointer;
+}
+.wa-of-pairs-pick {
+	padding: 14px 16px 16px;
+	border-radius: 18px;
+	border: 1px solid var(--wa-ui-border);
+	background: var(--wa-ui-surface);
+}
+
+/* what goes with it: compact photo cards, score on the photo */
+.wa-of-pairs.is-split .wa-of-pairs-row {
+	grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+	gap: 10px;
+}
+.wa-of-pairs.is-split .wa-of-pairs-card {
+	display: grid;
+	gap: 4px;
+	inline-size: 100%;
+	padding: 0 0 8px;
+	border: 1px solid var(--wa-ui-border);
+	border-radius: 14px;
+	background: var(--wa-ui-surface);
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	overflow: hidden;
+	transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+}
+.wa-of-pairs.is-split .wa-of-pairs-card:hover {
+	transform: translateY(-2px);
+	box-shadow: 0 8px 18px -12px rgb(15 23 42 / 0.4);
+}
+.wa-of-pairs-badge {
+	position: absolute;
+	inset-block-start: 6px;
+	inset-inline-start: 6px;
+	padding: 2px 7px;
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.92);
+	font-size: 10.5px;
+	font-weight: 800;
+	color: #475569;
+	box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
+}
+.wa-of-pairs-card[data-verdict='great'] .wa-of-pairs-badge {
+	color: #128c4f;
+}
+.wa-of-pairs-card[data-verdict='good'] .wa-of-pairs-badge {
+	color: #a16207;
+}
+.wa-of-pairs-card[data-verdict='weak'] .wa-of-pairs-badge {
+	color: #b91c1c;
+}
+.wa-of-pairs.is-split .wa-of-pairs-name {
+	padding: 0 8px;
+	font-size: 11.5px;
+}
+.wa-of-pairs-group-title .wa-of-link-btn {
+	margin-inline-start: auto;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--wa-ui-accent-strong, var(--wa-ui-accent));
+	font: inherit;
+	font-size: 12.5px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+/* ───── board pieces: cut out (no photo box), bigger ───── */
+.wa-of-board {
+	position: relative;
+}
+.wa-of-cutout {
+	display: block;
+	max-inline-size: 100%;
+	max-block-size: 100%;
+	object-fit: contain;
+	filter: drop-shadow(0 12px 16px rgb(15 23 42 / 0.18));
+	user-select: none;
+}
+.wa-of-pairs.is-split .wa-of-board-slot {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+.wa-of-pairs.is-split .wa-of-board-slot[data-slot='outerwear'] { block-size: 150px; }
+.wa-of-pairs.is-split .wa-of-board-slot[data-slot='top'] { block-size: 210px; }
+.wa-of-pairs.is-split .wa-of-board-slot[data-slot='bottom'] { block-size: 250px; }
+.wa-of-pairs.is-split .wa-of-board-slot[data-slot='shoes'] { block-size: 96px; }
+.wa-of-pairs.is-split .wa-of-board-slot .wa-of-cutout {
+	block-size: 100%;
+	inline-size: auto;
+}
+.wa-of-pairs.is-split .wa-of-board-slot[data-slot='shoes'] .wa-of-cutout {
+	block-size: 90%;
+}
+.wa-of-pairs.is-split .wa-of-board-slot + .wa-of-board-slot {
+	margin-block-start: -10px;
+}
+.wa-of-pairs.is-split .wa-of-board-slot .wa-of-itemimg.is-loading {
+	opacity: 0.35;
+}
+.wa-of-board-expand {
+	position: absolute;
+	inset-block-start: 66px;
+	inset-inline-end: 12px;
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	inline-size: 36px;
+	block-size: 36px;
+	border: 1px solid rgb(15 23 42 / 0.1);
+	border-radius: 10px;
+	background: rgb(255 255 255 / 0.9);
+	color: #334155;
+	cursor: pointer;
+	box-shadow: 0 2px 8px -3px rgb(15 23 42 / 0.25);
+}
+.wa-of-board-expand:hover {
+	color: var(--of-accent, #1dab61);
+}
+
+/* ───── the outfit full screen, swap rows underneath ───── */
+.wa-of.wa-of-stage-full {
+	position: fixed;
+	inset: 0;
+	z-index: 2147482000;
+	display: flex;
+	flex-direction: column;
+	min-block-size: 0;
+	background:
+		radial-gradient(80% 70% at 50% 30%, #ffffff, transparent 70%),
+		linear-gradient(180deg, #f6f4f0, #e9e5de);
+	color: #1f2937;
+	animation: wa-of-stage-in 0.18s ease-out;
+}
+@keyframes wa-of-stage-in {
+	from {
+		opacity: 0;
+		transform: scale(0.985);
+	}
+}
+.wa-of-stage-full-head {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 12px 18px;
+	border-block-end: 1px solid rgb(15 23 42 / 0.08);
+	background: rgb(255 255 255 / 0.7);
+	backdrop-filter: blur(10px);
+}
+.wa-of-stage-full-head .wa-of-pairs-hero-text {
+	margin-inline-end: auto;
+}
+.wa-of-stage-full-body {
+	flex: 1;
+	min-block-size: 0;
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) auto;
+}
+.wa-of-stage-full-outfit {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-block-size: 0;
+	padding: 14px 0 6px;
+}
+.wa-of-stage-full-slot {
+	display: flex;
+	justify-content: center;
+	min-block-size: 0;
+}
+.wa-of-stage-full-slot + .wa-of-stage-full-slot {
+	margin-block-start: -1.2vh;
+}
+.wa-of-stage-full-slot[data-slot='outerwear'] { block-size: 18vh; }
+.wa-of-stage-full-slot[data-slot='top'] { block-size: 28vh; }
+.wa-of-stage-full-slot[data-slot='bottom'] { block-size: 34vh; }
+.wa-of-stage-full-slot[data-slot='shoes'] { block-size: 11vh; }
+.wa-of-stage-full-slot .wa-of-cutout,
+.wa-of-stage-full-slot .wa-of-itemimg {
+	block-size: 100%;
+	inline-size: auto;
+	aspect-ratio: auto;
+}
+.wa-of-stage-full-rows {
+	display: grid;
+	gap: 8px;
+	padding: 10px 16px 16px;
+	border-block-start: 1px solid rgb(15 23 42 / 0.08);
+	background: rgb(255 255 255 / 0.75);
+	backdrop-filter: blur(10px);
+}
+.wa-of-stage-row {
+	display: grid;
+	grid-template-columns: 74px auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+}
+.wa-of-stage-row-label {
+	font-size: 12.5px;
+	font-weight: 800;
+	color: #475569;
+}
+.wa-of-stage-row-list {
+	display: flex;
+	gap: 8px;
+	margin: 0;
+	padding: 4px 2px;
+	list-style: none;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.wa-of-stage-row-list::-webkit-scrollbar {
+	display: none;
+}
+.wa-of-stage-thumb {
+	position: relative;
+	display: block;
+	inline-size: 58px;
+	padding: 0;
+	border: 2px solid transparent;
+	border-radius: 12px;
+	overflow: hidden;
+	background: #fff;
+	cursor: pointer;
+	flex: none;
+}
+.wa-of-stage-thumb .wa-of-itemimg {
+	aspect-ratio: 4 / 5;
+	border-radius: 0;
+	background: #fff;
+}
+.wa-of-stage-thumb .wa-of-itemimg img {
+	object-fit: contain;
+}
+.wa-of-stage-thumb .wa-of-stage-thumb-score {
+	position: absolute;
+	inset-block-end: 2px;
+	inset-inline-end: 2px;
+	padding: 0 4px;
+	border-radius: 6px;
+	background: rgb(255 255 255 / 0.92);
+	font-size: 10px;
+	font-weight: 800;
+	color: #475569;
+}
+.wa-of-stage-thumb[data-verdict='great'] .wa-of-stage-thumb-score {
+	color: #128c4f;
+}
+.wa-of-stage-thumb[data-verdict='weak'] {
+	opacity: 0.55;
+}
+.wa-of-stage-thumb[data-picked] {
+	border-color: var(--of-accent, #1dab61);
+	opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+	.wa-of.wa-of-stage-full {
+		animation: none;
+	}
+}
+
+.wa-of-stage-thumb {
+	inline-size: 64px;
+}
+.wa-of-stage-row-list > li {
+	flex: none;
+}
+
+/* ───── Stylist: tabs and a slim settings line on one row ───── */
+.wa-of .wa-of-stylist-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 14px;
+}
+.wa-of .wa-of-stylist-bar > .wa-of-segment {
+	display: inline-flex;
+	flex: none;
+	inline-size: auto;
+	box-shadow: none;
+}
+.wa-of .wa-of-stylist-bar > .wa-of-segment .wa-of-segment-btn {
+	flex: none;
+	padding-inline: 14px;
+}
+.wa-of-filterbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-inline-start: auto;
+}
+.wa-of-pill-select {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	block-size: 34px;
+	padding: 0 10px 0 12px;
+	border: 1px solid var(--wa-ui-border);
+	border-radius: 999px;
+	background: var(--wa-ui-surface);
+	font-size: 12.5px;
+	cursor: pointer;
+	transition: border-color 0.15s;
+}
+.wa-of-pill-select:hover,
+.wa-of-pill-select:focus-within {
+	border-color: color-mix(in srgb, var(--wa-ui-accent) 55%, var(--wa-ui-border));
+}
+.wa-of-pill-select-label {
+	color: var(--wa-ui-text-3);
+	font-weight: 600;
+}
+.wa-of-pill-select b {
+	font-weight: 750;
+	color: var(--wa-ui-text);
+}
+.wa-of-pill-select svg {
+	color: var(--wa-ui-text-3);
+}
+/* the real <select> covers the pill: native list, keyboard and screen readers for free */
+.wa-of-pill-select select {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	opacity: 0;
+	cursor: pointer;
+	font-size: 16px;
+}
+.wa-of-pill-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	block-size: 34px;
+	min-inline-size: 34px;
+	padding: 0 10px;
+	justify-content: center;
+	border: 1px solid var(--wa-ui-border);
+	border-radius: 999px;
+	background: var(--wa-ui-surface);
+	color: var(--wa-ui-text-2);
+	font: inherit;
+	font-size: 12.5px;
+	font-weight: 650;
+	cursor: pointer;
+}
+.wa-of-pill-btn[data-on] {
+	border-color: color-mix(in srgb, var(--wa-ui-accent) 50%, transparent);
+	background: color-mix(in srgb, var(--wa-ui-accent) 10%, var(--wa-ui-surface));
+	color: var(--wa-ui-accent-strong, var(--wa-ui-accent));
+}
+.wa-of-pill-btn[data-error] {
+	color: #b91c1c;
+}
+.wa-of-stylist-count {
+	margin: -6px 0 -4px;
+	font-size: 12.5px;
+}
+.wa-of-more-outfits {
+	justify-self: center;
+	margin-inline: auto;
+	display: flex;
+}
+@media (max-width: 720px) {
+	.wa-of-filterbar {
+		margin-inline-start: 0;
+		inline-size: 100%;
+	}
+}
+@media (max-width: 720px) {
+	.wa-of-pill-select-label {
+		display: none;
+	}
+	.wa-of-pill-select,
+	.wa-of-pill-btn {
+		block-size: 32px;
+		padding-inline: 9px;
+	}
+}
+
+/* ───── outfit cards: flip the photos over to see the outfit put together ───── */
+.wa-of-ocard-flip {
+	position: relative;
+	perspective: 1400px;
+}
+.wa-of-ocard-flip-inner {
+	position: relative;
+	transform-style: preserve-3d;
+	transition: transform 0.7s cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+.wa-of-ocard-flip[data-flipped] .wa-of-ocard-flip-inner {
+	transform: rotateY(180deg);
+}
+.wa-of-ocard-face {
+	backface-visibility: hidden;
+	-webkit-backface-visibility: hidden;
+}
+.wa-of-ocard-face.is-back {
+	position: absolute;
+	inset: 0;
+	transform: rotateY(180deg);
+	display: grid;
+	place-items: center;
+	background:
+		radial-gradient(90% 80% at 50% 25%, #ffffff, transparent 70%),
+		linear-gradient(180deg, #f7f5f1, #ebe7e0);
+	border-radius: inherit;
+	overflow: hidden;
+}
+.wa-of-ocard-stack {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	block-size: 100%;
+	inline-size: 100%;
+	padding: 10px 0;
+}
+.wa-of-ocard-stack-slot {
+	display: flex;
+	justify-content: center;
+	min-block-size: 0;
+}
+.wa-of-ocard-stack-slot + .wa-of-ocard-stack-slot {
+	margin-block-start: -6px;
+}
+.wa-of-ocard-stack-slot[data-slot='outerwear'] { block-size: 22%; }
+.wa-of-ocard-stack-slot[data-slot='top'],
+.wa-of-ocard-stack-slot[data-slot='onepiece'] { block-size: 36%; }
+.wa-of-ocard-stack-slot[data-slot='bottom'] { block-size: 42%; }
+.wa-of-ocard-stack-slot[data-slot='shoes'] { block-size: 15%; }
+.wa-of-ocard-stack-slot .wa-of-cutout,
+.wa-of-ocard-stack-slot .wa-of-itemimg {
+	block-size: 100%;
+	inline-size: auto;
+	aspect-ratio: auto;
+	background: transparent;
+	box-shadow: none;
+}
+.wa-of-ocard-stack-slot .wa-of-itemimg img {
+	object-fit: contain;
+	mix-blend-mode: multiply;
+}
+.wa-of-ocard-flipbtn {
+	position: absolute;
+	inset-block-start: 10px;
+	inset-inline-end: 10px;
+	z-index: 3;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	block-size: 30px;
+	padding: 0 11px;
+	border: 1px solid rgb(15 23 42 / 0.1);
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.94);
+	color: #1f2937;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 700;
+	box-shadow: 0 4px 12px -4px rgb(15 23 42 / 0.3);
+	cursor: pointer;
+	transition: transform 0.15s;
+}
+.wa-of-ocard-flipbtn:hover {
+	transform: translateY(-1px);
+}
+.wa-of-ocard-flipbtn[aria-pressed='true'] {
+	background: var(--wa-ui-accent, #1dab61);
+	border-color: transparent;
+	color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+	.wa-of-ocard-flip-inner {
+		transition: none;
+	}
+}
+/* the back side sizes its pieces from its own height (container units), so the whole outfit fits */
+.wa-of-ocard-face.is-back {
+	container-type: size;
+	display: block;
+}
+.wa-of-ocard-stack {
+	block-size: 100cqh;
+	padding: 4cqh 0;
+	box-sizing: border-box;
+}
+.wa-of-ocard-stack-slot[data-slot='outerwear'] { block-size: 22cqh; }
+.wa-of-ocard-stack-slot[data-slot='top'],
+.wa-of-ocard-stack-slot[data-slot='onepiece'] { block-size: 34cqh; }
+.wa-of-ocard-stack-slot[data-slot='bottom'] { block-size: 40cqh; }
+.wa-of-ocard-stack-slot[data-slot='shoes'] { block-size: 14cqh; }
+.wa-of-ocard-stack-slot .wa-of-cutout {
+	max-block-size: none;
+	max-inline-size: 100%;
+}
+.wa-of-ocard-stack {
+	padding: 2cqh 0;
+}
+.wa-of-ocard-stack-slot[data-slot='top'],
+.wa-of-ocard-stack-slot[data-slot='onepiece'] { block-size: 38cqh; }
+.wa-of-ocard-stack-slot[data-slot='bottom'] { block-size: 45cqh; }
+.wa-of-ocard-stack-slot[data-slot='shoes'] { block-size: 14cqh; }
+.wa-of-ocard-stack-slot + .wa-of-ocard-stack-slot {
+	margin-block-start: -2cqh;
+}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { useLocale } from 'next-intl';
 import toast from 'react-hot-toast';
-import { ChevronLeft, ChevronRight, Download, Image as ImageIcon, Loader2, Minimize2, Plus, ZoomIn, ZoomOut, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Forward, Image as ImageIcon, Loader2, MessageSquareText, Minimize2, Plus, Reply, Sticker, ZoomIn, ZoomOut, X } from 'lucide-react';
 import { relativeTime, isLocalMediaUrl, rememberMediaDimensions, viewerNeighborIds, viewerThumbSrc, viewerFullSrc, isInlineImageDataUrl } from '../whatsapp-utils';
 import { toMediaFile } from '../wa-save-file';
 import { saveMediaFiles } from '../wa-save-prompt';
@@ -234,6 +234,8 @@ export function ChatImageViewer({
 	loadingOlder = false,
 	onLoadMore,
 	loadMoreLabel = 'Load older',
+	// (image, action) for the right-click menu: 'addToStickers' | 'reply' | 'forward' | 'showInChat'
+	onImageAction,
 }) {
 	const locale = useLocale();
 	const index = images.findIndex(image => String(image.id) === String(activeId));
@@ -300,19 +302,26 @@ export function ChatImageViewer({
 			(isPersistedAttachmentId(String(image.id || '')) ||
 				(image.url && isLocalMediaUrl(image.url) && !isInlineImageDataUrl(image.url))),
 	);
+	/** The original image file (cached blob, the server copy, or a local file). */
+	const currentImageBlob = useCallback(async () => {
+		if (!image) return null;
+		const id = String(image.id || '');
+		let blob = isPersistedAttachmentId(id) ? getCachedAttachmentBlob(id) : null;
+		if (!blob && isPersistedAttachmentId(id)) {
+			blob = await requestAttachmentBlob(id, { timeout: 60_000, priority: true, kind: 'image' });
+		}
+		if (!blob && image.url && isLocalMediaUrl(image.url) && !isInlineImageDataUrl(image.url)) {
+			const response = await fetch(image.url);
+			if (response.ok) blob = await response.blob();
+		}
+		return blob || null;
+	}, [image]);
+
 	const saveCurrentImage = useCallback(async () => {
 		if (!image || savingImage) return;
-		const id = String(image.id || '');
 		setSavingImage(true);
 		try {
-			let blob = isPersistedAttachmentId(id) ? getCachedAttachmentBlob(id) : null;
-			if (!blob && isPersistedAttachmentId(id)) {
-				blob = await requestAttachmentBlob(id, { timeout: 60_000, priority: true, kind: 'image' });
-			}
-			if (!blob && image.url && isLocalMediaUrl(image.url) && !isInlineImageDataUrl(image.url)) {
-				const response = await fetch(image.url);
-				if (response.ok) blob = await response.blob();
-			}
+			const blob = await currentImageBlob();
 			if (!blob) throw new Error('Original image is unavailable');
 			const file = toMediaFile(blob, {
 				fileName: image.fileName,
@@ -329,7 +338,83 @@ export function ChatImageViewer({
 		} finally {
 			setSavingImage(false);
 		}
-	}, [image, locale, savingImage]);
+	}, [currentImageBlob, image, locale, savingImage]);
+
+	/* ── right-click menu: the app's own actions instead of the browser's ── */
+	const [menu, setMenu] = useState(null); // { x, y }
+	const menuRef = useRef(null);
+	const ar = locale === 'ar';
+	const openMenu = useCallback(event => {
+		event.preventDefault();
+		event.stopPropagation();
+		const width = 232;
+		const height = 300;
+		setMenu({
+			x: Math.max(8, Math.min(event.clientX, window.innerWidth - width - 8)),
+			y: Math.max(8, Math.min(event.clientY, window.innerHeight - height - 8)),
+		});
+	}, []);
+	useEffect(() => setMenu(null), [activeId]);
+	useEffect(() => {
+		if (!menu) return undefined;
+		const close = event => {
+			if (menuRef.current?.contains(event.target)) return;
+			setMenu(null);
+		};
+		const onKey = event => {
+			if (event.key !== 'Escape') return;
+			// Escape closes the menu only, not the viewer behind it.
+			event.stopImmediatePropagation();
+			setMenu(null);
+		};
+		window.addEventListener('pointerdown', close, true);
+		window.addEventListener('keydown', onKey, true);
+		window.addEventListener('resize', close);
+		menuRef.current?.querySelector('button:not(:disabled)')?.focus();
+		return () => {
+			window.removeEventListener('pointerdown', close, true);
+			window.removeEventListener('keydown', onKey, true);
+			window.removeEventListener('resize', close);
+		};
+	}, [menu]);
+
+	const copyCurrentImage = useCallback(async () => {
+		try {
+			const blob = await currentImageBlob();
+			if (!blob || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('unsupported');
+			// The clipboard takes PNG everywhere; JPEG / WebP are redrawn as PNG first.
+			let png = blob;
+			if (blob.type !== 'image/png') {
+				const bitmap = await createImageBitmap(blob);
+				const canvas = document.createElement('canvas');
+				canvas.width = bitmap.width;
+				canvas.height = bitmap.height;
+				canvas.getContext('2d').drawImage(bitmap, 0, 0);
+				bitmap.close?.();
+				png = await new Promise((resolve, reject) => canvas.toBlob(out => (out ? resolve(out) : reject(new Error('png'))), 'image/png'));
+			}
+			await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+			toast.success(ar ? 'اتنسخت الصورة' : 'Image copied');
+		} catch {
+			toast.error(ar ? 'مقدرناش ننسخ الصورة' : 'Could not copy the image');
+		}
+	}, [ar, currentImageBlob]);
+
+	const openCurrentImage = useCallback(async () => {
+		// Open the window first (inside the click) so pop-up blockers allow it, then fill it.
+		const win = window.open('', '_blank');
+		try {
+			const blob = await currentImageBlob();
+			const url = blob ? URL.createObjectURL(blob) : null;
+			if (!url) throw new Error('unavailable');
+			if (win) win.location.href = url;
+			else window.open(url, '_blank', 'noopener');
+			window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+		} catch {
+			win?.close();
+			toast.error(ar ? 'الصورة مش متاحة دلوقتي' : 'The image is not available right now');
+		}
+	}, [ar, currentImageBlob]);
 
 	const clampZoom = value =>
 		Math.min(CHAT_VIEWER_ZOOM_MAX, Math.max(CHAT_VIEWER_ZOOM_MIN, value));
@@ -636,7 +721,54 @@ export function ChatImageViewer({
 			<div className="wa-chat-image-viewer__backdrop" aria-hidden="true">
 				{displaySrc ? <img src={displaySrc} alt="" className="wa-iv__ambient" draggable={false} /> : null}
 			</div>
-			<div className="wa-chat-image-viewer__shell" onClick={event => event.stopPropagation()}>
+			{menu ? (
+				<div
+					ref={menuRef}
+					role="menu"
+					aria-label={ar ? 'خيارات الصورة' : 'Image options'}
+					className="wa-iv-menu"
+					dir={ar ? 'rtl' : 'ltr'}
+					style={{ left: menu.x, top: menu.y }}
+					onClick={event => event.stopPropagation()}
+					onContextMenu={event => event.preventDefault()}
+				>
+					{(() => {
+						const persisted = isPersistedAttachmentId(String(image?.id || ''));
+						const run = fn => () => {
+							setMenu(null);
+							fn();
+						};
+						const items = [
+							onImageAction && persisted
+								? { key: 'sticker', Icon: Sticker, label: ar ? 'ضيفها للستيكرز' : 'Add to stickers', onSelect: run(() => onImageAction(image, 'addToStickers')), accent: true }
+								: null,
+							{ key: 'copy', Icon: Copy, label: ar ? 'انسخ الصورة' : 'Copy image', onSelect: run(() => void copyCurrentImage()) },
+							canSaveImage ? { key: 'save', Icon: Download, label: ar ? 'احفظ الصورة' : 'Save image', onSelect: run(() => void saveCurrentImage()) } : null,
+							{ key: 'open', Icon: ExternalLink, label: ar ? 'افتحها في تاب جديدة' : 'Open in new tab', onSelect: run(() => void openCurrentImage()) },
+							onImageAction && image?.messageId ? 'divider' : null,
+							onImageAction && image?.messageId ? { key: 'reply', Icon: Reply, label: ar ? 'رد' : 'Reply', onSelect: run(() => onImageAction(image, 'reply')) } : null,
+							onImageAction && image?.messageId ? { key: 'forward', Icon: Forward, label: ar ? 'إعادة توجيه' : 'Forward', onSelect: run(() => onImageAction(image, 'forward')) } : null,
+							onImageAction && image?.messageId ? { key: 'chat', Icon: MessageSquareText, label: ar ? 'اظهرها في الشات' : 'Show in chat', onSelect: run(() => onImageAction(image, 'showInChat')) } : null,
+						].filter(Boolean);
+						return items.map((item, i) =>
+							item === 'divider' ? (
+								<i key={`d${i}`} className="wa-iv-menu__divider" role="separator" />
+							) : (
+								<button key={item.key} type="button" role="menuitem" className={`wa-iv-menu__item${item.accent ? ' is-accent' : ''}`} onClick={item.onSelect}>
+									<item.Icon size={16} aria-hidden="true" />
+									<span>{item.label}</span>
+								</button>
+							),
+						);
+					})()}
+				</div>
+			) : null}
+			<div
+				className="wa-chat-image-viewer__shell"
+				onClick={event => event.stopPropagation()}
+				// anywhere in the viewer: never the browser's menu
+				onContextMenu={event => event.preventDefault()}
+			>
 				<div className="wa-chat-image-viewer__stage">
 					<header className="wa-chat-image-viewer__toolbar wa-chat-image-viewer__toolbar--overlay">
 						<div className="wa-chat-image-viewer__meta wa-iv__meta">
@@ -765,6 +897,7 @@ export function ChatImageViewer({
 						onPointerUp={onStagePointerUp}
 						onPointerCancel={onStagePointerUp}
 						onDoubleClick={onStageDoubleClick}
+						onContextMenu={openMenu}
 					>
 						<div
 							className="wa-chat-image-viewer__canvas"
