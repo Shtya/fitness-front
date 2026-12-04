@@ -14,6 +14,7 @@ import {
 	Loader2,
 	RefreshCw,
 	Search,
+	Smartphone,
 	Smile,
 	Sparkles,
 	Star,
@@ -458,9 +459,43 @@ export default function StickersPanel({
 							: 'WhatsApp has not sent your phone’s favourite stickers yet. Try again in a bit with the phone online.',
 					{ duration: 7000 },
 				);
+				// nothing from the phone: say what the sync actually saw, so the cause is visible
+				const diag = data?.phoneDiag;
+				if (!phoneFound && diag) {
+					const failed = (diag.collections || []).filter(c => !c.ok);
+					const why = !diag.connected
+						? ar ? 'واتساب مش متصل على السيرفر دلوقتي.' : 'WhatsApp is not connected on the server right now.'
+						: failed.length
+							? (ar ? 'قراية بيانات المزامنة من الموبايل فشلت: ' : 'Reading the phone’s sync data failed: ') + failed.map(c => `${c.name} (${c.error || '?'})`).join(' · ')
+							: ar
+								? `الموبايل بعت ${diag.otherUpdates || 0} تحديث، ومفيش فيهم ستيكرز مفضلة. افتح واتساب على الموبايل، وضيف أو شيل ستيكر من المفضلة، وبعدين اعمل مزامنة تاني.`
+								: `The phone sent ${diag.otherUpdates || 0} updates, none of them favourite stickers. Open WhatsApp on the phone, add or remove one favourite sticker, then sync again.`;
+					toast(why, { duration: 12000 });
+				}
 			}
 		} catch (error) {
 			toast.error(error.response?.data?.message || (ar ? 'فشلت المزامنة' : 'Sync failed'));
+		}
+	};
+
+	const [sendingToPhone, setSendingToPhone] = useState(false);
+	/** WhatsApp lets no linked device add phone favourites: the stickers go to "Message yourself". */
+	const sendAllToPhone = async () => {
+		if (!accountId || sendingToPhone) return;
+		setSendingToPhone(true);
+		const pending = toast.loading(ar ? 'بنبعت الستيكرز لشاتك مع نفسك…' : 'Sending your stickers to “Message yourself”…');
+		try {
+			const { data } = await api.post(`/whatsapp/accounts/${accountId}/stickers/send-to-phone`, {}, { timeout: 180000 });
+			toast.success(
+				ar
+					? `اتبعت ${data?.sent || 0} ستيكر لشاتك مع نفسك. افتحه على الموبايل، اضغط على كل ستيكر واختار «إضافة للمفضلة».${data?.failed ? ` (${data.failed} ما اتبعتش)` : ''}`
+					: `Sent ${data?.sent || 0} stickers to “Message yourself”. On the phone, open that chat, tap each sticker and choose “Add to favourites”.${data?.failed ? ` (${data.failed} failed)` : ''}`,
+				{ id: pending, duration: 12000 },
+			);
+		} catch (error) {
+			toast.error(error?.response?.data?.message || (ar ? 'مقدرناش نبعت الستيكرز' : 'Could not send the stickers'), { id: pending });
+		} finally {
+			setSendingToPhone(false);
 		}
 	};
 
@@ -712,6 +747,16 @@ export default function StickersPanel({
 										<Upload size={14} strokeWidth={2} aria-hidden="true" />
 									)}
 									{ar ? 'رفع' : 'Upload'}
+								</button>
+								<button
+									type="button"
+									onClick={() => void sendAllToPhone()}
+									disabled={sendingToPhone || !accountId}
+									className={actionBtnClass}
+									title={ar ? 'ابعت الستيكرز لشاتك مع نفسك علشان تضيفها للمفضلة على الموبايل' : 'Send the stickers to “Message yourself” to favourite them on the phone'}
+								>
+									{sendingToPhone ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Smartphone size={14} strokeWidth={2} aria-hidden="true" />}
+									{ar ? 'للموبايل' : 'To phone'}
 								</button>
 								<span className="wa-ui-picker__toolbar-gap" aria-hidden="true" />
 								<button
