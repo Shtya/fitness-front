@@ -22,7 +22,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import RosterSummary from '@/components/pages/dashboard/users/roster/RosterSummary';
 import RosterToolbar from '@/components/pages/dashboard/users/roster/RosterToolbar';
-import { MemberCell, RoleTag, TierTag, ProgramCell, CoachCell, GenderCell, StatusCell } from '@/components/pages/dashboard/users/roster/RosterCells';
+import { MemberCell, TierTag, ProgramCell, CoachCell, StatusCell } from '@/components/pages/dashboard/users/roster/RosterCells';
 import '@/components/pages/dashboard/users/roster/roster.css';
 import Flatpickr from 'react-flatpickr';
 import 'flatpickr/dist/themes/airbnb.css';
@@ -1373,13 +1373,9 @@ export default function UsersList() {
 		{
 			key: 'name',
 			header: t('table.name'),
-			headClassName: 'min-w-[240px]',
-			cell: (r) => <MemberCell row={r} />,
-		},
-		{
-			key: 'role',
-			header: t('table.role'),
-			cell: (r) => <RoleTag role={r.role} />,
+			headClassName: 'min-w-[260px]',
+			// role + gender are shown under the name (regrouped so the whole row fits the screen)
+			cell: (r) => <MemberCell row={r} withMeta />,
 		},
 		{
 			key: 'membership',
@@ -1400,11 +1396,6 @@ export default function UsersList() {
 			cell: (r) => <CoachCell name={r.coachName} />,
 		},
 		{
-			key: 'gender',
-			header: t('table.gender'),
-			cell: (r) => <GenderCell gender={r.gender} />,
-		},
-		{
 			key: 'status',
 			header: t('table.status'),
 			cell: (r) => <StatusCell row={r} />,
@@ -1414,15 +1405,21 @@ export default function UsersList() {
 			header: t('table.lastLogin'),
 			cell: (r) => {
 				const when = r.lastLogin ? new Date(r.lastLogin) : null;
-				const label = when && !Number.isNaN(when.getTime())
-					? when.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
-						day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-					})
-					: t('table.never');
+				const valid = when && !Number.isNaN(when.getTime());
+				const locale = lang === 'ar' ? 'ar-EG' : 'en-GB';
+				if (!valid) {
+					return (
+						<span className="rs-login is-never">
+							<Clock className="size-3.5 shrink-0" aria-hidden />
+							{t('table.never')}
+						</span>
+					);
+				}
+				// same formatter as before, split into a date line and a time line
 				return (
-					<span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-[var(--gm-muted)]">
-						<Clock className="size-3.5 shrink-0" aria-hidden />
-						{label}
+					<span className="rs-login" title={when.toLocaleString(locale, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}>
+						<span className="rs-login__date">{when.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+						<span className="rs-login__time">{when.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
 					</span>
 				);
 			},
@@ -1430,6 +1427,8 @@ export default function UsersList() {
 		{
 			key: 'actions',
 			header: t('table.actions'),
+			headClassName: 'rs-col-actions',
+			className: 'rs-col-actions',
 			cell: (r) => (
 				<ActionsMenu
 					options={buildRowActions(r)}

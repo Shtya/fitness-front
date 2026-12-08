@@ -8,20 +8,6 @@ const NUM = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const fmt = n => NUM.format(Number(n) || 0);
 const isNumber = v => typeof v === 'number' && Number.isFinite(v);
 
-// Card-only typefaces: Sora for Latin letters and numbers, Readex Pro for Arabic. Loaded once, the
-// first time a stat card mounts, so pages without cards never download them.
-const CARD_FONTS = 'https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap';
-function useCardFonts() {
-	useEffect(() => {
-		if (document.querySelector('link[data-gm-card-fonts]')) return;
-		const link = document.createElement('link');
-		link.rel = 'stylesheet';
-		link.href = CARD_FONTS;
-		link.dataset.gmCardFonts = '';
-		document.head.appendChild(link);
-	}, []);
-}
-
 /** Counts up to `value` on mount and whenever it changes. */
 function useCountUp(value, enabled) {
 	const [shown, setShown] = useState(enabled ? 0 : value);
@@ -55,9 +41,13 @@ function shareOf(card) {
 	return { part, whole, pct: Math.round((part / whole) * 100) };
 }
 
+/**
+ * The system-wide stat card. One look everywhere: a jewel icon and the label on top, the number
+ * as the hero, then the hint and — only when there is a real whole — a share meter.
+ * Props are unchanged: card = { title, value, icon, hint?, tone?, stroke?, max?, spark?, onClick? }.
+ */
 export default function GmStatCard({ card, index = 0 }) {
 	const Icon = card.icon;
-	useCardFonts();
 	const reduce = useReducedMotion();
 	const clickable = typeof card.onClick === 'function';
 	const Tag = clickable ? motion.button : motion.article;
@@ -71,27 +61,34 @@ export default function GmStatCard({ card, index = 0 }) {
 
 	return (
 		<motion.div
-			initial={reduce ? false : { opacity: 0, y: 10 }}
+			initial={reduce ? false : { opacity: 0, y: 12 }}
 			animate={{ opacity: 1, y: 0 }}
-			transition={{ delay: 0.03 + index * 0.05, type: 'spring', stiffness: 220, damping: 24 }}
+			transition={{ delay: 0.03 + index * 0.06, type: 'spring', stiffness: 220, damping: 24 }}
 			className='h-full'
 		>
 			<Tag
 				type={clickable ? 'button' : undefined}
 				onClick={card.onClick}
-				whileHover={clickable && !reduce ? { y: -2 } : undefined}
 				whileTap={clickable && !reduce ? { scale: 0.985 } : undefined}
 				transition={{ type: 'spring', stiffness: 400, damping: 28 }}
 				style={{ '--gm-stat-accent': accent }}
 				className={`gm-stat w-full text-start ${clickable ? 'gm-stat--action' : ''}`}
 				aria-label={clickable ? `${card.title}: ${numeric ? fmt(card.value) : text}` : undefined}
 			>
+				{/* decorative light: accent aurora behind the icon and a sheen that sweeps on hover */}
+				<span className='gm-stat__aura' aria-hidden />
+				<span className='gm-stat__sheen' aria-hidden />
+
 				<span className='gm-stat__top'>
-					<span className='gm-stat__title'>{card.title}</span>
-					{clickable ? <ArrowUpRight className='gm-stat__go size-4 rtl:-scale-x-100' aria-hidden /> : null}
 					<span className={`gm-stat__icon ${card.tone || 'gm-chip'}`} aria-hidden>
 						<Icon strokeWidth={2} />
 					</span>
+					<span className='gm-stat__title' title={card.title}>{card.title}</span>
+					{clickable ? (
+						<span className='gm-stat__go' aria-hidden>
+							<ArrowUpRight className='size-4 rtl:-scale-x-100' strokeWidth={2.2} />
+						</span>
+					) : null}
 				</span>
 
 				<span className='gm-stat__line'>
@@ -102,23 +99,26 @@ export default function GmStatCard({ card, index = 0 }) {
 					{share ? <span className='gm-stat__pct' title={ratio}>{share.pct}%</span> : null}
 				</span>
 
-				{card.hint ? <span className='gm-stat__hint' title={card.hint}>{card.hint}</span> : null}
-
-				{share ? (
-					<span
-						className='gm-stat__track'
-						role='meter'
-						aria-valuemin={0}
-						aria-valuemax={share.whole}
-						aria-valuenow={share.part}
-						aria-label={`${card.title}: ${ratio}`}
-					>
-						<motion.span
-							className='gm-stat__fill'
-							initial={reduce ? false : { scaleX: 0 }}
-							animate={{ scaleX: share.pct / 100 }}
-							transition={{ delay: 0.15 + index * 0.05, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-						/>
+				{share || card.hint ? (
+					<span className='gm-stat__foot'>
+						{share ? (
+							<span
+								className='gm-stat__track'
+								role='meter'
+								aria-valuemin={0}
+								aria-valuemax={share.whole}
+								aria-valuenow={share.part}
+								aria-label={`${card.title}: ${ratio}`}
+							>
+								<motion.span
+									className='gm-stat__fill'
+									initial={reduce ? false : { scaleX: 0 }}
+									animate={{ scaleX: share.pct / 100 }}
+									transition={{ delay: 0.15 + index * 0.06, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+								/>
+							</span>
+						) : null}
+						{card.hint ? <span className='gm-stat__hint' title={card.hint}>{card.hint}</span> : null}
 					</span>
 				) : null}
 			</Tag>

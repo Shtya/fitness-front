@@ -47,6 +47,7 @@ import {
 } from './whatsapp-message-sync';
 import ExpandableMessageText from './ExpandableMessageText';
 import { MessageAttachments } from './workspace/WaMessageAttachments';
+import { GRADIENT } from './workspace/WaConversationRow';
 import { ChatImageViewer } from './workspace/WaImageViewer';
 import { WaReactionSummary } from './workspace/WaReactionSummary';
 import MarkdownMessage from '../ai-free/MarkdownMessage';
@@ -714,8 +715,12 @@ export default function WhatsAppSplitPane({
 						const attachments = message.attachments || [];
 						const textIsMarkdown = looksLikeMarkdown(message.text);
 						return (
+							// Same row wrapper as the main thread: its bottom padding is the gap between messages.
 							<div
 								key={message.id}
+								className={`wa-message-row min-w-0 max-w-full ${followsSame ? 'wa-follows-same' : ''} ${precedesSame ? 'wa-precedes-same' : ''}`}
+							>
+							<div
 								className={`wa-message-line flex min-w-0 max-w-full ${mine ? 'justify-end' : 'justify-start'} ${message.optimistic ? 'opacity-70' : ''} ${reactions.length ? 'has-reactions' : ''}`}
 							>
 								<div
@@ -827,6 +832,7 @@ export default function WhatsAppSplitPane({
 									) : null}
 								</div>
 							</div>
+							</div>
 						);
 					})}
 					</div>
@@ -837,7 +843,7 @@ export default function WhatsAppSplitPane({
 			{canCompose ? (
 				<form
 					onSubmit={sendText}
-					className={`wa-split__composer flex shrink-0 items-center gap-2 wa-composer ${isVoiceRecordingMode ? 'is-recording' : ''}`}
+					className={`wa-split__composer wa-composer flex shrink-0 items-center gap-2 border-0 p-2 ${isVoiceRecordingMode ? 'is-recording' : ''}`}
 				>
 					{recordingVoice ? (
 						<div dir="ltr" className="wa-vr-shell is-live">
@@ -881,48 +887,55 @@ export default function WhatsAppSplitPane({
 							/>
 						</div>
 					) : (
-						<>
-							<textarea
-								value={draft}
-								onChange={event => setDraft(event.target.value)}
-								onKeyDown={event => {
-									if (event.key === 'Enter' && !event.shiftKey) {
-										event.preventDefault();
-										void sendText(event);
-									}
-								}}
-								rows={1}
-								dir={messageTextPresentation(draft).dir}
-								placeholder={labels.message || (ar ? 'اكتب رسالة' : 'Write a message')}
-								className="wa-split__input max-h-28 min-h-10 min-w-0 flex-1 resize-none"
-							/>
+						// Same pill as the main chat's composer (.wa-input-pill / .wa-input-field / send / mic),
+						// so the shared composer styles draw both alike.
+						<div dir="ltr" className="wa-input-pill flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-[24px] px-1.5 py-1">
+							<div className="wa-input-field">
+								<textarea
+									value={draft}
+									onChange={event => setDraft(event.target.value)}
+									onKeyDown={event => {
+										if (event.key === 'Enter' && !event.shiftKey) {
+											event.preventDefault();
+											void sendText(event);
+										}
+									}}
+									rows={1}
+									dir={messageTextPresentation(draft).dir}
+									placeholder={labels.message || (ar ? 'اكتب رسالة' : 'Write a message')}
+									aria-label={labels.message || (ar ? 'اكتب رسالة' : 'Write a message')}
+									className={`wa-composer-input max-h-28 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1.5 leading-5 outline-none ${messageTextPresentation(draft).className || ''}`}
+								/>
+							</div>
 							{draft.trim() ? (
 								<button
 									type="submit"
-									className="wa-split__send"
-									aria-label={ar ? 'إرسال' : 'Send'}
+									className="wa-send-button"
+									style={{ background: GRADIENT }}
+									aria-label={labels.send || (ar ? 'إرسال' : 'Send')}
 								>
-									<Send size={16} />
+									<Send size={17} strokeWidth={2.1} />
 								</button>
 							) : (
-								<button
-									type="button"
-									disabled={recordingStarting}
-									onClick={() => void startVoiceRecording()}
-									className={`wa-split__send disabled:opacity-50 wa-mic-button ${
-										recordingStarting ? 'is-active is-armed' : ''
-									}`}
-									aria-label={ar ? 'تسجيل صوت' : 'Record voice'}
-								>
-									<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-										<path
-											fill="currentColor"
-											d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"
-										/>
-									</svg>
-								</button>
+								<div className="wa-composer-end-actions flex shrink-0 items-center gap-0.5">
+									<button
+										type="button"
+										disabled={recordingStarting}
+										onClick={() => void startVoiceRecording()}
+										className={`wa-mic-button wa-input-action ${recordingStarting ? 'is-active is-armed' : ''}`}
+										title={labels.recordVoice || (ar ? 'تسجيل صوت' : 'Record voice')}
+										aria-label={labels.recordVoice || (ar ? 'تسجيل صوت' : 'Record voice')}
+									>
+										<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="wa-composer-mic-icon">
+											<path
+												fill="currentColor"
+												d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm4.89-3a4.89 4.89 0 0 1-9.78 0H5.5a6.5 6.5 0 0 0 5.75 6.21V21h1.5v-3.79A6.5 6.5 0 0 0 18.5 11h-1.61Z"
+											/>
+										</svg>
+									</button>
+								</div>
 							)}
-						</>
+						</div>
 					)}
 				</form>
 			) : (

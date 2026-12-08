@@ -14602,47 +14602,6 @@ html.dark .wa-message-bubble.wa-quote-flash {
 	background: var(--d-app, #ffffff);
 }
 
-.wa-split__input {
-	padding: 9px 16px;
-	border: 1px solid transparent;
-	border-radius: 22px;
-	outline: none;
-	background: var(--d-composer, #ffffff);
-	box-shadow: 0 1px 2px rgba(11, 20, 26, 0.08);
-	color: var(--d-text, #111b21);
-	font-size: 14.5px;
-	line-height: 20px;
-	transition: border-color 120ms ease;
-}
-
-.wa-split__input::placeholder {
-	color: var(--d-text-2, #667781);
-}
-
-.wa-split__input:focus {
-	border-color: color-mix(in srgb, var(--d-accent, #1daa61) 45%, transparent);
-}
-
-.wa-split__send {
-	display: grid;
-	width: 42px;
-	height: 42px;
-	flex-shrink: 0;
-	place-items: center;
-	border-radius: 999px;
-	background: var(--d-accent, #1daa61);
-	color: var(--d-badge-text, #ffffff);
-	transition: filter 120ms ease, transform 120ms ease;
-}
-
-.wa-split__send:hover {
-	filter: brightness(1.06);
-}
-
-.wa-split__send:active {
-	transform: scale(0.95);
-}
-
 .wa-split__readonly {
 	margin: 0;
 	padding: 12px;
@@ -14660,39 +14619,14 @@ html.dark .wa-message-bubble.wa-quote-flash {
 /* The page's generic desktop rules paint every flex <section> #fafafa and blank composer
    textareas with !important; the split pane needs its own theme colours over them. */
 /* Kept above the thread-pane rules in globals.css (also !important). */
-/* The split chat sits on the same wallpaper as the main chat (it carries .wa-chat-thread-pane),
-   with the same floating message box at the bottom. */
+/* The split chat sits on the same wallpaper as the main chat (it carries .wa-chat-thread-pane)
+   and uses the main composer's markup (.wa-input-pill, .wa-send-button, .wa-mic-button), so the
+   shared composer styles draw it; only the bar behind the pill stays see-through here. */
 html .wa-web-desktop.wa-web-desktop:not(#wa-d) .wa-split .wa-split__composer.wa-composer {
-	margin: 0 16px 14px;
-	padding: 5px 6px 5px 4px;
-	border-radius: 28px;
-	background: var(--d-composer, #ffffff) !important;
-	box-shadow: 0 2px 10px rgba(11, 20, 26, 0.1), 0 1px 1px rgba(11, 20, 26, 0.06) !important;
-}
-html .wa-web-desktop.wa-web-desktop:not(#wa-d) .wa-split .wa-split__composer.wa-composer.is-recording {
-	box-shadow: none !important;
-	background: transparent !important;
-}
-html .wa-web-desktop .wa-split .wa-composer .wa-split__pill.wa-input-pill {
-	min-height: 0 !important;
-	border-radius: 0 !important;
+	/* the main composer's wrapper adds 10px under it */
+	margin-bottom: 10px;
 	background: transparent !important;
 	box-shadow: none !important;
-}
-.wa-web-desktop .wa-split .wa-composer textarea.wa-split__input,
-.wa-web-desktop .wa-split .wa-composer textarea.wa-split__input:focus {
-	border-color: transparent;
-	background: transparent !important;
-	box-shadow: none;
-}
-.wa-split .wa-split__send {
-	width: 40px;
-	height: 40px;
-}
-
-.wa-web-desktop .wa-split .wa-composer textarea.wa-split__input {
-	background: transparent !important;
-	color: var(--d-text, #111b21) !important;
 }
 
 /* Message info: the time sits under the text inside the bubble, on one line. It was absolutely

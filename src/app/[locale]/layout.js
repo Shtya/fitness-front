@@ -2,7 +2,7 @@ import { Toaster } from 'react-hot-toast';
 import { NextIntlClientProvider, hasLocale } from 'next-intl';
 import { notFound } from 'next/navigation';
 import { routing } from '../../i18n/routing';
-import { Inter, DM_Sans, Open_Sans, Roboto_Mono, Space_Grotesk, Tajawal } from 'next/font/google';
+import { Inter, DM_Sans, Plus_Jakarta_Sans, Roboto_Mono, Space_Grotesk, Tajawal } from 'next/font/google';
 import './globals.css';
 import "./theme-tokens.css";
 
@@ -41,10 +41,11 @@ const dmSans = DM_Sans({
   display: 'swap',
 });
 
-const openSans = Open_Sans({
-  variable: '--font-open-sans',
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700', '800'],
+// The English UI face for the whole system (text, titles, numbers). Variable font on purpose,
+// see the note above. Arabic keeps Tajawal.
+const jakarta = Plus_Jakarta_Sans({
+  variable: '--font-jakarta',
+  subsets: ['latin', 'latin-ext'],
   display: 'swap',
 });
 
@@ -136,7 +137,7 @@ export default async function RootLayout({ children, params }) {
         />
       </head>
 
-      <body className={`bg-[#fff] scroll ${arabicFont.variable} ${dmSans.variable} ${openSans.variable} ${spaceGrotesk.variable} ${robotoMono.variable} ${inter.variable}`}>
+      <body className={`bg-[#fff] scroll ${arabicFont.variable} ${dmSans.variable} ${jakarta.variable} ${spaceGrotesk.variable} ${robotoMono.variable} ${inter.variable}`}>
         <NextIntlClientProvider locale={locale}>
           <Layout>
             {children}

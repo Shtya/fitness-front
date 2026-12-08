@@ -4363,6 +4363,9 @@
 			"weight": "الوزن (كجم)",
 			"waist": "الخصر (سم)",
 			"chest": "الصدر (سم)"
+		},
+		"hero": {
+			"subscription": "الاشتراك"
 		}
 	},
 	"workoutsProgress": {

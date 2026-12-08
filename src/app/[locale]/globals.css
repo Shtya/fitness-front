@@ -282,10 +282,15 @@
 body {
   color: black;
   overflow-x: hidden;
+  /* one English UI face for the whole system; change it here only */
+  --font-ui: var(--font-jakarta), var(--font-inter), 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 [dir='ltr'] body * {
-  font-family: var(--font-open-sans);
+  font-family: var(--font-ui);
 }
 
 [dir='rtl'] body * {
@@ -308,12 +313,7 @@ body {
 
 [dir='ltr'] .sidebar-shell,
 [dir='ltr'] .sidebar-shell * {
-  font-family:
-    var(--font-inter),
-    'Segoe UI',
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-ui);
 }
 
 .presentation * {
@@ -326,7 +326,7 @@ body {
 }
 .font-en,
 .font-en * {
-  font-family: var(--font-open-sans) !important;
+  font-family: var(--font-ui) !important;
 }
 
 /* FitCoach Arabic bubbles: force RTL even if text starts with Latin brand names.

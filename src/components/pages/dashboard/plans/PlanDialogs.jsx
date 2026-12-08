@@ -10,7 +10,7 @@ import api from '@/utils/axios';
 import Badge from '@/components/atoms/GmBadge';
 import Button from '@/components/atoms/Button';
 import FloatingInput from '@/components/atoms/FloatingInput';
-import { Avatar, EmptyBlock, ErrorBox, MetaTile, RowSkeleton } from '@/components/atoms/GmStates';
+import { Avatar, EmptyBlock, ErrorBox, RowSkeleton } from '@/components/atoms/GmStates';
 import Img from '@/components/atoms/Img';
 import MultiLangText from '@/components/atoms/MultiLangText';
 import { Notification } from '@/config/Notification';
@@ -72,19 +72,25 @@ export function PlanPreview({ plan, locale }) {
 
 	return (
 		<div className='space-y-5'>
-			<div className='grid grid-cols-2 gap-2.5 md:grid-cols-4'>
-				<MetaTile icon={CalendarDays} label={t('plans.table.days')}>
-					<span className='font-en tabular-nums'>{days.length}</span>
-				</MetaTile>
-				<MetaTile icon={Dumbbell} label={t('preview.exercises')}>
-					<span className='font-en tabular-nums'>{totalExercises}</span>
-				</MetaTile>
-				<MetaTile icon={Users} label={t('plans.table.clientsUsing')}>
-					<span className='font-en tabular-nums'>{Number(plan?.clientsUsingCount ?? 0)}</span>
-				</MetaTile>
-				<MetaTile icon={Zap} label={t('plans.table.status')}>
-					<Badge color={plan?.isActive ? 'green' : 'slate'} dot>{plan?.isActive ? t('plans.table.active') : t('plans.table.inactive')}</Badge>
-				</MetaTile>
+			<div className='wk-stats wk-stats--4'>
+				<div className='wk-stat'>
+					<span className='wk-stat__label'><CalendarDays className='size-3.5' aria-hidden />{t('plans.table.days')}</span>
+					<span className='wk-stat__value font-en tabular-nums'>{days.length}</span>
+				</div>
+				<div className='wk-stat'>
+					<span className='wk-stat__label'><Dumbbell className='size-3.5' aria-hidden />{t('preview.exercises')}</span>
+					<span className='wk-stat__value font-en tabular-nums'>{totalExercises}</span>
+				</div>
+				<div className='wk-stat'>
+					<span className='wk-stat__label'><Users className='size-3.5' aria-hidden />{t('plans.table.clientsUsing')}</span>
+					<span className='wk-stat__value font-en tabular-nums'>{Number(plan?.clientsUsingCount ?? 0)}</span>
+				</div>
+				<div className='wk-stat'>
+					<span className='wk-stat__label'><Zap className='size-3.5' aria-hidden />{t('plans.table.status')}</span>
+					<span className='wk-stat__value'>
+						<Badge color={plan?.isActive ? 'green' : 'slate'} dot>{plan?.isActive ? t('plans.table.active') : t('plans.table.inactive')}</Badge>
+					</span>
+				</div>
 			</div>
 
 			{notes.length > 0 && (
@@ -105,16 +111,13 @@ export function PlanPreview({ plan, locale }) {
 			)}
 
 			{days.length ? (
-				<div className='space-y-3'>
+				<div className='wk-days'>
 					{days.map((d, idx) => {
 						const count = PLAN_BLOCKS.reduce((s, b) => s + (d[b.key]?.length || 0), 0);
 						return (
-							<section key={d.id || idx} className='overflow-hidden rounded-2xl border border-(--gm-line)' style={{ background: 'color-mix(in srgb, var(--gm-paper) 52%, transparent)' }}>
-								<header className='flex flex-wrap items-center gap-2.5 border-b border-(--gm-line) px-4 py-3'>
-									<span
-										className='grid size-7 shrink-0 place-items-center rounded-[9px] font-en text-[11px] font-bold text-white tabular-nums'
-										style={{ background: 'linear-gradient(135deg, var(--color-gradient-from), var(--color-gradient-to))' }}
-									>
+							<section key={d.id || idx} className='wk-day' style={{ '--i': Math.min(idx, 6) }}>
+								<header className='wk-day__head'>
+									<span className='wk-day__num font-en tabular-nums'>
 										{idx + 1}
 									</span>
 									<MultiLangText className='min-w-0 truncate text-[13.5px] font-bold gm-ink'>{d.name || d.nameOfWeek}</MultiLangText>
@@ -342,9 +345,9 @@ export function PlanUsers({ plan, users, loading, error, onRetry, onAssign }) {
 			) : error ? (
 				<ErrorBox message={error} onRetry={onRetry} retryLabel={t('actions.retry')} />
 			) : users.length ? (
-				<ul className='space-y-2'>
+				<ul className='wk-people'>
 					{users.map(u => (
-						<li key={u.id} className='flex items-center gap-3 rounded-[14px] border border-(--gm-line) px-3 py-2.5' style={{ background: 'color-mix(in srgb, var(--gm-paper) 70%, transparent)' }}>
+						<li key={u.id} className='wk-person'>
 							<Avatar name={u.name} />
 							<div className='min-w-0 flex-1'>
 								<p dir='auto' className='truncate text-start text-[13px] font-semibold gm-ink'>{u.name || '—'}</p>

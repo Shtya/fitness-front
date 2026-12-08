@@ -1054,3 +1054,201 @@ html[data-theme-mode='dark'] .rs-badge--danger {
 		animation: none;
 	}
 }
+
+/* ═══════════════ v2: command bar, regrouped rows ═══════════════ */
+
+/* slim command bar: title on one side, the two actions on the other */
+.rs-summary--v2 {
+	gap: 14px;
+}
+.rs-cmd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 20px;
+	animation: rs-rise 0.32s var(--rs-ease) both;
+}
+.rs-cmd__title {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+}
+.rs-cmd__mark {
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+	border-radius: 14px;
+	color: var(--rs-accent);
+	background: color-mix(in srgb, var(--color-primary-500, #0ea5e9) 12%, var(--rs-raise));
+	border: 1px solid color-mix(in srgb, var(--color-primary-500, #0ea5e9) 22%, transparent);
+}
+.rs-cmd__mark svg {
+	width: 22px;
+	height: 22px;
+}
+.rs-summary--v2 .rs-hero__title {
+	font-size: clamp(22px, 2.2vw, 28px);
+}
+.rs-summary--v2 .rs-hero__sub {
+	margin-top: 3px;
+}
+.rs-cmd__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+/* pending review: an amber action with its count, not a small link */
+.rs-review--v2 {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 42px;
+	padding: 0 14px 0 10px;
+	border-radius: 12px;
+	font-size: 13px;
+	font-weight: 650;
+	color: color-mix(in srgb, var(--rs-warn) 70%, #3b2300);
+	background: color-mix(in srgb, var(--rs-warn) 13%, var(--rs-raise));
+	border: 1px solid color-mix(in srgb, var(--rs-warn) 40%, transparent);
+	box-shadow: none;
+	transition: transform 0.15s var(--rs-ease), background-color 0.15s ease;
+}
+.rs-review--v2:hover {
+	transform: translateY(-1px);
+	background: color-mix(in srgb, var(--rs-warn) 20%, var(--rs-raise));
+}
+.rs-review--v2:focus-visible {
+	outline: 3px solid color-mix(in srgb, var(--rs-warn) 45%, transparent);
+	outline-offset: 2px;
+}
+html.dark .rs-review--v2,
+html[data-theme-mode='dark'] .rs-review--v2 {
+	color: color-mix(in srgb, var(--rs-warn) 80%, #ffffff);
+}
+.rs-review__count {
+	display: grid;
+	place-items: center;
+	min-width: 24px;
+	height: 24px;
+	padding: 0 6px;
+	border-radius: 999px;
+	color: #fff;
+	background: var(--rs-warn);
+	font-size: 12px;
+	font-weight: 800;
+}
+.rs-review__pulse {
+	position: absolute;
+	inset-block-start: -3px;
+	inset-inline-end: -3px;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--rs-warn);
+	box-shadow: 0 0 0 0 color-mix(in srgb, var(--rs-warn) 60%, transparent);
+	animation: rs-pulse 1.8s ease-out infinite;
+}
+@keyframes rs-pulse {
+	70% {
+		box-shadow: 0 0 0 8px color-mix(in srgb, var(--rs-warn) 0%, transparent);
+	}
+	100% {
+		box-shadow: 0 0 0 0 transparent;
+	}
+}
+
+@media (max-width: 560px) {
+	.rs-cmd__actions {
+		inline-size: 100%;
+	}
+	.rs-cmd__actions > * {
+		flex: 1 1 auto;
+		justify-content: center;
+	}
+}
+
+@keyframes rs-rise {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+/* member cell: role + gender under the name */
+.rs-member__meta {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 4px;
+}
+.rs-tag--mini {
+	height: 20px;
+	padding: 0 7px;
+	gap: 4px;
+	font-size: 11px;
+	border-radius: 7px;
+}
+.rs-tag--mini svg {
+	width: 12px;
+	height: 12px;
+}
+.rs-gender--mini {
+	gap: 3px;
+	font-size: 11px;
+	color: var(--rs-muted);
+}
+.rs-gender--mini svg {
+	width: 12px;
+	height: 12px;
+}
+
+/* last login: date over time, tabular */
+.rs-login {
+	display: inline-flex;
+	flex-direction: column;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.25;
+}
+.rs-login__date {
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--rs-ink-soft);
+}
+.rs-login__time {
+	font-size: 11.5px;
+	color: var(--rs-muted);
+}
+.rs-login.is-never {
+	flex-direction: row;
+	align-items: center;
+	gap: 5px;
+	font-size: 12px;
+	color: var(--rs-faint);
+}
+
+/* the actions column keeps its own surface so it never covers the status */
+.rs-scope .dt td.rs-col-actions,
+.rs-scope .dt th.rs-col-actions {
+	width: 56px;
+	text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rs-cmd,
+	.rs-review__pulse {
+		animation: none;
+	}
+}
+.rs-login.is-never {
+	white-space: normal;
+	max-width: 96px;
+	line-height: 1.25;
+}

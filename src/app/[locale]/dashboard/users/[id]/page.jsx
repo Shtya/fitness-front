@@ -4,11 +4,11 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, useRouter, useSearchParams, usePathname } from "next/navigation";
 import { motion, AnimatePresence, useMotionValueEvent, useScroll } from "framer-motion";
-import { useTranslations } from "use-intl";
+import { useTranslations, useLocale } from "use-intl";
 import { useTheme } from "@/app/[locale]/theme";
 import DataTable from "@/components/atoms/Datatable";
 import { getStoredPerPage, setStoredPerPage } from "@/lib/table-prefs";
-import { TabsPill, EmptyState, spring } from "@/components/dashboard/ui/UI";
+import { EmptyState, spring } from "@/components/dashboard/ui/UI";
 import {
 	User,
 	ClipboardList,
@@ -43,12 +43,14 @@ import Img from "@/components/atoms/Img";
 import BodyMeasurementsCard from "@/components/body-measurement/BodyMeasurementsCard";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { memberInitials, subscriptionWindow } from "@/components/pages/dashboard/users/roster/RosterCells";
+import "./client360.css";
 
 /* ============================== * Small shared UI * ============================== */
 function Spinner({ className = "" }) {
 	return (
 		<div className={`flex items-center justify-center ${className}`}>
-			<div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-[var(--color-primary-500)]" />
+			<div className="c3-spin" />
 			<span className="ml-2 text-sm text-slate-600">Loading…</span>
 		</div>
 	);
@@ -58,7 +60,7 @@ function SummarySkeleton() {
 	return (
 		<div className="space-y-4 p-6">
 			{[1, 2, 3].map((i) => (
-				<div key={i} className="h-20 animate-pulse rounded-lg bg-slate-100" />
+				<div key={i} className="c3-sk c3-sk--row" />
 			))}
 		</div>
 	);
@@ -66,7 +68,7 @@ function SummarySkeleton() {
 
 function CardGlass({ children, className = "" }) {
 	return (
-		<div className={`rounded-lg border border-slate-200/60 bg-white/80 shadow-sm backdrop-blur-sm ${className}`}>
+		<div className={`c3-card ${className}`}>
 			{children}
 		</div>
 	);
@@ -297,7 +299,7 @@ function dedupeByWeekOf(records = []) {
 
 /* ============================== * Shared Components * ============================== */
 export function Card({ className, children , onClick }) {
-	return <div onClick={()=> onClick?.()}  className={`rounded-lg border border-slate-200 bg-white p-6 shadow-sm ${className || ""}`}>{children}</div>;
+	return <div onClick={()=> onClick?.()}  className={`c3-card c3-card--pad ${className || ""}`}>{children}</div>;
 }
 
 export function SectionHeader({ icon, title, subtitle, right }) {
@@ -347,7 +349,7 @@ function KPI({ label, value, delta, good, icon: Icon, tone = "indigo" }) {
 		fuchsia: "from-fuchsia-500/10 to-fuchsia-500/0",
 	}[tone];
 	return (
-		<div className={`relative overflow-hidden rounded-lg border border-slate-200 bg-gradient-to-br p-5 shadow-sm ${toneGrad}`}>
+		<div className={`c3-kpi c3-kpi--${tone}`}>
 			<p className="text-xs font-medium uppercase tracking-wide text-slate-600">{label}</p>
 			<div className="mt-2 flex items-baseline gap-2">
 				{Icon && <Icon className="h-5 w-5 text-[var(--color-primary-600)]" />}
@@ -502,6 +504,15 @@ function ReportKPI({ icon: Icon, label, value, hint, tone = "indigo" }) {
 export default function ClientProfilePage() {
 	const t = useTranslations("client360");
 	const tMeasure = useTranslations("bodyMeasurement");
+	const tUsers = useTranslations("users");
+	const locale = useLocale();
+	// popups opened from this page are portalled to <body>: this flag lets their styles stay page-scoped
+	useEffect(() => {
+		document.documentElement.dataset.gmClient360 = "1";
+		return () => {
+			delete document.documentElement.dataset.gmClient360;
+		};
+	}, []);
 	const { colors } = useTheme();
 	const { id } = useParams();
 	const router = useRouter();
@@ -756,66 +767,144 @@ export default function ClientProfilePage() {
 	}
 
 	return (
-		<div className="mx-auto min-h-screen ">
-			{/* FULL-BLEED sticky header */}
-			<motion.div
-				className="sticky bg-white/20 backdrop-blur-2xl top-0 z-20 -mx-6 px-6 transition-all duration-200 md:-mx-8 md:px-8"
-
-			>
-				<div className="py-6">
-					{summaryLoading ? (
-						<div className="h-24 animate-pulse rounded-lg bg-slate-100" />
-					) : (
-						<div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-							<div>
-								<h1 className="text-2xl font-bold text-slate-900">{client?.identity?.name}</h1>
-								<p className="mt-1 text-sm text-slate-600">{client?.identity?.email}</p>
+		<div className="c3-scope mx-auto min-h-screen">
+			{/* profile hero: who this is, their plan window, the one main action */}
+			<header className="c3-hero">
+				{summaryLoading ? (
+					<div className="c3-hero__skeleton" aria-busy="true">
+						<span className="c3-sk c3-sk--avatar" />
+						<span className="c3-sk c3-sk--lines" />
+					</div>
+				) : (
+					<>
+						<nav className="c3-crumbs" aria-label="Breadcrumb">
+							<Link href="/dashboard/users">{tUsers("header.title")}</Link>
+							<ChevronRight className="c3-crumbs__sep" aria-hidden />
+							<span aria-current="page">{client?.identity?.name}</span>
+						</nav>
+						<div className="c3-hero__main">
+							<span className="c3-avatar" aria-hidden>
+								{memberInitials(client?.identity?.name || "")}
+							</span>
+							<div className="c3-hero__id">
+								<h1 className="c3-hero__name">{client?.identity?.name}</h1>
+								<p className="c3-hero__email">{client?.identity?.email}</p>
+								<div className="c3-hero__chips">
+									{["basic", "gold", "platinum"].includes(String(client?.identity?.membership || "").toLowerCase()) ? (
+										<span className={`c3-chip c3-chip--${String(client.identity.membership).toLowerCase()}`}>
+											{tUsers(`membership.${String(client.identity.membership).toLowerCase()}`)}
+										</span>
+									) : null}
+									{["male", "female"].includes(String(client?.identity?.gender || "").toLowerCase()) ? (
+										<span className="c3-chip">{tUsers(`gender.${String(client.identity.gender).toLowerCase()}`)}</span>
+									) : null}
+									{client?.identity?.phone ? (
+										<span className="c3-chip c3-chip--ltr" dir="ltr">
+											{client.identity.phone}
+										</span>
+									) : null}
+								</div>
 							</div>
-							<div className="flex flex-col gap-3 md:items-end">
-								<Button asChild size="sm">
+							<div className="c3-hero__actions">
+								<Button asChild size="sm" className="c3-primary">
 									<Link href={`/dashboard/users/${id}/body-measurements`}>
 										<ScanLine className="h-4 w-4" />
 										{tMeasure("card.update")}
 									</Link>
 								</Button>
-							<div className="flex flex-wrap gap-3 text-xs text-slate-600">
-								<div className="flex items-center gap-1.5">
-									<Shield className="h-4 w-4 text-[var(--color-primary-500)]" />
-									<span>
-										{t("summary.header.coach")}: {client?.coach?.name}
-									</span>
-								</div>
-								<div className="flex items-center gap-1.5">
-									<CalendarDays className="h-4 w-4 text-[var(--color-primary-500)]" />
-									<span>
-										{formatDate(client?.identity?.subscriptionStart)} {t("summary.header.arrow")}{" "}
-										{formatDate(client?.identity?.subscriptionEnd)}
-									</span>
-								</div>
-								<div className="flex items-center gap-1.5">
-									<Clock className="h-4 w-4 text-[var(--color-primary-500)]" />
-									<span>
-										{t("summary.header.lastLogin")} {formatDate(client?.identity?.lastLogin)}
-									</span>
-								</div>
-							</div>
 							</div>
 						</div>
-					)}
+						<dl className="c3-facts">
+							<div className="c3-fact">
+								<dt>
+									<Shield className="h-3.5 w-3.5" aria-hidden /> {t("summary.header.coach")}
+								</dt>
+								<dd>{client?.coach?.name || t("summary.common.hyphen")}</dd>
+							</div>
+							{(() => {
+								const term = subscriptionWindow(client?.identity?.subscriptionStart, client?.identity?.subscriptionEnd);
+								const expired = term != null && term.daysLeft < 0;
+								return (
+									<div className="c3-fact c3-fact--wide">
+										<dt>
+											<CalendarDays className="h-3.5 w-3.5" aria-hidden /> {t("hero.subscription")}
+										</dt>
+										<dd>
+											<span className="c3-term">
+												<span className="c3-term__dates">
+													{formatDate(client?.identity?.subscriptionStart)} <span aria-hidden>{locale === "ar" ? "←" : t("summary.header.arrow")}</span>{" "}
+													{formatDate(client?.identity?.subscriptionEnd)}
+												</span>
+												{term ? (
+													<span className={`c3-term__left c3-term__left--${expired ? "danger" : term.tone}`}>
+														{expired ? tUsers("common.expired") : tUsers("common.daysLeft", { days: term.daysLeft })}
+													</span>
+												) : null}
+											</span>
+											{term ? (
+												<span className={`c3-term__track c3-term__track--${expired ? "danger" : term.tone}`} aria-hidden>
+													<span className="c3-term__fill" style={{ width: `${Math.round((1 - term.ratio) * 100)}%` }} />
+												</span>
+											) : null}
+										</dd>
+									</div>
+								);
+							})()}
+							<div className="c3-fact">
+								<dt>
+									<Clock className="h-3.5 w-3.5" aria-hidden /> {t("summary.header.lastLogin")}
+								</dt>
+								<dd>{formatDate(client?.identity?.lastLogin)}</dd>
+							</div>
+						</dl>
+					</>
+				)}
+			</header>
 
-					<div className="mt-4">
-						<TabsPill
-							tabs={tabs}
-							active={active}
-							onChange={(k) => {
-								kickTabSpinner();
-								handleTabChange(k);
-							}}
-							id="client-360-tabs"
-						/>
-					</div>
+			{/* sticky tab bar: underline tabs, arrow keys move between them */}
+			<div className="c3-tabbar" data-elevated={elevated || undefined}>
+				<div
+					className="c3-tabs"
+					role="tablist"
+					id="client-360-tabs"
+					onKeyDown={(e) => {
+						if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+						const keys = tabs.map((x) => x.key);
+						const rtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
+						const forward = (e.key === "ArrowRight") !== rtl;
+						const at = keys.indexOf(active);
+						const next = keys[(at + (forward ? 1 : -1) + keys.length) % keys.length];
+						kickTabSpinner();
+						handleTabChange(next);
+						requestAnimationFrame(() => document.getElementById(`c3-tab-${next}`)?.focus());
+					}}
+				>
+					{tabs.map((tab) => {
+						const Icon = tab.icon;
+						const on = tab.key === active;
+						return (
+							<button
+								key={tab.key}
+								id={`c3-tab-${tab.key}`}
+								type="button"
+								role="tab"
+								aria-selected={on}
+								tabIndex={on ? 0 : -1}
+								className="c3-tab"
+								data-active={on || undefined}
+								onClick={() => {
+									kickTabSpinner();
+									handleTabChange(tab.key);
+								}}
+							>
+								{Icon ? <Icon className="h-4 w-4" aria-hidden /> : null}
+								<span>{tab.label}</span>
+								{on ? <motion.span layoutId="c3-tab-ink" className="c3-tab__ink" transition={{ type: "spring", stiffness: 520, damping: 40 }} /> : null}
+							</button>
+						);
+					})}
 				</div>
-			</motion.div>
+			</div>
 
 			{/* CONTENT AREA */}
 			<div className="pb-12 pt-6">

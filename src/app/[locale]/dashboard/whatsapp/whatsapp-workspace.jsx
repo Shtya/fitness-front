@@ -10053,11 +10053,17 @@ function WhatsAppWorkspaceContent() {
 		if (stagedFiles.length) {
 			if (!conversationId) return;
 			pinThreadToBottomRef.current = true;
+			const files = stagedFiles.map(item => item.file);
+			const imagesWaiting = composerImagesRef.current.some(item => item?.file && !item.uploading);
+			// The typed text is the caption of the first video/document (one message, as in WhatsApp).
+			// It used to be read as that caption *and* sent again below as its own text message.
+			// Staged images still take the caption when there are any; audio cannot carry one.
+			const typed = getDraft().trim();
+			const captionIndex = imagesWaiting || !typed ? -1 : files.findIndex(file => outgoingMediaType(file) !== 'audio');
 			setComposerFilesState(toEmptyArray);
-			sendComposerFilesNow(stagedFiles.map(item => item.file));
-			const nothingElse =
-				!composerImagesRef.current.some(item => item?.file && !item.uploading) && !getDraft().trim();
-			if (nothingElse) return;
+			sendComposerFilesNow(files, captionIndex >= 0 ? { caption: typed, captionIndex } : {});
+			if (captionIndex >= 0) setDraft('');
+			if (!imagesWaiting && (captionIndex >= 0 || !typed)) return;
 		}
 		const stagedComposerImages = composerImagesRef.current.filter(
 			item => item?.file && !item.uploading,
@@ -10871,10 +10877,12 @@ function WhatsAppWorkspaceContent() {
 	};
 
 	/** Send files right away (what the picker used to do; now runs from Send). */
-	const sendComposerFilesNow = normalized => {
+	const sendComposerFilesNow = (normalized, { caption = '', captionIndex = -1 } = {}) => {
 		if (!normalized.length) return;
+		const captionFor = index => (index === captionIndex ? caption : '');
 		if (normalized.length === 1) {
-			void sendFile(normalized[0]);
+			// An explicit caption ('' when none): sendFile must not read the draft box itself.
+			void sendFile(normalized[0], undefined, { caption: captionFor(0) });
 			return;
 		}
 		// Several files (videos, documents…): all bubbles at once, uploads in parallel (3 at a
@@ -10882,19 +10890,21 @@ function WhatsAppWorkspaceContent() {
 		const targetConversationId = conversationId;
 		const targetAccountId = selectedConversation?.accountId || accountId;
 		if (!targetConversationId || !targetAccountId) return;
-		const prepared = normalized.map(file => {
+		const prepared = normalized.map((file, index) => {
 			const clientMessageId = newClientMessageId();
 			const type = outgoingMediaType(file);
 			return {
 				file,
 				clientMessageId,
 				type,
+				caption: captionFor(index),
 				optimisticMessage: buildOptimisticMediaMessage({
 					conversationId: targetConversationId,
 					clientMessageId,
 					type,
 					file,
 					previewUrl: URL.createObjectURL(file),
+					caption: captionFor(index),
 				}),
 			};
 		});
@@ -10931,7 +10941,7 @@ function WhatsAppWorkspaceContent() {
 					clientMessageId: entry.clientMessageId,
 					optimisticMessage: entry.optimisticMessage,
 					uploadTask: uploads[index],
-					caption: '',
+					caption: entry.caption,
 				});
 			}
 		})();

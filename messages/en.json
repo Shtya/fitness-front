@@ -4084,6 +4084,9 @@
 			"weight": "Weight (kg)",
 			"waist": "Waist (cm)",
 			"chest": "Chest (cm)"
+		},
+		"hero": {
+			"subscription": "Subscription"
 		}
 	},
 	"workoutsProgress": {

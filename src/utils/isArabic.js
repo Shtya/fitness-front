@@ -17,6 +17,6 @@ export function isArabic(text = '') {
 
   return {
     dir: isArabic ? 'rtl' : 'ltr',
-    fontFamily: isArabic ? ' var(--font-arabic), sans-serif' : 'var(--font-open-sans), sans-serif',
+    fontFamily: isArabic ? ' var(--font-arabic), sans-serif' : 'var(--font-ui), sans-serif',
   };
 }

@@ -393,7 +393,7 @@ export function ExerciseForm({ initial, onSubmit, onCancel, categories }) {
 				)} />
 			</div>
 
-			<Section icon={Target} title={t('sections.targets')}>
+			<Section className='wk-section' icon={Target} title={t('sections.targets')}>
 				<div className='grid grid-cols-2 gap-3 md:grid-cols-4'>
 					<Controller name='targetReps' control={control} render={({ field, fieldState }) => (
 						<Field highlight={aiHighlight.targetReps} hint={t('placeholders.reps')}>
@@ -460,7 +460,7 @@ export function ExerciseForm({ initial, onSubmit, onCancel, categories }) {
 				</div>
 			</Section>
 
-			<Section icon={Layers} title={t('labels.muscles')}>
+			<Section className='wk-section' icon={Layers} title={t('labels.muscles')}>
 				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
 					<Controller name='primaryMusclesWorked' control={control} render={({ field, fieldState }) => (
 						<Field highlight={aiHighlight.primaryMusclesWorked}>
@@ -478,7 +478,7 @@ export function ExerciseForm({ initial, onSubmit, onCancel, categories }) {
 			<Controller name='hasImgFile' control={control} render={() => null} />
 			<Controller name='hasVideoFile' control={control} render={() => null} />
 
-			<Section icon={ImageIcon} title={t('sections.media')}>
+			<Section className='wk-section' icon={ImageIcon} title={t('sections.media')}>
 				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
 					<Controller name='imgUrl' control={control} render={({ field, fieldState }) => (
 						<Field highlight={aiHighlight.imgUrl} hint={fieldState.error ? undefined : t('placeholders.mediaUrl')}>

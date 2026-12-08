@@ -10,7 +10,8 @@ const num = (v) => {
 };
 
 /**
- * Users page header: title + primary action, and (admins only) live account metrics.
+ * Users page header: a slim command bar (title, pending review, create) and, for admins, the
+ * shared stat cards. Every figure comes from /auth/stats.
  */
 export default function RosterSummary({ stats, showMetrics, canCreate, onCreate, onReviewPending }) {
 	const t = useTranslations('users');
@@ -71,27 +72,33 @@ export default function RosterSummary({ stats, showMetrics, canCreate, onCreate,
 	];
 
 	return (
-		<div className='rs-summary'>
-			<header className='rs-hero'>
-				<span className='rs-hero__mark' aria-hidden>
-					<Users strokeWidth={1.7} />
-				</span>
-				<div className='rs-hero__text'>
-					<h1 className='rs-hero__title'>{t('header.title')}</h1>
-					<p className='rs-hero__sub'>{t('header.subtitle')}</p>
+		<div className='rs-summary rs-summary--v2'>
+			<header className='rs-cmd'>
+				<div className='rs-cmd__title'>
+					<span className='rs-cmd__mark' aria-hidden>
+						<Users strokeWidth={1.9} />
+					</span>
+					<div className='min-w-0'>
+						<h1 className='rs-hero__title'>{t('header.title')}</h1>
+						<p className='rs-hero__sub'>{t('header.subtitle')}</p>
+					</div>
 				</div>
-				{canCreate && (
-					<button type='button' className='rs-cta' onClick={onCreate}>
-						<UserPlus className='size-4' strokeWidth={2} aria-hidden />
-						<span>{t('header.createNewUser')}</span>
-					</button>
-				)}
-				{showMetrics && pending > 0 && (
-					<button type='button' className='rs-review' onClick={onReviewPending}>
-						{t('roster.reviewPending', { count: pending })}
-						<ArrowUpRight className='size-3.5' strokeWidth={2.2} aria-hidden />
-					</button>
-				)}
+				<div className='rs-cmd__actions'>
+					{showMetrics && pending > 0 && (
+						<button type='button' className='rs-review rs-review--v2' onClick={onReviewPending}>
+							<span className='rs-review__pulse' aria-hidden />
+							<span className='rs-review__count tabular-nums'>{pending}</span>
+							<span className='rs-review__label'>{t('roster.reviewPending', { count: pending })}</span>
+							<ArrowUpRight className='size-3.5' strokeWidth={2.2} aria-hidden />
+						</button>
+					)}
+					{canCreate && (
+						<button type='button' className='rs-cta' onClick={onCreate}>
+							<UserPlus className='size-4' strokeWidth={2} aria-hidden />
+							<span>{t('header.createNewUser')}</span>
+						</button>
+					)}
+				</div>
 			</header>
 
 			{showMetrics && (

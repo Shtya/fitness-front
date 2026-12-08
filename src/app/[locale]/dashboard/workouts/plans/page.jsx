@@ -13,17 +13,19 @@ import { Modal } from '@/components/dashboard/ui/UI';
 import Button from '@/components/atoms/Button';
 import Badge from '@/components/atoms/GmBadge';
 import GmRowActions from '@/components/atoms/GmRowActions';
-import GmStatCard from '@/components/molecules/GmStatCard';
 import DataTable from '@/components/atoms/Datatable';
 import MultiLangText from '@/components/atoms/MultiLangText';
 import { Notification } from '@/config/Notification';
 import useDebounced from '@/hooks/useDebounced';
 import { useUser } from '@/hooks/useUser';
-import { IntakeHero, IntakeToolbar } from '@/components/pages/dashboard/intake/IntakeChrome';
-import { PlanBuilder, buildPayloadFromPlan } from '@/components/pages/dashboard/plans/PlanBuilder';
+import { IntakeToolbar } from '@/components/pages/dashboard/intake/IntakeChrome';
+import GmStatCard from '@/components/molecules/GmStatCard';
+import { WorkoutsHeader } from '@/components/pages/dashboard/workouts/WorkoutsChrome';
+import '@/components/pages/dashboard/workouts/workouts.css';
+import { PlanBuilder, WEEK_DAYS, buildPayloadFromPlan } from '@/components/pages/dashboard/plans/PlanBuilder';
 import { AssignForm, PlanPreview, PlanUsers } from '@/components/pages/dashboard/plans/PlanDialogs';
 
-const GM_MODAL = 'gm-modal';
+const GM_MODAL = 'gm-modal wk-modal';
 const PER_PAGE_OPTIONS = [6, 12, 24, 48];
 const ACTION_NOT_ALLOWED = 'You can only take actions on plans you created.';
 
@@ -92,7 +94,12 @@ export default function PlansPage() {
 
 	useEffect(() => {
 		document.documentElement.dataset.gmUsers = '1';
-		return () => { delete document.documentElement.dataset.gmUsers; };
+		// popups are portalled to <body>: this flag keeps their workout styles page-scoped
+		document.documentElement.dataset.gmWorkouts = '1';
+		return () => {
+			delete document.documentElement.dataset.gmUsers;
+			delete document.documentElement.dataset.gmWorkouts;
+		};
 	}, []);
 
 	const markBusy = useCallback((id, kind) => setBusy(prev => {
@@ -353,13 +360,13 @@ export default function PlansPage() {
 			cell: row => {
 				const note = (Array.isArray(row.notes) ? row.notes : []).find(Boolean);
 				return (
-					<button type='button' onClick={() => openPreview(row)} className='flex w-full min-w-0 items-center gap-3 text-start'>
-						<span className='gm-plan__icon size-10! shrink-0 rounded-[12px]!'><Dumbbell className='size-4.5' /></span>
-						<span className='min-w-0'>
-							<MultiLangText className='block truncate text-[13px] font-bold gm-ink'>{row.name}</MultiLangText>
-							<span dir='auto' className='mt-0.5 block truncate text-start text-[11.5px] gm-muted'>{note || t('plans.list.noDescription')}</span>
-						</span>
-					</button>
+					<button type='button' onClick={() => openPreview(row)} className='wk-plan'>
+							<span className='wk-plan__icon' data-inactive={!row.isActive || undefined} aria-hidden><Dumbbell className='size-4.5' /></span>
+							<span className='min-w-0'>
+								<MultiLangText className='wk-plan__name'>{row.name}</MultiLangText>
+								<span dir='auto' className={`wk-plan__note${note ? '' : ' is-empty'}`}>{note || t('plans.list.noDescription')}</span>
+							</span>
+						</button>
 				);
 			},
 		},
@@ -367,9 +374,22 @@ export default function PlansPage() {
 			key: 'days',
 			header: t('plans.table.days'),
 			cell: row => {
-				const count = Array.isArray(row?.program?.days) ? row.program.days.length : 0;
-				return <Badge color='primary' icon={<CalendarDays className='size-3' />}>{t('plans.list.dayCountLabel', { count })}</Badge>;
-			},
+					const days = Array.isArray(row?.program?.days) ? row.program.days : [];
+					const count = days.length;
+					// which weekdays the plan's days are set on (real dayOfWeek values only)
+					const used = new Set(days.map(d => String(d?.dayOfWeek || '').toLowerCase()));
+					return (
+						<span className='wk-week'>
+							<span className='wk-week__count'>
+								<CalendarDays className='size-3.5' aria-hidden />
+								{t('plans.list.dayCountLabel', { count })}
+							</span>
+							<span className='wk-week__dots' aria-hidden>
+								{WEEK_DAYS.map(d => <span key={d} className='wk-week__dot' data-on={used.has(d) || undefined} title={t(`days.${d}`)} />)}
+							</span>
+						</span>
+					);
+				},
 		},
 		{
 			key: 'clients',
@@ -379,7 +399,7 @@ export default function PlansPage() {
 					type='button'
 					onClick={() => openUsers(row)}
 					title={t('plans.usersModal.title')}
-					className='inline-flex h-7 items-center gap-1.5 rounded-full border border-(--gm-line) px-2.5 font-en text-[12px] font-semibold tabular-nums gm-ink-soft transition-colors hover:border-(--color-primary-300) hover:text-(--color-primary-700)'
+					className='wk-clients font-en tabular-nums'
 				>
 					<Users className='size-3.5' />
 					{Number(row.clientsUsingCount ?? 0)}
@@ -401,7 +421,7 @@ export default function PlansPage() {
 		{
 			key: 'createdAt',
 			header: t('plans.table.createdAt'),
-			cell: row => <span className='whitespace-nowrap font-en text-[12.5px] tabular-nums gm-muted'>{formatDate(row.created_at, locale)}</span>,
+			cell: row => <span className='wk-date font-en tabular-nums'>{formatDate(row.created_at, locale)}</span>,
 		},
 		{
 			key: 'actions',
@@ -433,9 +453,9 @@ export default function PlansPage() {
 	].filter(Boolean);
 
 	return (
-		<div className='gm-surface rs-scope app-stack pb-4'>
-			<div className='rs-summary'>
-				<IntakeHero
+		<div className='gm-surface rs-scope wk-scope app-stack pb-4'>
+			<div className='wk-top'>
+				<WorkoutsHeader
 					icon={ClipboardList}
 					title={t('plans.header.title')}
 					subtitle={t('plans.header.desc')}
@@ -456,14 +476,14 @@ export default function PlansPage() {
 			</div>
 
 			{err && (
-				<div role='alert' className='flex flex-wrap items-center gap-2 rounded-[14px] border border-rose-200/70 bg-rose-50/80 px-3.5 py-3 text-sm text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300'>
-					<XCircle className='size-4 shrink-0' />
+				<div role='alert' className='wk-alert'>
+					<span className='wk-alert__icon' aria-hidden><XCircle className='size-4' /></span>
 					<span className='min-w-0 flex-1'>{err}</span>
 					<button
 						type='button'
 						onClick={retryAll}
 						disabled={loading}
-						className='gm-btn-ghost gm-btn-compact inline-flex items-center gap-1.5 disabled:opacity-60'
+						className='wk-alert__retry'
 					>
 						<RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
 						{t('actions.retry')}
@@ -472,7 +492,7 @@ export default function PlansPage() {
 			)}
 
 			<DataTable
-				className='gm-table'
+				className='gm-table wk-table'
 				hideToolbar
 				compact
 				toolbar={(
@@ -586,22 +606,13 @@ export default function PlansPage() {
 			</Modal>
 
 			<Modal cn='gm-modal-root' panelClassName={GM_MODAL} open={!!deleteTarget} onClose={closeDelete} title={t('confirm.deletePlanTitle')} maxW='max-w-md'>
-				<div
-					className='flex items-start gap-3 rounded-[14px] border p-4'
-					style={{
-						borderColor: 'color-mix(in srgb, var(--gm-danger) 25%, transparent)',
-						background: 'color-mix(in srgb, var(--gm-danger) 8%, var(--gm-paper))',
-					}}
-				>
-					<span
-						className='grid size-9 shrink-0 place-items-center rounded-[11px]'
-						style={{ color: 'var(--gm-danger)', background: 'color-mix(in srgb, var(--gm-danger) 14%, var(--gm-paper))' }}
-					>
-						<AlertCircle className='size-[18px]' />
+				<div className='wk-danger'>
+					<span className='wk-danger__icon' aria-hidden>
+						<AlertCircle className='size-5' />
 					</span>
 					<div className='min-w-0 flex-1'>
-						<MultiLangText className='block truncate text-[13.5px] font-bold gm-ink'>{deleteTarget?.name || ''}</MultiLangText>
-						<p className='mt-1 text-[13px] leading-relaxed gm-ink-soft'>{t('confirm.deletePlanMsg')}</p>
+						<MultiLangText className='wk-danger__name block'>{deleteTarget?.name || ''}</MultiLangText>
+						<p className='wk-danger__msg'>{t('confirm.deletePlanMsg')}</p>
 					</div>
 				</div>
 				<div className='gm-modal-foot'>

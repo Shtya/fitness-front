@@ -13,18 +13,19 @@ import api from '@/utils/axios';
 import { Modal } from '@/components/dashboard/ui/UI';
 import Img from '@/components/atoms/Img';
 import Button from '@/components/atoms/Button';
-import Badge from '@/components/atoms/GmBadge';
 import GmRowActions from '@/components/atoms/GmRowActions';
-import GmStatCard from '@/components/molecules/GmStatCard';
 import { TablePagination } from '@/components/atoms/Datatable';
 import { Notification } from '@/config/Notification';
 import { ExerciseForm } from '@/components/pages/dashboard/workouts/ExerciseForm';
-import { IntakeHero, IntakeToolbar, IntakeFilterPopover, IntakeOptionGroup } from '@/components/pages/dashboard/intake/IntakeChrome';
+import { IntakeToolbar, IntakeFilterPopover, IntakeOptionGroup } from '@/components/pages/dashboard/intake/IntakeChrome';
+import GmStatCard from '@/components/molecules/GmStatCard';
+import { WorkoutsHeader } from '@/components/pages/dashboard/workouts/WorkoutsChrome';
+import '@/components/pages/dashboard/workouts/workouts.css';
 import { useUser } from '@/hooks/useUser';
 import useDebounced from '@/hooks/useDebounced';
 import { categoryLabel, exerciseVideoSrc } from '@/lib/exercise-categories';
 
-const GM_MODAL = 'gm-modal';
+const GM_MODAL = 'gm-modal wk-modal';
 const PER_PAGE_OPTIONS = [8, 12, 20, 30];
 
 const buildMultipartIfNeeded = payload => {
@@ -92,7 +93,12 @@ export default function ExercisesPage() {
 
 	useEffect(() => {
 		document.documentElement.dataset.gmUsers = '1';
-		return () => { delete document.documentElement.dataset.gmUsers; };
+		// popups are portalled to <body>: this flag keeps their workout styles page-scoped
+		document.documentElement.dataset.gmWorkouts = '1';
+		return () => {
+			delete document.documentElement.dataset.gmUsers;
+			delete document.documentElement.dataset.gmWorkouts;
+		};
 	}, []);
 
 	const fetchCategories = useCallback(async () => {
@@ -364,9 +370,9 @@ export default function ExercisesPage() {
 		: t('actions.sortByDate');
 
 	return (
-		<div className='gm-surface rs-scope app-stack pb-4'>
-			<div className='rs-summary'>
-				<IntakeHero
+		<div className='gm-surface rs-scope wk-scope app-stack pb-4'>
+			<div className='wk-top'>
+				<WorkoutsHeader
 					icon={Dumbbell}
 					title={t('descriptions.exercises')}
 					subtitle={t('descriptions.manageLibrary')}
@@ -378,7 +384,6 @@ export default function ExercisesPage() {
 					)}
 					onCta={openAdd}
 				/>
-
 				<section className='grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4'>
 					{statCards.map((card, index) => (
 						<GmStatCard key={card.key} card={card} index={index} />
@@ -387,14 +392,14 @@ export default function ExercisesPage() {
 			</div>
 
 			{err && (
-				<div role='alert' className='flex flex-wrap items-center gap-2 rounded-[14px] border border-rose-200/70 bg-rose-50/80 px-3.5 py-3 text-sm text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300'>
-					<XCircle className='size-4 shrink-0' />
+				<div role='alert' className='wk-alert'>
+					<span className='wk-alert__icon' aria-hidden><XCircle className='size-4' /></span>
 					<span className='min-w-0 flex-1'>{err}</span>
 					<button
 						type='button'
 						onClick={retryAll}
 						disabled={loading}
-						className='gm-btn-ghost gm-btn-compact inline-flex items-center gap-1.5 disabled:opacity-60'
+						className='wk-alert__retry'
 					>
 						<RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
 						{t('actions.retry')}
@@ -402,8 +407,8 @@ export default function ExercisesPage() {
 				</div>
 			)}
 
-			<section className='gm-panel'>
-				<div className='space-y-4 p-4 sm:p-5'>
+			<section className='gm-panel wk-panel'>
+				<div className='wk-panel__body'>
 					<IntakeToolbar
 						search={searchText}
 						onSearch={onSearch}
@@ -458,6 +463,29 @@ export default function ExercisesPage() {
 							</div>
 						</IntakeFilterPopover>
 					</IntakeToolbar>
+
+					{/* categories stay one tap away; the Category popover above still works the same */}
+					{tabs.length > 1 && (
+						<div className='wk-rail' role='radiogroup' aria-label={t('roster.category')}>
+							{tabs.map(tab => {
+								const on = tab.id === activeCat;
+								return (
+									<button
+										key={tab.id}
+										type='button'
+										role='radio'
+										aria-checked={on}
+										className='wk-rail__chip'
+										data-on={on || undefined}
+										onClick={() => onCategory(tab.id)}
+									>
+										{tab.id === 'all' ? <Layers className='size-3.5' aria-hidden /> : null}
+										<span dir='auto'>{tab.name}</span>
+									</button>
+								);
+							})}
+						</div>
+					)}
 
 					{(!err || loading) && <GridView
 						t={t}
@@ -517,22 +545,13 @@ export default function ExercisesPage() {
 			</Modal>
 
 			<Modal cn='gm-modal-root' panelClassName={GM_MODAL} open={!!deleteTarget} onClose={closeDelete} title={t('confirm.deleteTitle')} maxW='max-w-md'>
-				<div
-					className='flex items-start gap-3 rounded-[14px] border p-4'
-					style={{
-						borderColor: 'color-mix(in srgb, var(--gm-danger) 25%, transparent)',
-						background: 'color-mix(in srgb, var(--gm-danger) 8%, var(--gm-paper))',
-					}}
-				>
-					<span
-						className='grid size-9 shrink-0 place-items-center rounded-[11px]'
-						style={{ color: 'var(--gm-danger)', background: 'color-mix(in srgb, var(--gm-danger) 14%, var(--gm-paper))' }}
-					>
-						<AlertCircle className='size-[18px]' />
+				<div className='wk-danger'>
+					<span className='wk-danger__icon' aria-hidden>
+						<AlertCircle className='size-5' />
 					</span>
 					<div className='min-w-0 flex-1'>
-						<p dir='auto' className='truncate text-[13.5px] font-bold gm-ink'>{deleteTarget?.name || ''}</p>
-						<p className='mt-1 text-[13px] leading-relaxed gm-ink-soft'>{t('confirm.deleteMsg')}</p>
+						<p dir='auto' className='wk-danger__name'>{deleteTarget?.name || ''}</p>
+						<p className='wk-danger__msg'>{t('confirm.deleteMsg')}</p>
 					</div>
 				</div>
 				<div className='gm-modal-foot'>
@@ -553,23 +572,24 @@ export default function ExercisesPage() {
 
 /* ──────────────────────────────── Grid / Cards ───────────────────────────── */
 const SkeletonCard = () => (
-	<div className='gm-media-card pointer-events-none'>
-		<div className='gm-media-card__media'>
+	<div className='wk-card wk-card--skel' aria-hidden>
+		<div className='wk-card__media'>
 			<div className='gm-skel absolute inset-0 rounded-none!' />
 		</div>
-		<div className='px-3.5 pb-3 pt-3'>
-			<div className='gm-skel h-4 w-3/4' />
+		<div className='wk-card__body'>
+			<div className='gm-skel h-3 w-16' />
+			<div className='gm-skel mt-2.5 h-4 w-3/4' />
 			<div className='gm-skel mt-2 h-3 w-full' />
 			<div className='gm-skel mt-1.5 h-3 w-2/3' />
-			<div className='gm-media-card__foot mt-3 flex items-center justify-between pt-2.5'>
-				<div className='gm-skel h-3.5 w-24' />
-				<div className='gm-skel h-7 w-24 rounded-[10px]!' />
+			<div className='mt-3.5 flex gap-2'>
+				<div className='gm-skel h-7 w-16 rounded-[9px]!' />
+				<div className='gm-skel h-7 w-14 rounded-[9px]!' />
 			</div>
 		</div>
 	</div>
 );
 
-const GRID = 'grid grid-cols-1 gap-4 min-[520px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4';
+const GRID = 'wk-grid';
 
 const GridView = memo(function GridView({
 	loading, items, skeletonCount, onView, onEdit, onDelete, onDuplicate, onAdd, onClearFilters,
@@ -585,13 +605,13 @@ const GridView = memo(function GridView({
 
 	if (!items?.length) {
 		return (
-			<div className='flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-6 py-16 text-center' style={{ borderColor: 'var(--gm-line)' }}>
-				<span className='gm-plan__icon size-14! rounded-[18px]!'>
+			<div className='wk-empty'>
+				<span className='wk-empty__art' aria-hidden>
 					<Dumbbell className='size-7' strokeWidth={1.6} />
 				</span>
 				<div>
-					<h3 className='text-[15px] font-bold gm-ink'>{t('empty.title')}</h3>
-					<p className='mt-1 max-w-sm text-[13px] gm-muted'>{hasFilters ? t('roster.emptyHint') : t('empty.subtitle')}</p>
+					<h3 className='wk-empty__title'>{t('empty.title')}</h3>
+					<p className='wk-empty__sub'>{hasFilters ? t('roster.emptyHint') : t('empty.subtitle')}</p>
 				</div>
 				<div className='flex flex-wrap justify-center gap-2'>
 					{hasFilters && (
@@ -636,75 +656,75 @@ const ExerciseCard = memo(function ExerciseCard({ exercise: e, index, t, locale,
 
 	return (
 		<motion.div
-			initial={{ opacity: 0, y: 10 }}
+			className='h-full'
+			initial={{ opacity: 0, y: 8 }}
 			animate={{ opacity: 1, y: 0 }}
-			transition={{ duration: 0.28, delay: Math.min(index, 8) * 0.03, ease: [0.2, 0.75, 0.25, 1] }}
+			transition={{ duration: 0.24, delay: Math.min(index, 8) * 0.03, ease: [0.2, 0.75, 0.25, 1] }}
 		>
-			<article className='gm-media-card group h-full'>
+			<article className='wk-card group'>
 				<button
 					type='button'
 					onClick={() => onView(e)}
 					aria-label={`${t('actions.view')}: ${e.name}`}
-					className='gm-media-card__media block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--color-primary-400) focus-visible:ring-inset'
+					className='wk-card__media'
 				>
 					{hasImg ? (
 						<Img
 							showBlur={false}
 							src={e.img}
 							alt={e.name}
-							className='h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transform-none'
+							className='wk-card__img'
 							loading='lazy'
 						/>
 					) : (
-						<span className='grid h-full w-full place-items-center text-(--color-primary-300)'>
-							<Dumbbell className='size-10' strokeWidth={1.4} />
+						<span className='wk-card__ph' aria-hidden>
+							<Dumbbell className='size-9' strokeWidth={1.4} />
 						</span>
 					)}
 
-					<span className='gm-media-card__shade' />
+					<span className='wk-card__shade' aria-hidden />
 
 					{(hasImg || hasVideo) && (
-						<span className='absolute start-2.5 top-2.5 flex gap-1'>
-							{hasImg && <span className='gm-media-icon' title={t('media.image')}><ImageIcon className='size-3' /></span>}
-							{hasVideo && <span className='gm-media-icon' title={t('media.video')}><PlayCircle className='size-3' /></span>}
+						<span className='wk-card__flags'>
+							{hasImg && <span className='wk-flag' title={t('media.image')}><ImageIcon className='size-3' aria-hidden /><span className='sr-only'>{t('media.image')}</span></span>}
+							{hasVideo && <span className='wk-flag' title={t('media.video')}><PlayCircle className='size-3' aria-hidden /><span className='sr-only'>{t('media.video')}</span></span>}
 						</span>
 					)}
 					{isPersonal && (
-						<span className='absolute end-2.5 top-2.5'>
-							<Badge color='violet' dot>{t('badges.personal')}</Badge>
+						<span className='wk-card__personal'>
+							<UserRound className='size-3' aria-hidden />
+							{t('badges.personal')}
 						</span>
 					)}
 					{hasVideo && (
-						<span className='absolute inset-0 grid place-items-center'>
-							<span className='gm-media-play'><Play className='size-4 translate-x-px fill-current' /></span>
-						</span>
-					)}
-					{e.category && (
-						<span className='absolute bottom-2.5 start-2.5 max-w-[calc(100%-20px)]'>
-							<span className='gm-media-badge max-w-full truncate'>
-								<Tag className='size-3 shrink-0' />
-								<span className='truncate'>{categoryLabel(e.category, locale)}</span>
-							</span>
+						<span className='wk-card__play' aria-hidden>
+							<Play className='size-4 translate-x-px fill-current' />
 						</span>
 					)}
 				</button>
 
-				<div className='flex flex-1 flex-col px-3.5 pb-3 pt-3'>
-					<p dir='auto' className='truncate text-start text-[14px] font-bold leading-snug gm-ink' title={e.name}>
+				<div className='wk-card__body'>
+					{e.category ? (
+						<span className='wk-card__kicker'>
+							<Tag className='size-3 shrink-0' aria-hidden />
+							<span className='truncate'>{categoryLabel(e.category, locale)}</span>
+						</span>
+					) : null}
+					<p dir='auto' className='wk-card__name' title={e.name}>
 						{e.name}
 					</p>
-					<p dir='auto' className={`mt-1 line-clamp-2 min-h-[34px] text-start text-[12px] leading-[17px] ${e.details ? 'gm-muted' : 'gm-faint'}`}>
+					<p dir='auto' className={`wk-card__details${e.details ? '' : ' is-empty'}`}>
 						{e.details || t('empty.noDetails')}
 					</p>
 
-					<div className='gm-media-card__foot mt-3 flex items-center justify-between gap-2 pt-2.5'>
-						<div className='flex min-w-0 items-center gap-3 text-[11.5px] font-semibold gm-ink-soft'>
-							<span className='inline-flex items-center gap-1' title={`${t('meta.sets')} × ${t('meta.reps')}`}>
-								<Repeat className='size-3.5 text-(--color-primary-500)' />
+					<div className='wk-card__foot'>
+						<div className='wk-specs'>
+							<span className='wk-spec' title={`${t('meta.sets')} × ${t('meta.reps')}`}>
+								<Repeat className='size-3.5' aria-hidden />
 								<span className='font-en tabular-nums' dir='ltr'>{e.targetSets ?? 3}×{e.targetReps ?? 10}</span>
 							</span>
-							<span className='inline-flex items-center gap-1' title={t('meta.rest')}>
-								<Timer className='size-3.5 text-(--color-primary-500)' />
+							<span className='wk-spec' title={t('meta.rest')}>
+								<Timer className='size-3.5' aria-hidden />
 								<span className='font-en tabular-nums' dir='ltr'>{e.rest ?? 90}s</span>
 							</span>
 						</div>
@@ -727,12 +747,9 @@ const ExerciseCard = memo(function ExerciseCard({ exercise: e, index, t, locale,
 /* ─────────────────────────── Preview Modal Content ──────────────────────── */
 function MetaTile({ icon: Icon, label, value }) {
 	return (
-		<div className='gm-cred justify-start!'>
-			<span className='gm-cred__icon shrink-0'><Icon className='size-4' /></span>
-			<div className='min-w-0'>
-				<p className='gm-cred__label'>{label}</p>
-				<p className='gm-cred__value font-en tabular-nums' dir='ltr'>{value}</p>
-			</div>
+		<div className='wk-stat'>
+			<span className='wk-stat__label'><Icon className='size-3.5' aria-hidden />{label}</span>
+			<span className='wk-stat__value font-en tabular-nums' dir='ltr'>{value}</span>
 		</div>
 	);
 }
@@ -753,10 +770,24 @@ const ExercisePreview = memo(function ExercisePreview({ exercise, t, locale }) {
 	];
 
 	return (
-		<div className='space-y-5'>
-			{(hasImg || hasVideo) && (
-				<div className='w-fit rounded-[12px] border p-1' style={{ borderColor: 'var(--gm-line)', background: 'color-mix(in srgb, var(--gm-paper) 62%, transparent)' }}>
-					<div role='radiogroup' className='gm-seg gm-seg--plain'>
+		<div className='wk-preview'>
+			<div className='wk-preview__media'>
+				<div className='wk-preview__stage'>
+					{tab === 'image' && hasImg ? (
+						<Img src={exercise.img} alt={exercise?.name || t('titles.untitled')} className='h-full w-full object-contain' draggable={false} loading='eager' />
+					) : tab === 'video' && hasVideo ? (
+						<video src={exerciseVideoSrc(exercise.video)} controls className='h-full w-full object-contain' preload='metadata' />
+					) : (
+						<div className='wk-preview__none'>
+							<span className='wk-empty__art size-11!' aria-hidden>
+								{tab === 'image' ? <ImageIcon className='size-5' /> : <PlayCircle className='size-5' />}
+							</span>
+							<p>{t('media.none', { kind: tab === 'image' ? t('media.image') : t('media.video') })}</p>
+						</div>
+					)}
+				</div>
+				{(hasImg || hasVideo) && (
+					<div role='radiogroup' aria-label={`${t('media.image')} / ${t('media.video')}`} className='wk-seg'>
 						{mediaTabs.map(({ key, Icon, disabled }) => (
 							<button
 								key={key}
@@ -765,48 +796,32 @@ const ExercisePreview = memo(function ExercisePreview({ exercise, t, locale }) {
 								aria-checked={tab === key}
 								disabled={disabled}
 								onClick={() => setTab(key)}
-								className={`gm-seg-item inline-flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-40 ${tab === key ? 'is-on' : ''}`}
+								className='wk-seg__btn'
+								data-on={tab === key || undefined}
 							>
-								<Icon className='size-3.5' />
+								<Icon className='size-3.5' aria-hidden />
 								{t('media.' + key)}
 							</button>
 						))}
 					</div>
-				</div>
-			)}
-
-			<div className='overflow-hidden rounded-2xl border' style={{ borderColor: 'var(--gm-line)', background: 'color-mix(in srgb, var(--color-primary-50) 70%, var(--gm-paper))' }}>
-				<div className='flex aspect-video items-center justify-center'>
-					{tab === 'image' && hasImg ? (
-						<Img src={exercise.img} alt={exercise?.name || t('titles.untitled')} className='h-full w-full object-contain' draggable={false} loading='eager' />
-					) : tab === 'video' && hasVideo ? (
-						<video src={exerciseVideoSrc(exercise.video)} controls className='h-full w-full object-contain' preload='metadata' />
-					) : (
-						<div className='flex flex-col items-center gap-3 py-10 text-center'>
-							<span className='gm-plan__icon'>
-								{tab === 'image' ? <ImageIcon className='size-5' /> : <PlayCircle className='size-5' />}
-							</span>
-							<p className='text-[13px] gm-muted'>
-								{t('media.none', { kind: tab === 'image' ? t('media.image') : t('media.video') })}
-							</p>
-						</div>
-					)}
-				</div>
+				)}
 			</div>
 
-			<div className='space-y-4'>
-				<div className='flex flex-wrap items-center gap-2'>
-					<h3 dir='auto' className='text-[17px] font-bold gm-ink'>{exercise?.name || t('titles.untitled')}</h3>
+			<div className='wk-preview__info'>
+				<div>
 					{exercise?.category && (
-						<Badge color='primary' icon={<Tag className='size-3' />}>{categoryLabel(exercise.category, locale)}</Badge>
+						<span className='wk-card__kicker'>
+							<Tag className='size-3 shrink-0' aria-hidden />
+							{categoryLabel(exercise.category, locale)}
+						</span>
+					)}
+					<h3 dir='auto' className='wk-preview__name'>{exercise?.name || t('titles.untitled')}</h3>
+					{exercise?.details && (
+						<p dir='auto' className='wk-preview__details'>{exercise.details}</p>
 					)}
 				</div>
 
-				{exercise?.details && (
-					<p dir='auto' className='max-w-prose whitespace-pre-line text-start text-[13px] leading-6 gm-ink-soft'>{exercise.details}</p>
-				)}
-
-				<div className='grid grid-cols-2 gap-2.5 sm:grid-cols-4'>
+				<div className='wk-stats'>
 					<MetaTile icon={Layers} label={t('meta.sets')} value={exercise?.targetSets ?? 3} />
 					<MetaTile icon={Repeat} label={t('meta.reps')} value={exercise?.targetReps ?? 10} />
 					<MetaTile icon={Timer} label={t('meta.rest')} value={`${exercise?.rest ?? 90}s`} />
@@ -814,20 +829,20 @@ const ExercisePreview = memo(function ExercisePreview({ exercise, t, locale }) {
 				</div>
 
 				{(primary.length > 0 || secondary.length > 0) && (
-					<div className='space-y-2.5'>
+					<div className='wk-muscles'>
 						{primary.length > 0 && (
 							<div>
-								<p className='mb-1.5 text-[12px] font-semibold gm-muted'>{t('labels.primary')}</p>
+								<p className='wk-muscles__label'>{t('labels.primary')}</p>
 								<div className='flex flex-wrap gap-1.5'>
-									{primary.map(m => <Badge key={`p-${m}`} color='blue'>{m}</Badge>)}
+									{primary.map(m => <span key={`p-${m}`} dir='auto' className='wk-muscle wk-muscle--primary'>{m}</span>)}
 								</div>
 							</div>
 						)}
 						{secondary.length > 0 && (
 							<div>
-								<p className='mb-1.5 text-[12px] font-semibold gm-muted'>{t('labels.secondary')}</p>
+								<p className='wk-muscles__label'>{t('labels.secondary')}</p>
 								<div className='flex flex-wrap gap-1.5'>
-									{secondary.map(m => <Badge key={`s-${m}`} color='slate'>{m}</Badge>)}
+									{secondary.map(m => <span key={`s-${m}`} dir='auto' className='wk-muscle'>{m}</span>)}
 								</div>
 							</div>
 						)}

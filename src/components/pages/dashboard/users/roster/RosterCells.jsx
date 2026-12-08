@@ -41,7 +41,7 @@ export function subscriptionWindow(start, end, now = Date.now()) {
 	return { daysLeft, ratio, tone };
 }
 
-export function MemberCell({ row }) {
+export function MemberCell({ row, withMeta = false }) {
 	const role = roleKey(row.role);
 	const tip = [row.name, row.email, row.joinDate].filter(Boolean).join(' · ');
 
@@ -55,18 +55,25 @@ export function MemberCell({ row }) {
 					{row.name || '—'}
 				</Link>
 				{row.email && <span className='rs-member__email'>{row.email}</span>}
+				{/* role and gender ride with the name (their own columns pushed the table off screen) */}
+				{withMeta ? (
+					<span className='rs-member__meta'>
+						<RoleTag role={row.role} compact />
+						<GenderCell gender={row.gender} compact />
+					</span>
+				) : null}
 			</span>
 		</div>
 	);
 }
 
-export function RoleTag({ role }) {
+export function RoleTag({ role, compact = false }) {
 	const t = useTranslations('users');
 	const key = roleKey(role);
 	const Icon = ROLE_ICON[key];
 
 	return (
-		<span className={`rs-tag rs-tag--${key}`}>
+		<span className={`rs-tag rs-tag--${key}${compact ? ' rs-tag--mini' : ''}`}>
 			<Icon className='size-3.5' strokeWidth={2} aria-hidden />
 			{t(`roles.${key}`)}
 		</span>
@@ -122,14 +129,14 @@ export function CoachCell({ name }) {
 	);
 }
 
-export function GenderCell({ gender }) {
+export function GenderCell({ gender, compact = false }) {
 	const t = useTranslations('users');
 	const g = String(gender || '').toLowerCase();
-	if (g !== 'male' && g !== 'female') return <span className='rs-none'>—</span>;
+	if (g !== 'male' && g !== 'female') return compact ? null : <span className='rs-none'>—</span>;
 
 	const Icon = g === 'male' ? Mars : Venus;
 	return (
-		<span className='rs-gender'>
+		<span className={`rs-gender${compact ? ' rs-gender--mini' : ''}`}>
 			<Icon className='size-3.5' strokeWidth={2} aria-hidden />
 			{t(`gender.${g}`)}
 		</span>

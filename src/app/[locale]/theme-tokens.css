@@ -682,7 +682,7 @@ html[data-theme-mode='dark'] {
   --gm-ok: #11b98a;
   --gm-warn: #ff8a32;
   --gm-danger: #ef4444;
-  --gm-display: var(--font-space-grotesk), var(--font-inter), "Segoe UI", sans-serif;
+  --gm-display: var(--font-ui);
   --gm-shadow-1: 0 2px 8px color-mix(in srgb, var(--color-primary-800) 6%, transparent), 0 8px 24px color-mix(in srgb, var(--color-primary-800) 7%, transparent);
   --gm-shadow-2: 0 4px 12px color-mix(in srgb, var(--color-primary-800) 7%, transparent), 0 16px 38px color-mix(in srgb, var(--color-primary-800) 10%, transparent);
   --gm-shadow-3: 0 8px 18px color-mix(in srgb, var(--color-primary-800) 8%, transparent), 0 24px 55px color-mix(in srgb, var(--color-primary-800) 14%, transparent);
@@ -733,7 +733,7 @@ html[data-theme-mode="dark"] .dashboard-icy:where(:not([data-wa-shell])):has(.re
 
 .gm-surface {
   color: var(--gm-ink);
-  font-family: var(--font-inter), var(--font-arabic), "Segoe UI", sans-serif;
+  font-family: var(--font-ui);
 }
 
 html.dark .dashboard-icy:where(:not([data-wa-shell])):has([data-plain-page="1"]),
@@ -813,8 +813,8 @@ html[data-theme-mode="dark"] .dashboard-icy .sidebar-shell.sidebar-glass {
 }
 
 html[dir="rtl"] .gm-surface {
-  font-family: var(--font-arabic), var(--font-inter), "Segoe UI", sans-serif;
-  --gm-display: var(--font-arabic), var(--font-space-grotesk), sans-serif;
+  font-family: var(--font-arabic), var(--font-ui);
+  --gm-display: var(--font-arabic), var(--font-ui);
 }
 
 .gm-display {
@@ -1515,122 +1515,246 @@ html[dir="rtl"] .gm-surface {
   -webkit-backdrop-filter: blur(18px);
 }
 
-/* Stat card (GmStatCard): label + icon, the number (the hero), a hint, and a share line when there is a whole. */
+/* ─── Stat card (GmStatCard) — the one stat card for the whole system ─────────────────────
+   Jewel icon + label on top, the number as the hero, then a share meter (only with a real
+   whole) and a hint. Light comes from the card's own accent (`--gm-stat-accent`, set per card
+   from the existing palette): a soft aurora behind the icon and a sheen on hover. */
 .gm-stat {
   --gm-stat-accent: var(--color-primary-500);
-  font-family: "Sora", "Readex Pro", var(--font-inter), var(--font-arabic), system-ui, sans-serif;
+  --gm-stat-paper: color-mix(in srgb, var(--gm-paper) 94%, transparent);
+  --gm-stat-edge: color-mix(in srgb, var(--gm-stat-accent) 34%, var(--gm-line));
+  font-family: var(--font-ui);
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-height: 104px;
+  min-height: 132px;
   min-width: 0;
-  padding: 14px 16px 16px;
-  border-radius: 16px;
+  padding: 16px 18px 16px;
+  border-radius: 20px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--gm-paper) 92%, transparent);
-  border: 1px solid var(--gm-line);
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #fff 70%, var(--gm-stat-paper)), var(--gm-stat-paper)) padding-box,
+    linear-gradient(150deg, var(--gm-stat-edge), color-mix(in srgb, var(--gm-line) 70%, transparent) 42%, color-mix(in srgb, var(--gm-line) 55%, transparent)) border-box;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 1px 2px color-mix(in srgb, var(--color-primary-900) 5%, transparent),
-    0 8px 18px -12px color-mix(in srgb, var(--color-primary-800) 24%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px color-mix(in srgb, var(--color-primary-900) 6%, transparent),
+    0 14px 30px -18px color-mix(in srgb, var(--gm-stat-accent) 45%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  transition: border-color 0.18s var(--gm-ease), box-shadow 0.18s var(--gm-ease);
+  transition:
+    transform 0.28s var(--gm-ease),
+    box-shadow 0.28s var(--gm-ease);
 }
 
-/* Card typefaces win over the global [dir] body * font for the card and everything in it. */
+/* the card's face wins over the global `[dir] body *` font rule */
 [dir] body .gm-stat,
 [dir] body .gm-stat * {
-  font-family: "Sora", "Readex Pro", var(--font-inter), var(--font-arabic), system-ui, sans-serif;
+  font-family: var(--font-ui);
+}
+
+[dir="rtl"] body .gm-stat,
+[dir="rtl"] body .gm-stat * {
+  font-family: var(--font-arabic), var(--font-ui);
+}
+
+[dir="rtl"] body .gm-stat .gm-stat__value,
+[dir="rtl"] body .gm-stat .gm-stat__value *,
+[dir="rtl"] body .gm-stat .gm-stat__pct {
+  font-family: var(--font-ui);
+}
+
+/* aurora: the accent glowing out of the icon's corner */
+.gm-stat__aura {
+  position: absolute;
+  z-index: -1;
+  inset-inline-start: -40px;
+  top: -60px;
+  width: 190px;
+  height: 170px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gm-stat-accent) 24%, transparent), transparent);
+  opacity: 0.85;
+  pointer-events: none;
+  transition:
+    opacity 0.35s var(--gm-ease),
+    transform 0.5s var(--gm-ease);
+}
+
+/* a soft band of light that crosses the card on hover */
+.gm-stat__sheen {
+  position: absolute;
+  z-index: 2;
+  inset: -20% auto -20% -60%;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(0) skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gm-stat:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 2px 4px color-mix(in srgb, var(--color-primary-900) 6%, transparent),
+    0 22px 40px -20px color-mix(in srgb, var(--gm-stat-accent) 60%, transparent);
+}
+
+.gm-stat:hover .gm-stat__aura {
+  opacity: 1;
+  transform: scale(1.15);
+}
+
+.gm-stat:hover .gm-stat__sheen {
+  animation: gm-stat-sheen 0.9s var(--gm-ease) both;
+}
+
+@keyframes gm-stat-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(0) skewX(-18deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+
+[dir="rtl"] .gm-stat:hover .gm-stat__sheen {
+  animation-name: gm-stat-sheen-rtl;
+}
+
+[dir="rtl"] .gm-stat__sheen {
+  inset: -20% -60% -20% auto;
+}
+
+@keyframes gm-stat-sheen-rtl {
+  0% {
+    opacity: 0;
+    transform: translateX(0) skewX(18deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-420%) skewX(18deg);
+  }
 }
 
 .gm-stat__top {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 11px;
   min-width: 0;
 }
 
 .gm-stat__title {
   min-width: 0;
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 650;
   line-height: 1.3;
+  letter-spacing: 0.005em;
   color: var(--gm-ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
+/* jewel icon: the accent as a lit, faceted tile */
 .gm-stat .gm-stat__icon {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 42px;
+  height: 42px;
   border: 0 !important;
-  border-radius: 17px !important;
+  border-radius: 13px !important;
   color: #fff !important;
   background:
-    radial-gradient(120% 90% at 30% 15%, color-mix(in srgb, var(--gm-stat-accent) 55%, #fff) 0%, transparent 60%),
-    linear-gradient(150deg, color-mix(in srgb, var(--gm-stat-accent) 85%, #fff) 0%, var(--gm-stat-accent) 50%, color-mix(in srgb, var(--gm-stat-accent) 78%, #000) 100%) !important;
+    radial-gradient(120% 90% at 25% 10%, color-mix(in srgb, var(--gm-stat-accent) 45%, #fff) 0%, transparent 58%),
+    linear-gradient(155deg, color-mix(in srgb, var(--gm-stat-accent) 82%, #fff) 0%, var(--gm-stat-accent) 48%, color-mix(in srgb, var(--gm-stat-accent) 72%, #000) 100%) !important;
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
     inset 0 -3px 6px color-mix(in srgb, var(--gm-stat-accent) 55%, #000 30%),
-    0 10px 18px -8px color-mix(in srgb, var(--gm-stat-accent) 70%, transparent),
-    0 2px 4px -1px color-mix(in srgb, var(--gm-stat-accent) 35%, transparent) !important;
-  transform: translateZ(0);
+    0 10px 18px -8px color-mix(in srgb, var(--gm-stat-accent) 75%, transparent) !important;
+  transition: transform 0.35s var(--gm-ease);
 }
 
-/* Glass highlight across the top of the tile. */
 .gm-stat .gm-stat__icon::after {
   content: "";
   position: absolute;
-  inset: 3px 6px auto;
+  inset: 2px 5px auto;
   height: 45%;
-  border-radius: 14px 14px 18px 18px / 14px 14px 10px 10px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0));
+  border-radius: 11px 11px 14px 14px / 11px 11px 8px 8px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
   pointer-events: none;
 }
 
 .gm-stat .gm-stat__icon svg {
   position: relative;
   z-index: 1;
-  width: 28px;
-  height: 28px;
+  width: 21px;
+  height: 21px;
   filter: drop-shadow(0 1.5px 1.5px color-mix(in srgb, var(--gm-stat-accent) 60%, #000 40%));
 }
 
+.gm-stat:hover .gm-stat__icon {
+  transform: translateY(-1px) rotate(-6deg) scale(1.04);
+}
+
+[dir="rtl"] .gm-stat:hover .gm-stat__icon {
+  transform: translateY(-1px) rotate(6deg) scale(1.04);
+}
+
 .gm-stat__go {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
   color: var(--gm-faint);
-  opacity: 0;
-  transition: opacity 0.16s var(--gm-ease), color 0.16s;
+  background: color-mix(in srgb, var(--gm-stat-accent) 0%, transparent);
+  transition:
+    color 0.2s var(--gm-ease),
+    background 0.2s var(--gm-ease),
+    transform 0.25s var(--gm-ease);
 }
 
 .gm-stat__line {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 10px;
   min-width: 0;
-  margin-top: 8px;
+  margin-top: 14px;
 }
 
 .gm-stat .gm-stat__value {
-  font-family: inherit;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 32px;
+  font-size: 34px;
   font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  line-height: 1;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums lining-nums;
   color: var(--gm-ink);
+  background: linear-gradient(180deg, var(--gm-ink) 35%, color-mix(in srgb, var(--gm-ink) 62%, var(--gm-stat-accent)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding-bottom: 2px;
 }
 
 .gm-stat .gm-stat__value.is-text {
@@ -1642,128 +1766,204 @@ html[dir="rtl"] .gm-surface {
 
 .gm-stat__pct {
   flex: none;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 11.5px;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
-  color: var(--gm-stat-accent);
-  background: color-mix(in srgb, var(--gm-stat-accent) 12%, transparent);
+  color: color-mix(in srgb, var(--gm-stat-accent) 82%, var(--gm-ink));
+  background: color-mix(in srgb, var(--gm-stat-accent) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gm-stat-accent) 18%, transparent);
+}
+
+.gm-stat__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  min-width: 0;
 }
 
 .gm-stat__hint {
-  margin-top: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--gm-muted);
 }
 
-/* Share of the whole: a line along the bottom edge. */
+/* share of the whole: a lit pill meter */
 .gm-stat__track {
-  position: absolute;
-  inset: auto 0 0;
-  height: 3px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--gm-stat-accent) 14%, transparent);
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gm-stat-accent) 13%, transparent);
 }
 
 .gm-stat__fill {
   position: absolute;
   inset: 0;
-  background: var(--gm-stat-accent);
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gm-stat-accent) 55%, #fff), var(--gm-stat-accent));
+  box-shadow: 0 0 10px -1px color-mix(in srgb, var(--gm-stat-accent) 70%, transparent);
   transform-origin: left center;
 }
 
 [dir="rtl"] .gm-stat__fill {
   transform-origin: right center;
+  background: linear-gradient(270deg, color-mix(in srgb, var(--gm-stat-accent) 55%, #fff), var(--gm-stat-accent));
 }
 
-/* Only cards that do something look like they do something. */
+/* only cards that do something look like they do something */
 .gm-stat--action {
   cursor: pointer;
 }
 
-.gm-stat--action:hover {
-  border-color: color-mix(in srgb, var(--gm-stat-accent) 38%, var(--gm-line));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 14px 26px -16px color-mix(in srgb, var(--color-primary-800) 34%, transparent);
-}
-
 .gm-stat--action:hover .gm-stat__go,
 .gm-stat--action:focus-visible .gm-stat__go {
-  opacity: 1;
-  color: var(--gm-stat-accent);
+  color: #fff;
+  background: var(--gm-stat-accent);
+  transform: translate(1px, -1px);
+}
+
+[dir="rtl"] .gm-stat--action:hover .gm-stat__go,
+[dir="rtl"] .gm-stat--action:focus-visible .gm-stat__go {
+  transform: translate(-1px, -1px);
 }
 
 .gm-stat--action:focus-visible {
   outline: none;
-  border-color: var(--gm-stat-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gm-stat-accent) 26%, transparent);
+  box-shadow:
+    0 0 0 3px var(--gm-paper),
+    0 0 0 5px color-mix(in srgb, var(--gm-stat-accent) 55%, transparent);
 }
 
-@media (max-width: 639px) {
-  .gm-stat {
-    min-height: 0;
-    padding: 12px;
-    border-radius: 14px;
-  }
-  .gm-stat__top {
-    align-items: flex-start;
-    gap: 6px;
-  }
-  .gm-stat__title {
-    font-size: 12px;
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-  .gm-stat .gm-stat__icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px !important;
-  }
-  .gm-stat .gm-stat__icon::after {
-    inset: 2px 4px auto;
-    border-radius: 10px 10px 13px 13px / 10px 10px 7px 7px;
-  }
-  .gm-stat .gm-stat__icon svg {
-    width: 21px;
-    height: 21px;
-  }
-  .gm-stat__line {
-    margin-top: 6px;
-    gap: 6px;
-  }
-  .gm-stat .gm-stat__value {
-    font-size: 24px;
-  }
-  .gm-stat__pct {
-    padding: 1px 6px;
-    font-size: 11px;
-  }
-  .gm-stat__hint {
-    margin-top: 3px;
-    font-size: 11px;
-  }
+/* dark: deep glass, the accent glows a little more */
+html.dark .gm-stat,
+html[data-theme-mode="dark"] .gm-stat {
+  --gm-stat-paper: color-mix(in srgb, var(--gm-paper) 90%, transparent);
+  --gm-stat-edge: color-mix(in srgb, var(--gm-stat-accent) 40%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #fff 4%, var(--gm-stat-paper)), var(--gm-stat-paper)) padding-box,
+    linear-gradient(150deg, var(--gm-stat-edge), rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0.05)) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 36px -20px rgba(0, 0, 0, 0.7);
 }
 
-/* Dark: same tile, a deeper shadow so it still lifts off the card. */
+html.dark .gm-stat__aura,
+html[data-theme-mode="dark"] .gm-stat__aura {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gm-stat-accent) 30%, transparent), transparent);
+}
+
+html.dark .gm-stat__sheen,
+html[data-theme-mode="dark"] .gm-stat__sheen {
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+}
+
+html.dark .gm-stat .gm-stat__value,
+html[data-theme-mode="dark"] .gm-stat .gm-stat__value {
+  background: linear-gradient(180deg, #fff 40%, color-mix(in srgb, #fff 55%, var(--gm-stat-accent)));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
 html.dark .gm-stat .gm-stat__icon,
 html[data-theme-mode="dark"] .gm-stat .gm-stat__icon {
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.35),
     inset 0 -3px 6px color-mix(in srgb, var(--gm-stat-accent) 50%, #000 40%),
-    0 10px 20px -8px rgba(0, 0, 0, 0.6) !important;
+    0 10px 22px -8px color-mix(in srgb, var(--gm-stat-accent) 55%, #000) !important;
+}
+
+html.dark .gm-stat:hover,
+html[data-theme-mode="dark"] .gm-stat:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 44px -20px color-mix(in srgb, var(--gm-stat-accent) 45%, #000);
+}
+
+@media (max-width: 639px) {
+  .gm-stat {
+    min-height: 0;
+    padding: 13px 13px 12px;
+    border-radius: 16px;
+  }
+  .gm-stat__top {
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .gm-stat__title {
+    font-size: 11.5px;
+  }
+  .gm-stat .gm-stat__icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px !important;
+  }
+  .gm-stat .gm-stat__icon svg {
+    width: 17px;
+    height: 17px;
+  }
+  .gm-stat__line {
+    margin-top: 10px;
+    gap: 6px;
+  }
+  .gm-stat .gm-stat__value {
+    font-size: 26px;
+  }
+  .gm-stat__pct {
+    height: 19px;
+    padding: 0 6px;
+    font-size: 10.5px;
+  }
+  .gm-stat__foot {
+    padding-top: 9px;
+    gap: 6px;
+  }
+  .gm-stat__hint {
+    font-size: 11px;
+  }
+  .gm-stat__track {
+    height: 5px;
+  }
 }
 
 @media (max-width: 380px) {
   .gm-stat .gm-stat__value {
     font-size: 22px;
+  }
+}
+
+@media (hover: none) {
+  .gm-stat:hover {
+    transform: none;
+  }
+  .gm-stat:hover .gm-stat__sheen {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm-stat,
+  .gm-stat__aura,
+  .gm-stat .gm-stat__icon,
+  .gm-stat__go {
+    transition: none !important;
+  }
+  .gm-stat:hover,
+  .gm-stat:hover .gm-stat__icon {
+    transform: none !important;
+  }
+  .gm-stat:hover .gm-stat__sheen {
+    animation: none !important;
   }
 }
 

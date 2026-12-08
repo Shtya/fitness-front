@@ -150,6 +150,23 @@ export default function WhatsAppDesktopRail({
 	const ar = String(locale).toLowerCase().startsWith('ar');
 	const { focusMode, setFocusMode, hideEdgeDock } = useSidebarChrome();
 	const dockTip = useDockTooltip(ar);
+	// Address of this page, read after mount (no hydration mismatch); each tab links to it with ?tab=<id>.
+	const [pageUrl, setPageUrl] = useState('');
+	useEffect(() => {
+		setPageUrl(window.location.pathname + window.location.search);
+	}, [activeTab]);
+	const tabHref = id => {
+		if (!pageUrl) return `?tab=${encodeURIComponent(id)}`;
+		const url = new URL(pageUrl, 'http://x');
+		url.searchParams.set('tab', id);
+		return `${url.pathname}${url.search}`;
+	};
+	/** Plain click switches tab here; Ctrl/Cmd/Shift-click and middle-click are left to the browser (new tab/window). */
+	const onTabClick = (event, id) => {
+		if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+		event.preventDefault();
+		onSelect(id);
+	};
 
 	/*
 	 * Core workflow on the rail. Typing / Groups / AI / Accounts / Reports live in the
@@ -276,11 +293,11 @@ export default function WhatsAppDesktopRail({
 		const badge =
 			item.badge > 0 ? (item.badge > 99 ? '99+' : String(item.badge)) : null;
 		return (
-			<button
+			<a
 				key={item.id}
-				type="button"
-				className={itemClass(active)}
-				onClick={() => onSelect(item.id)}
+				href={tabHref(item.id)}
+				className={`${itemClass(active)} no-underline`}
+				onClick={event => onTabClick(event, item.id)}
 				aria-current={active ? 'page' : undefined}
 				title={item.label}
 			>
@@ -301,7 +318,7 @@ export default function WhatsAppDesktopRail({
 				<span className="wa-desktop-rail__label max-w-[52px] truncate text-center text-[10px] font-semibold leading-tight">
 					{item.label}
 				</span>
-			</button>
+			</a>
 		);
 	};
 
