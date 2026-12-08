@@ -9,6 +9,7 @@
  *   start: 'YYYY-MM-DD', end: '' | 'YYYY-MM-DD',
  *   pauses: [{ from, to }]          // to '' = still paused
  *   snoozedFrom / snoozedUntil      // days in [from, until) count as rest days
+ *   remind: { time: 'HH:MM' | '', times: 1..5, gap: minutes }   // Habits chat reminders
  *   pinned, archived, order,
  *   log: { [day]: { s: 'done' | 'skip', sub?: [subtaskId] } },
  *   createdAt, updatedAt, deletedAt?
@@ -69,6 +70,7 @@ export function normalizeHabit(raw, today = dayKey()) {
 		start: isDay(h.start) ? h.start : today,
 		end: isDay(h.end) ? h.end : '',
 		pauses: (Array.isArray(h.pauses) ? h.pauses : []).filter(p => p && isDay(p.from)).map(p => ({ from: p.from, to: isDay(p.to) ? p.to : '' })),
+		remind: normalizeRemind(h.remind),
 		snoozedUntil: isDay(h.snoozedUntil) ? h.snoozedUntil : '',
 		snoozedFrom: isDay(h.snoozedFrom) ? h.snoozedFrom : '',
 		pinned: Boolean(h.pinned),
@@ -79,6 +81,46 @@ export function normalizeHabit(raw, today = dayKey()) {
 		updatedAt: Number(h.updatedAt) || 0,
 		...(h.deletedAt ? { deletedAt: Number(h.deletedAt) || 1 } : {}),
 	};
+}
+
+export const REMIND_GAPS = [10, 15, 30, 60, 120, 180];
+
+/** Reminder of a habit (same rules as the server's cleanRemind): time '' = no reminder. */
+export function normalizeRemind(raw) {
+	const r = raw && typeof raw === 'object' ? raw : {};
+	const time = typeof r.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time) ? r.time : '';
+	const times = Math.max(1, Math.min(5, Math.round(Number(r.times)) || 1));
+	const gap = REMIND_GAPS.includes(Math.round(Number(r.gap))) ? Math.round(Number(r.gap)) : 30;
+	return { time, times, gap, before: normalizeBefore(r.before) };
+}
+
+/** Heads-ups before the time: start `hours` early (0 = off), repeat every `every` minutes (0 = once). */
+export const BEFORE_HOURS = [0, 1, 2, 3, 4, 6, 8, 12];
+export const BEFORE_EVERY = [0, 30, 60, 120, 180, 240, 360];
+
+export function normalizeBefore(raw) {
+	const b = raw && typeof raw === 'object' ? raw : {};
+	const hours = BEFORE_HOURS.includes(Math.round(Number(b.hours))) ? Math.round(Number(b.hours)) : 0;
+	const every = BEFORE_EVERY.includes(Math.round(Number(b.every))) ? Math.round(Number(b.every)) : 0;
+	return { hours, every: hours && every < hours * 60 ? every : 0 };
+}
+
+/** 150 -> "2 hours 30 min" / "ساعتين ونص" (same wording as the server's push). */
+export function leftText(min, ar) {
+	const h = Math.floor(min / 60);
+	const m = Math.round(min % 60);
+	if (!ar) return [h ? `${h} hour${h === 1 ? '' : 's'}` : '', m ? `${m} min` : ''].filter(Boolean).join(' ') || '0 min';
+	const hs = h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : h >= 3 && h <= 10 ? `${h} ساعات` : h ? `${h} ساعة` : '';
+	if (!m) return hs || 'دقايق';
+	if (m === 30) return hs ? `${hs} ونص` : 'نص ساعة';
+	return hs ? `${hs} و${m} دقيقة` : `${m} دقيقة`;
+}
+
+/** "2:00 PM" / "٢:٠٠ م" for an HH:MM time. */
+export function fmtTime(time, ar) {
+	if (!time) return '';
+	const [h, m] = time.split(':').map(Number);
+	return new Date(2000, 0, 1, h, m).toLocaleTimeString(ar ? 'ar-EG' : 'en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
 /** Is the habit planned on this day by its schedule (ignores pauses / snooze)? */

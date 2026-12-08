@@ -106,3 +106,14 @@ test('list order, summary, merge, import from a ticket', () => {
 	assert.equal(dayState(imported, T, T), 'done');
 	assert.equal(imported.subtasks.length, 1);
 });
+
+test('a habit keeps a valid reminder (time, times, gap) and drops a bad one', async () => {
+	const { normalizeRemind, normalizeHabit } = await import('./habits-model.js');
+	assert.deepEqual(normalizeRemind({ time: '14:00', times: 3, gap: 30 }), { time: '14:00', times: 3, gap: 30, before: { hours: 0, every: 0 } });
+	assert.deepEqual(normalizeRemind({ time: '25:00', times: 9, gap: 7 }), { time: '', times: 5, gap: 30, before: { hours: 0, every: 0 } });
+	assert.deepEqual(normalizeRemind(undefined), { time: '', times: 1, gap: 30, before: { hours: 0, every: 0 } });
+	assert.equal(normalizeHabit({ id: 'h', title: 'x', remind: { time: '06:30', times: 2, gap: 60 } }).remind.time, '06:30');
+	assert.deepEqual(normalizeRemind({ time: '09:00', before: { hours: 3, every: 60 } }).before, { hours: 3, every: 60 });
+	assert.deepEqual(normalizeRemind({ time: '09:00', before: { hours: 1, every: 120 } }).before, { hours: 1, every: 0 });
+	assert.deepEqual(normalizeRemind({ time: '09:00', before: { hours: 5 } }).before, { hours: 0, every: 0 });
+});

@@ -75,7 +75,7 @@ import './habits-v2.css';
 import './habits-v3.css';
 import './habits-v4.css';
 
-const T = {
+export const T = {
 	en: {
 		habit: 'Habit',
 		today: 'Today',
@@ -272,17 +272,19 @@ const anchorOf = e => {
 
 /* ───────── add / edit dialog ───────── */
 
-function HabitDialog({ t, ar, habit, today, onSave, onClose }) {
+export function HabitDialog({ t, ar, habit, draft, today, onSave, onClose }) {
+	// draft: starting fields for a new habit (e.g. the name typed in the Habits chat)
+	const src = habit || draft;
 	const [f, setF] = useState(() => ({
-		title: habit?.title || '',
-		icon: habit?.icon || '',
-		color: habit?.color || 'green',
-		link: habit?.link || '',
-		notes: habit?.notes || '',
-		subtasks: habit?.subtasks || [],
-		schedule: habit?.schedule || { type: 'daily', days: [], every: 2 },
-		start: habit?.start || today,
-		end: habit?.end || '',
+		title: src?.title || '',
+		icon: src?.icon || '',
+		color: src?.color || 'green',
+		link: src?.link || '',
+		notes: src?.notes || '',
+		subtasks: src?.subtasks || [],
+		schedule: src?.schedule || { type: 'daily', days: [], every: 2 },
+		start: src?.start || today,
+		end: src?.end || '',
 	}));
 	const [sub, setSub] = useState('');
 	const set = patch => setF(x => ({ ...x, ...patch }));

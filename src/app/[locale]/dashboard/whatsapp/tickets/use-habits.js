@@ -6,10 +6,13 @@ import { DEFAULT_CARDS, dayKey, hid, mergeById, normalizeCard, normalizeHabit } 
 
 const LS = 'wa-habits:v1';
 const PUSH_MS = 600;
+/** Every useHabits() on the page (Habits chat, tracker) shares edits through this event. */
+const SYNC_EVENT = 'wa-habits:state';
+let instanceSeq = 0;
 
-function readCache() {
+function readCache(key) {
 	try {
-		const v = JSON.parse(window.localStorage.getItem(LS) || 'null');
+		const v = JSON.parse(window.localStorage.getItem(key) || 'null');
 		return v && typeof v === 'object' ? v : null;
 	} catch {
 		return null;
@@ -19,11 +22,19 @@ function readCache() {
 /**
  * The habit tracker: works from a local copy at once (and offline), syncs with the account.
  * Each change sends only the habits / cards that changed; the server merges them by id.
+ *
+ * kind 'habits' (default): the tracker on the empty chat screen (with its motivation cards).
+ * kind 'routines': the Habits chat's own list (medicines, every-few-days things) — separate
+ * items, same shape; only these send reminders. Same API either way (`habits` = the items).
  */
-export function useHabits() {
+export function useHabits(kind = 'habits') {
+	const field = kind === 'routines' ? 'routines' : 'habits';
+	const isTracker = field === 'habits';
+	const cacheKey = isTracker ? LS : 'wa-routines:v1';
+	const syncEvent = `${SYNC_EVENT}:${field}`;
 	const today = dayKey();
 	const [state, setState] = useState(() => {
-		const c = typeof window === 'undefined' ? null : readCache();
+		const c = typeof window === 'undefined' ? null : readCache(cacheKey);
 		return {
 			habits: (c?.habits || []).map(h => normalizeHabit(h, today)),
 			cards: (c?.cards || []).map(normalizeCard),
@@ -32,6 +43,8 @@ export function useHabits() {
 		};
 	});
 	const [synced, setSynced] = useState(false);
+	const selfId = useRef(0);
+	if (!selfId.current) selfId.current = ++instanceSeq;
 	const stateRef = useRef(state);
 	stateRef.current = state;
 	const pending = useRef({ habits: new Map(), cards: new Map(), planStart: '' });
@@ -39,18 +52,18 @@ export function useHabits() {
 
 	const persist = useCallback(next => {
 		try {
-			window.localStorage.setItem(LS, JSON.stringify({ habits: next.habits, cards: next.cards, planStart: next.planStart }));
+			window.localStorage.setItem(cacheKey, JSON.stringify({ habits: next.habits, cards: next.cards, planStart: next.planStart }));
 		} catch {
 			/* full / blocked: the account copy still has it */
 		}
-	}, []);
+	}, [cacheKey]);
 
 	const flush = useCallback(async () => {
 		window.clearTimeout(timer.current);
 		const p = pending.current;
 		if (!p.habits.size && !p.cards.size && !p.planStart) return;
 		const body = {};
-		if (p.habits.size) body.habits = [...p.habits.values()];
+		if (p.habits.size) body[field] = [...p.habits.values()];
 		if (p.cards.size) body.cards = [...p.cards.values()];
 		if (p.planStart) body.planStart = p.planStart;
 		pending.current = { habits: new Map(), cards: new Map(), planStart: '' };
@@ -58,11 +71,11 @@ export function useHabits() {
 			await api.put('/habits', body);
 		} catch {
 			// keep them for the next try (newer edits of the same id win)
-			(body.habits || []).forEach(h => !pending.current.habits.has(h.id) && pending.current.habits.set(h.id, h));
+			(body[field] || []).forEach(h => !pending.current.habits.has(h.id) && pending.current.habits.set(h.id, h));
 			(body.cards || []).forEach(c => !pending.current.cards.has(c.id) && pending.current.cards.set(c.id, c));
 			if (body.planStart && !pending.current.planStart) pending.current.planStart = body.planStart;
 		}
-	}, []);
+	}, [field]);
 	const schedule = useCallback(() => {
 		window.clearTimeout(timer.current);
 		timer.current = window.setTimeout(() => void flush(), PUSH_MS);
@@ -73,12 +86,13 @@ export function useHabits() {
 			stateRef.current = next;
 			setState(next);
 			persist(next);
+			window.dispatchEvent(new CustomEvent(syncEvent, { detail: { from: selfId.current, state: next } }));
 			(changed.habits || []).forEach(h => pending.current.habits.set(h.id, h));
 			(changed.cards || []).forEach(c => pending.current.cards.set(c.id, c));
-			if (changed.planStart) pending.current.planStart = changed.planStart;
+			if (changed.planStart && isTracker) pending.current.planStart = changed.planStart;
 			if (changed.habits?.length || changed.cards?.length || changed.planStart) schedule();
 		},
-		[persist, schedule],
+		[persist, schedule, syncEvent, isTracker],
 	);
 
 	// first load: merge the account copy with this device's
@@ -89,13 +103,15 @@ export function useHabits() {
 			.then(({ data }) => {
 				if (!live) return;
 				const local = stateRef.current;
-				const habits = mergeById(local.habits, data?.habits || []).map(h => normalizeHabit(h, today));
-				const isFirst = !local.loaded && !(data?.cards || []).length && !local.cards.length;
+				const habits = mergeById(local.habits, data?.[field] || []).map(h => normalizeHabit(h, today));
+				const isFirst = isTracker && !local.loaded && !(data?.cards || []).length && !local.cards.length;
 				const cards = isFirst
 					? DEFAULT_CARDS.map((c, i) => normalizeCard({ ...c, id: hid('c'), order: i, createdAt: Date.now(), updatedAt: Date.now() }))
-					: mergeById(local.cards, data?.cards || []).map(normalizeCard);
+					: isTracker
+						? mergeById(local.cards, data?.cards || []).map(normalizeCard)
+						: [];
 				const planStart = data?.planStart || local.planStart || today;
-				const serverAt = new Map([...(data?.habits || []), ...(data?.cards || [])].map(x => [x.id, Number(x.updatedAt || 0)]));
+				const serverAt = new Map([...(data?.[field] || []), ...(data?.cards || [])].map(x => [x.id, Number(x.updatedAt || 0)]));
 				const newer = list => list.filter(x => x.updatedAt > (serverAt.get(x.id) ?? -1));
 				commit(
 					{ habits, cards, planStart, loaded: true },
@@ -111,8 +127,27 @@ export function useHabits() {
 			});
 		const onHide = () => document.visibilityState === 'hidden' && void flush();
 		document.addEventListener('visibilitychange', onHide);
+		// Another useHabits() on the page changed something: show it here too (it sends it itself).
+		const onSync = event => {
+			if (event.detail?.from === selfId.current || !event.detail?.state) return;
+			stateRef.current = event.detail.state;
+			setState(event.detail.state);
+		};
+		window.addEventListener(syncEvent, onSync);
+		// Reminders fire in this device's timezone and language.
+		try {
+			const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+			const lang = document.documentElement.lang?.startsWith('ar') ? 'ar' : 'en';
+			const key = `${tz}|${lang}`;
+			if (tz && window.localStorage.getItem('wa-habits:tz') !== key) {
+				api.put('/habits', { tz, lang }).then(() => window.localStorage.setItem('wa-habits:tz', key)).catch(() => {});
+			}
+		} catch {
+			/* no Intl / storage: the server uses Cairo */
+		}
 		return () => {
 			live = false;
+			window.removeEventListener(syncEvent, onSync);
 			document.removeEventListener('visibilitychange', onHide);
 			void flush();
 		};

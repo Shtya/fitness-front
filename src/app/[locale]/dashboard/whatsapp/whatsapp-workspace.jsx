@@ -330,6 +330,8 @@ import {
 	mediaUploadFailedMessage,
 } from './whatsapp-voice-recorder';
 import WhatsAppDesktopRail from './WhatsAppDesktopRail';
+import HabitsChatRow from './tickets/HabitsChatRow';
+import { useHabitsInbox } from './tickets/use-habits-inbox';
 import { MyStoryBar, StoryAudienceDialog, storyAudienceSummary } from './story/StoryAudience';
 import { useSidebarChrome } from '@/components/molecules/SidebarChromeContext';
 import WhatsAppAccountLinkPanel from './WhatsAppAccountLinkPanel';
@@ -364,6 +366,7 @@ const WhatsAppQuranTab = lazy(() => import('./quran/WhatsAppQuranTab'));
 const WhatsAppAdhkarTab = lazy(() => import('./WhatsAppAdhkarTab'));
 const LearnWorkspace = lazy(() => import('./learn/LearnWorkspace'));
 const TicketsTab = lazy(() => import('./tickets/TicketsTab'));
+const HabitsChat = lazy(() => import('./tickets/HabitsChat'));
 const WhatsAppTypingLogTab = lazy(() => import('./WhatsAppTypingLog'));
 const WhatsAppReadingTab = lazy(() => import('./WhatsAppReadingTab'));
 const WhatsAppPromptsTab = lazy(() => import('./WhatsAppPromptsTab'));
@@ -2854,6 +2857,29 @@ function WhatsAppWorkspaceContent() {
 	const [syncPhoneClosed, setSyncPhoneClosed] = useState(false);
 	const [syncStage, setSyncStage] = useState('');
 	const [conversationId, setConversationId] = useState(null);
+	// The pinned Habits chat (tickets/HabitsChat.jsx) is open in the chat pane instead of a conversation.
+	// ?habits=1 (a habit reminder notification) opens it.
+	const [habitsChatOpen, setHabitsChatOpen] = useState(() => {
+		if (typeof window === 'undefined') return false;
+		try {
+			return new URL(window.location.href).searchParams.get('habits') === '1';
+		} catch {
+			return false;
+		}
+	});
+	useEffect(() => {
+		if (conversationId) setHabitsChatOpen(false);
+	}, [conversationId]);
+	useEffect(() => {
+		try {
+			const url = new URL(window.location.href);
+			if (!url.searchParams.has('habits')) return;
+			url.searchParams.delete('habits');
+			window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+		} catch {
+			/* ignore */
+		}
+	}, []);
 	/** Tick so relative "last seen Xm ago" refreshes while the chat is open. */
 	const [presenceClock, setPresenceClock] = useState(0);
 	const [secondaryConversationId, setSecondaryConversationId] = useState(null);
@@ -3756,6 +3782,12 @@ function WhatsAppWorkspaceContent() {
 		demo.settings.enabled && demo.settings.featureFlags?.showcaseOnly === true,
 	);
 	const pageLock = useWhatsAppPageLock({ active: !showcaseOnly });
+	const habitsInbox = useHabitsInbox(!showcaseOnly);
+	const habitsUnread = showcaseOnly ? 0 : habitsInbox.unread;
+	const openHabitsChat = useCallback(() => {
+		setConversationId(null);
+		setHabitsChatOpen(true);
+	}, []);
 	const pageLockText = pageLockCopy(locale);
 	const railAvatarUrl = useMemo(() => {
 		if (showcaseOnly) return '';
@@ -17421,7 +17453,7 @@ function WhatsAppWorkspaceContent() {
 					activeTab={activeTab}
 					onSelect={tab => void loadTabData(tab)}
 					labels={t}
-					unreadCount={unreadConversationCount}
+					unreadCount={unreadConversationCount + habitsUnread}
 					locale={locale}
 					connected={isAccountConnected}
 					avatarUrl={railAvatarUrl}
@@ -17981,7 +18013,7 @@ function WhatsAppWorkspaceContent() {
 								: undefined
 						}
 					>
-						<aside className={`wa-chat-list ${chatListCollapsed ? 'is-collapsed' : ''} ${conversationId ? 'hidden min-[769px]:flex' : 'flex'} min-h-0 flex-col border-e border-slate-200 dark:border-slate-700`}>
+						<aside className={`wa-chat-list ${chatListCollapsed ? 'is-collapsed' : ''} ${conversationId || habitsChatOpen ? 'hidden min-[769px]:flex' : 'flex'} min-h-0 flex-col border-e border-slate-200 dark:border-slate-700`}>
 							{!chatListCollapsed ? (
 								<div
 									role="separator"
@@ -18526,6 +18558,13 @@ function WhatsAppWorkspaceContent() {
 											<ChevronRight size={18} className="wa-archived-row__chevron" />
 										</button>
 									) : null}
+									{!showcaseOnly &&
+									!viewingChannels &&
+									activeTab !== 'channels' &&
+									!chatSearch.trim() &&
+									(conversationFilter === 'all' || (conversationFilter === 'unread' && habitsUnread > 0)) ? (
+										<HabitsChatRow locale={locale} active={habitsChatOpen && !conversationId} onOpen={openHabitsChat} />
+									) : null}
 									{conversationFilter === KEEP_IN_TOUCH_FILTER && !chatSearch.trim() ? (
 										<KeepInTouchGroupChips
 											locale={locale}
@@ -18822,10 +18861,20 @@ function WhatsAppWorkspaceContent() {
 						</aside>
 						<WaErrorBoundary locale={locale}>
 						<section
-							className={`wa-chat-thread-pane relative ${!conversationId ? 'hidden min-[769px]:flex' : 'flex'} h-full min-h-0 min-w-0 flex-col overflow-hidden`}
+							className={`wa-chat-thread-pane relative ${!conversationId && !habitsChatOpen ? 'hidden min-[769px]:flex' : 'flex'} h-full min-h-0 min-w-0 flex-col overflow-hidden`}
 							data-privacy-chat={selectedChatPrivacyBlurred ? 'on' : undefined}
 						>
-							{!selectedConversation ? (
+							{habitsChatOpen && !selectedConversation && !showcaseOnly ? (
+								<Suspense fallback={<WaPaneLoading label={t.loading} />}>
+									<HabitsChat
+										locale={locale}
+										pushPermission={pushPermission}
+										enablingPush={enablingPush}
+										onEnablePush={() => subscribeToWhatsAppPush(true)}
+										onBack={() => setHabitsChatOpen(false)}
+									/>
+								</Suspense>
+							) : !selectedConversation ? (
 								// Mobile hides this pane, so skip mounting its animated scene there.
 								!isDesktopLayout ? null : <ChatIdlePane
 									title={
@@ -22760,7 +22809,7 @@ function WhatsAppWorkspaceContent() {
 					activeTab={activeTab}
 					onSelect={tab => void loadTabData(tab)}
 					labels={t}
-					unreadCount={unreadConversationCount}
+					unreadCount={unreadConversationCount + habitsUnread}
 					avatarUrl={railAvatarUrl}
 					locale={locale}
 					showUpdates={seesWholeAccount}
