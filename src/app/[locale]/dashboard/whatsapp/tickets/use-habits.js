@@ -4,13 +4,42 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '@/utils/axios';
 import { DEFAULT_CARDS, dayKey, hid, mergeById, normalizeCard, normalizeHabit } from './habits-model';
 
-const LS = 'wa-habits:v1';
 const PUSH_MS = 600;
 /** Every useHabits() on the page (Habits chat, tracker) shares edits through this event. */
 const SYNC_EVENT = 'wa-habits:state';
 let instanceSeq = 0;
 
+/**
+ * The local copy is per account: a browser can hold several (an admin "viewing as" a teammate
+ * swaps the signed-in user in this same storage). An unkeyed copy would show one person's habits
+ * in another's account and, on the first sync, write them into it. No signed-in id: no copy.
+ */
+function accountId() {
+	try {
+		const u = JSON.parse(window.localStorage.getItem('user') || 'null');
+		return u?.id ? String(u.id) : '';
+	} catch {
+		return '';
+	}
+}
+
+export function habitsCacheKey(kind = 'habits') {
+	if (typeof window === 'undefined') return '';
+	const id = accountId();
+	return id ? `${kind === 'routines' ? 'wa-routines' : 'wa-habits'}:v2:${id}` : '';
+}
+
+/** The old copies (v1) were shared by every account on the browser: never read, removed. */
+function dropSharedCopies() {
+	try {
+		['wa-habits:v1', 'wa-routines:v1', 'wa-habits:tz'].forEach(k => window.localStorage.removeItem(k));
+	} catch {
+		/* storage blocked */
+	}
+}
+
 function readCache(key) {
+	if (!key) return null;
 	try {
 		const v = JSON.parse(window.localStorage.getItem(key) || 'null');
 		return v && typeof v === 'object' ? v : null;
@@ -30,7 +59,7 @@ function readCache(key) {
 export function useHabits(kind = 'habits') {
 	const field = kind === 'routines' ? 'routines' : 'habits';
 	const isTracker = field === 'habits';
-	const cacheKey = isTracker ? LS : 'wa-routines:v1';
+	const [cacheKey] = useState(() => habitsCacheKey(field));
 	const syncEvent = `${SYNC_EVENT}:${field}`;
 	const today = dayKey();
 	const [state, setState] = useState(() => {
@@ -51,6 +80,7 @@ export function useHabits(kind = 'habits') {
 	const timer = useRef(0);
 
 	const persist = useCallback(next => {
+		if (!cacheKey) return;
 		try {
 			window.localStorage.setItem(cacheKey, JSON.stringify({ habits: next.habits, cards: next.cards, planStart: next.planStart }));
 		} catch {
@@ -95,9 +125,10 @@ export function useHabits(kind = 'habits') {
 		[persist, schedule, syncEvent, isTracker],
 	);
 
-	// first load: merge the account copy with this device's
+	// first load: merge the account copy with this device's (this account's own copy only)
 	useEffect(() => {
 		let live = true;
+		dropSharedCopies();
 		api
 			.get('/habits')
 			.then(({ data }) => {
@@ -139,8 +170,9 @@ export function useHabits(kind = 'habits') {
 			const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 			const lang = document.documentElement.lang?.startsWith('ar') ? 'ar' : 'en';
 			const key = `${tz}|${lang}`;
-			if (tz && window.localStorage.getItem('wa-habits:tz') !== key) {
-				api.put('/habits', { tz, lang }).then(() => window.localStorage.setItem('wa-habits:tz', key)).catch(() => {});
+			const tzKey = `wa-habits:tz:${accountId()}`;
+			if (tz && window.localStorage.getItem(tzKey) !== key) {
+				api.put('/habits', { tz, lang }).then(() => window.localStorage.setItem(tzKey, key)).catch(() => {});
 			}
 		} catch {
 			/* no Intl / storage: the server uses Cairo */
