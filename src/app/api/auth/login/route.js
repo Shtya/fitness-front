@@ -39,14 +39,16 @@ export async function POST(req) {
       cookieUser.granted = [...new Set([...(cookieUser.granted || []), 'myWorkouts'])];
     }
     const res = NextResponse.json({ ok: true, user: cookieUser });
-    const oneWeek = 60 * 60 * 24 * 7;
+    // Matches the refresh token's life (JWT_REFRESH_EXPIRE, 30d): a one-week cookie sent people
+    // with valid tokens back to /auth every week. The app re-issues it while in use.
+    const maxAge = 60 * 60 * 24 * 30;
 
     res.cookies.set('user', JSON.stringify(cookieUser), {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: oneWeek,
+      maxAge,
     });
 
     return res;

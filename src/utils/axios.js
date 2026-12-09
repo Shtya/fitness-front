@@ -1,5 +1,6 @@
 // lib/axios.js
 import axios from 'axios';
+import { authPath, dropSessionTokens, refreshSession } from '@/lib/auth-session';
 
 /** Trim so trailing spaces in .env cannot produce Invalid URL (local-only footgun). */
 const API_ORIGIN = String(process.env.NEXT_PUBLIC_BASE_URL || '')
@@ -47,12 +48,26 @@ function attachAuthInterceptors(client) {
 
 	client.interceptors.response.use(
 		response => response,
-		error => {
+		async error => {
+			const config = error.config;
+			if (error.response?.status !== 401 || !config) return Promise.reject(error);
+			const url = String(config.url || '').toLowerCase();
+			const authCall = ['/auth/login', '/auth/register', '/auth/refresh'].some(p => url.includes(p));
+			// An expired access token is renewed with the refresh token and the request retried,
+			// instead of signing the user out (that used to happen every JWT_EXPIRE).
+			if (!authCall && !config._authRetried) {
+				config._authRetried = true;
+				const fresh = await refreshSession();
+				if (fresh) {
+					config.headers = { ...(config.headers || {}), Authorization: `Bearer ${fresh}` };
+					return client(config);
+				}
+			}
 			// Background badge/polls can opt out so a single 401 does not hard-logout the session.
-			if (error.response?.status === 401 && !error.config?.skipAuthRedirect) {
-				localStorage.removeItem('accessToken');
-				localStorage.removeItem('user');
-				window.location.href = '/auth';
+			if (!config.skipAuthRedirect && !authCall) {
+				dropSessionTokens();
+				fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+				window.location.href = authPath();
 			}
 			return Promise.reject(error);
 		},

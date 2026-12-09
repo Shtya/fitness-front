@@ -385,6 +385,7 @@ function EditUserModal({ open, onClose, user, onSaved, optionsCoach }) {
 						<FloatingInput
 							className='sm:col-span-2'
 							label={t('fields.passwordEdit')}
+							autoComplete='new-password'
 							type={showPassword ? 'text' : 'password'}
 							value={field.value || ''}
 							onChange={field.onChange}
@@ -687,7 +688,8 @@ function CreateClientWizard({ open, onClose, onDone, optionsCoach }) {
 
 	const lang = useLocale();
 	const email = createdUser?.email || getValues('email');
-	const pwd = getValues('password');
+	// Saved trimmed (the form schema trims it), so send exactly what was saved.
+	const pwd = String(getValues('password') || '').trim();
 	const role = getValues('role');
 
 	const handleSendCreds = () => {
@@ -827,6 +829,7 @@ function CreateClientWizard({ open, onClose, onDone, optionsCoach }) {
 							<FloatingInput
 								className='sm:col-span-2'
 								label={t('fields.password')}
+								autoComplete='new-password'
 								type={showPassword ? 'text' : 'password'}
 								value={field.value}
 								onChange={field.onChange}

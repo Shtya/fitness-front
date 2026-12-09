@@ -100,8 +100,8 @@ export default function CompactDashboardNav() {
 
 	const handleLogout = async () => {
 		try {
-			await fetch('/api/auth/logout', { method: 'POST' });
 			await clearClientSession();
+			await fetch('/api/auth/logout', { method: 'POST' });
 		} catch {
 			/* ignore */
 		} finally {
