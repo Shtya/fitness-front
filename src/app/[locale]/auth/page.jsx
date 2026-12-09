@@ -18,6 +18,7 @@ import { loginPersist } from "@/app/role-access";
 import { useTenantTheme } from "@/lib/tenant/TenantThemeProvider";
 import { resolvePostLoginPath } from "@/lib/nav-access";
 import { readLastRoute } from "@/lib/last-route";
+import { dropSessionTokens, refreshSession, syncSessionCookie } from "@/lib/auth-session";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { archivo } from "@/components/pages/home/fonts";
@@ -190,6 +191,10 @@ function LoginCard({ onLoggedIn }) {
   const [showPwd, setShowPwd] = useState(false);
   const [shaking, setShaking] = useState(false);
   const [remember, setRemember] = useState(false);
+  // Until React is running the form would submit natively: the page reloads, nothing signs in,
+  // and (as a GET) the password lands in the address bar. Slow phones hit this.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   const { register, handleSubmit, formState: { errors }, setError: setRHError, setValue, watch } = useForm({
     resolver: yupResolver(loginSchema),
@@ -253,11 +258,12 @@ function LoginCard({ onLoggedIn }) {
         localStorage.setItem("refreshToken", refreshToken);
         localStorage.setItem("user", JSON.stringify(user || {}));
       }
-      await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessToken, refreshToken, user }),
-      });
+      // Without this cookie the middleware sends the user straight back here, so the old
+      // "signed in" then back-to-login loop came from ignoring a failed call.
+      if (!(await syncSessionCookie(accessToken))) {
+        dropSessionTokens();
+        throw new Error(t("errors.loginFailed"));
+      }
       loginPersist(user);
       try {
         const rememberedEmail = String(data.email || "").trim();
@@ -321,6 +327,7 @@ function LoginCard({ onLoggedIn }) {
 
       <form
         noValidate
+        method="post"
         onSubmit={handleSubmit(onSubmit, () => {
           setShaking(true);
           setMode("error");
@@ -396,7 +403,7 @@ function LoginCard({ onLoggedIn }) {
 
         <button
           type="submit"
-          disabled={loading || mode === "success"}
+          disabled={!ready || loading || mode === "success"}
           className={`au-submit${plates === 2 ? " is-ready" : ""}`}
           aria-busy={loading}
         >
@@ -511,11 +518,7 @@ export default function AuthPage() {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (typeof window !== "undefined") loginPersist(user || {});
-        await fetch("/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ accessToken: token }),
-        });
+        if (!(await syncSessionCookie(token))) throw new Error("Session cookie not set");
         toast.success(t("success.signedIn"));
         const dest = getPostLoginPath(user, intendedReturn);
         router.replace(`/${localeParam}${dest.startsWith("/") ? dest : `/${dest}`}`);
@@ -525,6 +528,35 @@ export default function AuthPage() {
       }
     })();
   }, [token, intendedReturn, router, t, localeParam]);
+
+  // Still signed in on this device but the middleware cookie is gone (it expires on its own):
+  // put the cookie back and continue instead of asking for the password again.
+  const prefillEmailParam = searchParams?.get("email");
+  useEffect(() => {
+    if (token || prefillEmailParam) return undefined;
+    let stored = null;
+    try {
+      stored = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {}
+    const hasTokens = localStorage.getItem("accessToken") || localStorage.getItem("refreshToken");
+    if (!stored?.id || !hasTokens) return undefined;
+    let cancelled = false;
+    (async () => {
+      let ok = await syncSessionCookie(localStorage.getItem("accessToken"));
+      if (!ok && (await refreshSession())) ok = true;
+      if (cancelled) return;
+      if (!ok) {
+        dropSessionTokens();
+        return;
+      }
+      const dest = getPostLoginPath(stored, intendedReturn);
+      router.replace(`/${localeParam}${dest.startsWith("/") ? dest : `/${dest}`}`);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleLoggedIn = useCallback((user) => {
     const dest = getPostLoginPath(user, intendedReturn);

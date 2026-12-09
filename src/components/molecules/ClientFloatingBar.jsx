@@ -135,10 +135,11 @@ export default function ClientFloatingBar({ user }) {
 
 	const logout = async () => {
 		try {
-			await fetch('/api/auth/logout', { method: 'POST' });
+			// Tokens go first: if the request below fails, /auth must not sign this session back in.
 			setStoredUser(null);
 			localStorage.removeItem('accessToken');
 			localStorage.removeItem('refreshToken');
+			await fetch('/api/auth/logout', { method: 'POST' });
 		} catch {}
 		router.push(`/${locale}/auth`);
 	};
