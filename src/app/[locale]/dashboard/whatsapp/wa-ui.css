@@ -15596,3 +15596,66 @@ html.dark .wa-kit-tag.is-acquaintances { background: #3a2508; color: #ffc77a; }
 	display: block;
 	height: 1px;
 }
+
+/* Buttons of a received business message (Confirm order / Cancel order …): WhatsApp-style rows
+   under the text, separated by hairlines; tapping one sends its label as a reply. */
+.wa-msg-btns {
+	display: flex;
+	flex-direction: column;
+	margin: 8px -9px -6px;
+	border-top: 1px solid rgba(11, 20, 26, 0.1);
+}
+.wa-msg-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	min-height: 40px;
+	padding: 8px 12px;
+	border: 0;
+	background: transparent;
+	color: #027eb5;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.3;
+	text-align: center;
+	cursor: pointer;
+	transition: background-color 140ms ease, color 140ms ease;
+}
+.wa-msg-btn + .wa-msg-btn {
+	border-top: 1px solid rgba(11, 20, 26, 0.1);
+}
+.wa-msg-btn:last-child {
+	border-radius: 0 0 10px 10px;
+}
+.wa-msg-btn:hover {
+	background: rgba(2, 126, 181, 0.07);
+}
+.wa-msg-btn:focus-visible {
+	outline: 2px solid #027eb5;
+	outline-offset: -2px;
+}
+.wa-msg-btn:disabled {
+	cursor: default;
+}
+.wa-msg-btn.is-sent {
+	color: #008069;
+	background: rgba(0, 128, 105, 0.07);
+}
+[dir='rtl'] .wa-msg-btn svg {
+	transform: scaleX(-1);
+}
+html.dark .wa-msg-btns,
+html.dark .wa-msg-btn + .wa-msg-btn {
+	border-color: rgba(233, 237, 239, 0.12);
+}
+html.dark .wa-msg-btn {
+	color: #53bdeb;
+}
+html.dark .wa-msg-btn:hover {
+	background: rgba(83, 189, 235, 0.08);
+}
+html.dark .wa-msg-btn.is-sent {
+	color: #21c063;
+	background: rgba(33, 192, 99, 0.08);
+}
