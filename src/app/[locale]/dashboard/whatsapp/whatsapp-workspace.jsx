@@ -533,6 +533,7 @@ const QUICK_SWITCH_KEYWORDS = {
 	contacts: 'contacts كونتاكت',
 };
 import ExpandableMessageText from './ExpandableMessageText';
+import MessageButtons, { splitMessageButtons } from './workspace/MessageButtons';
 import EmailMemoMessageCard from './EmailMemoMessageCard';
 import DeletedMessageNotice from './DeletedMessageNotice';
 import EditedMessageNotice from './EditedMessageNotice';
@@ -10075,13 +10076,16 @@ function WhatsAppWorkspaceContent() {
 
 	const sendMessage = async (event, options = {}) => {
 		event?.preventDefault?.();
-		if (recordingVoice) {
+		// A tapped message button: send its label as a reply to that message, now, and leave
+		// whatever is in the composer (text, files, a recording, a reply) as it is.
+		const quick = options.quickReply?.text ? options.quickReply : null;
+		if (recordingVoice && !quick) {
 			pinThreadToBottomRef.current = true;
 			stopVoiceRecording(true);
 			return;
 		}
 		// Files picked for this chat go first, then any images and the typed text below.
-		const stagedFiles = composerFilesRef.current;
+		const stagedFiles = quick ? [] : composerFilesRef.current;
 		if (stagedFiles.length) {
 			if (!conversationId) return;
 			pinThreadToBottomRef.current = true;
@@ -10097,9 +10101,9 @@ function WhatsAppWorkspaceContent() {
 			if (captionIndex >= 0) setDraft('');
 			if (!imagesWaiting && (captionIndex >= 0 || !typed)) return;
 		}
-		const stagedComposerImages = composerImagesRef.current.filter(
-			item => item?.file && !item.uploading,
-		);
+		const stagedComposerImages = quick
+			? []
+			: composerImagesRef.current.filter(item => item?.file && !item.uploading);
 		if (stagedComposerImages.length) {
 			if (!conversationId) return;
 			if (!accountId) {
@@ -10233,14 +10237,22 @@ function WhatsAppWorkspaceContent() {
 			})();
 			return;
 		}
-		if (!conversationId || !getDraft().trim()) return;
+		if (!conversationId || !(quick ? quick.text.trim() : getDraft().trim())) return;
 		pinThreadToBottomRef.current = true;
 		const targetConversationId = conversationId;
-		const { text, mentions } = composerMentionCandidates
-			? encodeComposerMentions(getDraft().trim(), composerApiRef.current?.getMentions?.() || [])
-			: { text: getDraft().trim(), mentions: [] };
-		const replySnapshot = replyingTo;
-		if (delayedSendOn && !options.skipDelay && !demo.settings.enabled && !mentions.length) {
+		const { text, mentions } = quick
+			? { text: quick.text.trim(), mentions: [] }
+			: composerMentionCandidates
+				? encodeComposerMentions(getDraft().trim(), composerApiRef.current?.getMentions?.() || [])
+				: { text: getDraft().trim(), mentions: [] };
+		const replySnapshot = quick ? quick.reply || null : replyingTo;
+		// The composer belongs to the typed message; a tapped button must not clear it.
+		const clearComposer = () => {
+			if (quick) return;
+			setDraft('');
+			setReplyingTo(null);
+		};
+		if (!quick && delayedSendOn && !options.skipDelay && !demo.settings.enabled && !mentions.length) {
 			const ar = locale === 'ar';
 			const gapForTarget =
 				replyGapState.conversationId === targetConversationId ? replyGapState.data : null;
@@ -10319,8 +10331,7 @@ function WhatsAppWorkspaceContent() {
 						}),
 				});
 				if (conversationIdRef.current === targetConversationId) {
-					setDraft('');
-					setReplyingTo(null);
+					clearComposer();
 				}
 			} catch (error) {
 				toast.error(
@@ -10350,8 +10361,7 @@ function WhatsAppWorkspaceContent() {
 			replyTo: replySnapshot || null,
 			...(mentions.length ? { mentions } : {}),
 		};
-		setDraft('');
-		setReplyingTo(null);
+		clearComposer();
 		const previous = messagesCacheRef.current.get(targetConversationId);
 		messagesCacheRef.current.set(targetConversationId, {
 			items: mergeMessages(previous?.items || [], [optimisticMessage]),
@@ -17031,6 +17041,13 @@ function WhatsAppWorkspaceContent() {
 		endSwipeReply,
 		groupSelectMode,
 		handleMessageAction,
+		// A business message's button: its label goes back as a reply to that message.
+		sendQuickReply: (message, label) => {
+			const reply = buildReplySnapshot(message);
+			void sendMessage(null, {
+				quickReply: { text: label, reply: reply?.providerMessageId ? reply : null },
+			});
+		},
 		highlightedMessageKey,
 		jumpToQuotedMessage,
 		libraryTitleForMessage,
@@ -20018,11 +20035,15 @@ function WhatsAppWorkspaceContent() {
 													const isEmailMemoConv = isEmailMemoAiConversation(selectedConversation);
 													const isEmailMemoMsg =
 														isEmailMemoConv && isEmailMemoMessageText(visibleText);
+													// Buttons of a business message received: drawn under the text, not as "▸" lines.
+													const { body: buttonlessText, buttons: messageButtons } = mine
+														? { body: visibleText, buttons: [] }
+														: splitMessageButtons(visibleText);
 													const captionText = isEmailMemoMsg
 														? visibleText
-														: firstMessageLink(visibleText)
-															? textWithoutFirstLink(visibleText)
-															: visibleText;
+														: firstMessageLink(buttonlessText)
+															? textWithoutFirstLink(buttonlessText)
+															: buttonlessText;
 													const captionIsMarkdown = looksLikeMarkdown(captionText);
 													const textPresentation = messageTextPresentation(
 														textWithMentionLabels(
@@ -20841,6 +20862,13 @@ function WhatsAppWorkspaceContent() {
 																					)}
 																				</div>
 																			</div>
+																			{messageButtons.length && !isEmailMemoMsg ? (
+																				<MessageButtons
+																					buttons={messageButtons}
+																					ar={locale === 'ar'}
+																					onPick={label => threadLiveRef.current.sendQuickReply(message, label)}
+																				/>
+																			) : null}
 																		</div>
 																	) : (
 																		<div className={`wa-message-meta ${mine ? 'text-slate-500 dark:text-white/60' : 'text-slate-400'}`}>
