@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { mergeSharedCard } from './whatsapp-board-sync';
 import toast from 'react-hot-toast';
 import {
 	Calendar,
@@ -374,6 +375,12 @@ export default function TaskBoardCardDrawer({
 		setReplyText('');
 		closedRef.current = false;
 	}, [card.id]);
+
+	// Someone else changed this task while it is open: show it, keeping what is being typed here.
+	useEffect(() => {
+		if (uploading || closedRef.current) return;
+		setDraft(current => mergeSharedCard(current, cloneCard(card), pendingUpdates.current));
+	}, [card, uploading]);
 
 	useEffect(() => {
 		const onKey = event => {
