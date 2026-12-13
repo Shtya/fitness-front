@@ -483,7 +483,7 @@ export default function Layout({ children }) {
 						{children}
 					</div>
 					) : (
-					<div data-wa-shell={isWhatsAppRoute ? '' : undefined} className={`${isAppShell || isPresentationRoute ? 'relative h-dvh overflow-hidden' : 'relative min-h-screen'} ${isAppShell ? 'dashboard-icy' : ''}`}>
+					<div data-wa-shell={isWhatsAppRoute ? '' : undefined} className={`${isAppShell || isPresentationRoute ? 'relative h-dvh overflow-hidden' : 'relative min-h-screen'} ${isAppShell ? 'dashboard-icy ui-calm' : ''}`}>
 						{isAppShell ? null : (
 							<>
 								<div className="ai-shell-bg fixed inset-0 -z-10 bg-gradient-to-br from-slate-50 via-white to-slate-50" />
@@ -497,6 +497,8 @@ export default function Layout({ children }) {
 							{showStaffChrome && (
 								<div
 									className={`duration-300 ${sidebarOpen ? 'relative z-[120000]' : 'relative z-[100]'} ${focusMode ? 'w-0 overflow-visible' : ''}`}
+									// These pages fill the screen edge to edge, so the sidebar keeps its own gap from them.
+									data-sidebar-flush-next={isWhatsAppRoute || isMetaWhatsAppRoute || isAiStudioRoute ? '' : undefined}
 								>
 									<Sidebar
 										open={sidebarOpen}

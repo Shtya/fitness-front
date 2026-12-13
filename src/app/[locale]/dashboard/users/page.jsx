@@ -1492,7 +1492,7 @@ export default function UsersList() {
 	];
 
 	return (
-		<div className='gm-surface rs-scope app-stack pb-4'>
+		<div className='gm-surface rs-scope ui-calm ui-type-floor app-stack pb-4'>
 			<RosterSummary
 				stats={stats}
 				showMetrics={String(myRole || '').toLowerCase() === 'admin'}

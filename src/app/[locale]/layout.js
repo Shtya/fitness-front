@@ -5,6 +5,7 @@ import { routing } from '../../i18n/routing';
 import { Inter, DM_Sans, Plus_Jakarta_Sans, Roboto_Mono, Space_Grotesk, Tajawal } from 'next/font/google';
 import './globals.css';
 import "./theme-tokens.css";
+import "./ui-calm.css";
 
 import React from 'react';
 import Layout from '../../components/molecules/Layout';

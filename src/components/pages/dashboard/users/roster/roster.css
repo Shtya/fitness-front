@@ -1252,3 +1252,234 @@ html[data-theme-mode='dark'] .rs-review--v2 {
 	max-width: 96px;
 	line-height: 1.25;
 }
+
+/* ─── Calm look (page root has .ui-calm) ─────────────────────── */
+.ui-calm .rs-cmd__mark {
+	width: 40px;
+	height: 40px;
+	border-radius: var(--ui-radius);
+	color: var(--ui-ink-2);
+	background: var(--ui-surface);
+	border-color: var(--ui-line);
+	box-shadow: var(--ui-shadow-sm);
+}
+.ui-calm .rs-cmd__mark svg {
+	width: 20px;
+	height: 20px;
+}
+.ui-calm.rs-scope .rs-summary--v2 .rs-hero__title {
+	font-size: var(--ui-text-2xl);
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	color: var(--ui-ink);
+}
+.ui-calm .rs-hero__sub {
+	font-size: var(--ui-text-sm);
+	color: var(--ui-ink-3);
+}
+.ui-calm .rs-cta {
+	height: 40px;
+	border-radius: var(--ui-radius);
+	font-size: var(--ui-text-sm);
+	font-weight: 600;
+	background: var(--ui-accent);
+	border-color: transparent;
+	box-shadow: var(--ui-shadow-sm);
+}
+.ui-calm .rs-cta:hover {
+	background: var(--ui-accent-strong);
+	box-shadow: var(--ui-shadow-sm);
+	filter: none;
+	transform: none;
+}
+
+/* People: a steady colour per person instead of one pale blue for all. */
+.ui-calm .rs-avatar,
+.ui-calm .rs-avatar--client,
+.ui-calm .rs-avatar--coach,
+.ui-calm .rs-avatar--admin {
+	color: hsl(var(--av-h, 210) 45% 30%);
+	background: hsl(var(--av-h, 210) 70% 93%);
+	box-shadow: none;
+}
+html.dark .ui-calm .rs-avatar,
+html[data-theme-mode='dark'] .ui-calm .rs-avatar {
+	color: hsl(var(--av-h, 210) 70% 82%);
+	background: hsl(var(--av-h, 210) 30% 22%);
+}
+.ui-calm .rs-member__name {
+	font-size: var(--ui-text-md);
+	font-weight: 600;
+	color: var(--ui-ink);
+}
+.ui-calm .rs-member__email,
+.ui-calm .rs-program,
+.ui-calm .rs-coach,
+.ui-calm .rs-gender {
+	font-size: var(--ui-text-sm);
+}
+.ui-calm .rs-member__email {
+	color: var(--ui-ink-3);
+}
+.ui-calm .rs-program__line,
+.ui-calm .rs-coach {
+	color: var(--ui-ink-2);
+}
+
+/* Tags: one shape for roles and plans; plans differ by a coloured dot. */
+.ui-calm .rs-tag {
+	height: 22px;
+	padding: 0 8px;
+	border-radius: 6px;
+	font-size: var(--ui-text-xs);
+	font-weight: 600;
+	color: var(--ui-ink-2);
+	background: var(--ui-surface-2);
+	border: 1px solid var(--ui-line);
+	border-style: solid;
+	box-shadow: none;
+}
+.ui-calm .rs-tag svg {
+	color: var(--ui-ink-4);
+}
+.ui-calm .rs-tag--basic svg,
+.ui-calm .rs-tag--gold svg,
+.ui-calm .rs-tag--platinum svg {
+	display: none;
+}
+.ui-calm .rs-tag--basic::before,
+.ui-calm .rs-tag--gold::before,
+.ui-calm .rs-tag--platinum::before {
+	content: '';
+	width: 7px;
+	height: 7px;
+	border-radius: 999px;
+	background: var(--ui-ink-4);
+}
+.ui-calm .rs-tag--gold::before {
+	background: #f59e0b;
+}
+.ui-calm .rs-tag--platinum::before {
+	background: #8b5cf6;
+}
+.ui-calm .rs-tag--coach {
+	color: var(--ui-accent-strong);
+	background: var(--ui-accent-soft);
+	border-color: transparent;
+}
+.ui-calm .rs-tag--coach svg {
+	color: currentColor;
+}
+
+/* Status: a dot and a word, the days left lined up under the word. */
+.ui-calm .rs-badge {
+	height: auto;
+	padding: 0;
+	font-size: var(--ui-text-sm);
+	font-weight: 600;
+	background: none;
+	filter: none;
+}
+.ui-calm .rs-badge__dot {
+	width: 7px;
+	height: 7px;
+	box-shadow: none;
+}
+.ui-calm .rs-badge--ok {
+	color: var(--ui-ok);
+}
+.ui-calm .rs-badge--warn {
+	color: var(--ui-warn);
+}
+.ui-calm .rs-badge--danger {
+	color: var(--ui-danger);
+}
+.ui-calm .rs-status {
+	gap: 4px;
+}
+.ui-calm .rs-time {
+	padding-inline-start: 13px;
+}
+.ui-calm .rs-time__text {
+	font-size: var(--ui-text-xs);
+	color: var(--ui-ink-3);
+}
+
+.ui-calm .rs-login__date {
+	font-size: var(--ui-text-sm);
+	color: var(--ui-ink-2);
+}
+.ui-calm .rs-login__time {
+	font-size: var(--ui-text-xs);
+	color: var(--ui-ink-3);
+}
+.ui-calm .rs-login.is-never {
+	font-size: var(--ui-text-sm);
+	color: var(--ui-ink-4);
+}
+.ui-calm .rs-login.is-never svg {
+	display: none;
+}
+.ui-calm .rs-row-action {
+	color: var(--ui-ink-3);
+}
+
+/* Two lines per person: name with its role, then the email. Gender lives on the profile. */
+.ui-calm .rs-member__text {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: center;
+	column-gap: 8px;
+	row-gap: 2px;
+}
+.ui-calm .rs-member__email {
+	grid-column: 1 / -1;
+}
+.ui-calm .rs-member__meta {
+	grid-row: 1;
+	grid-column: 2;
+	margin: 0;
+}
+.ui-calm .rs-member__meta .rs-gender {
+	display: none;
+}
+.ui-calm .rs-member__meta .rs-tag {
+	height: 20px;
+	padding: 0 6px;
+}
+/* Long plan and coach names give way so status and last login stay in view. */
+.ui-calm .rs-member {
+	max-width: 230px;
+}
+.ui-calm .rs-program {
+	max-width: 190px;
+}
+.ui-calm .rs-coach {
+	max-width: 140px;
+}
+.ui-calm .dt-th,
+.ui-calm .dt-td {
+	padding-inline: 12px;
+}
+.ui-calm .dt-th.min-w-\[260px\] {
+	min-width: 220px;
+}
+.ui-calm .rs-status {
+	min-width: 96px;
+}
+/* The days left say it; the small meter beside them only took room. */
+.ui-calm .rs-time__track {
+	display: none;
+}
+.ui-calm .rs-program {
+	max-width: 175px;
+}
+.ui-calm .dt-th.min-w-\[260px\] {
+	min-width: 200px;
+}
+.ui-calm .rs-member {
+	max-width: 210px;
+}
+.ui-calm .rs-coach {
+	max-width: 130px;
+}

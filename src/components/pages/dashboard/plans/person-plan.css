@@ -1,0 +1,137 @@
+/* One person's version of a shared plan: people-list buttons, editor note, reset confirm. */
+
+.pp-actions {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 6px;
+	margin-inline-start: auto;
+}
+
+.pp-own {
+	display: inline-flex;
+	align-items: center;
+	height: 22px;
+	padding: 0 8px;
+	border-radius: 6px;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+	color: var(--ui-accent-strong, var(--color-primary-700, #1d4ed8));
+	background: var(--ui-accent-soft, color-mix(in srgb, var(--color-primary-500, #3b82f6) 10%, #fff));
+}
+
+.pp-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-width: 32px;
+	height: 32px;
+	padding: 0 8px;
+	border-radius: 8px;
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+	color: var(--ui-ink-2, var(--gm-ink-soft, #334155));
+	background: var(--ui-surface, var(--gm-paper, #fff));
+	border: 1px solid var(--ui-line, var(--gm-line, #e2e8f0));
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.pp-btn svg {
+	width: 15px;
+	height: 15px;
+	flex-shrink: 0;
+}
+
+.pp-btn:hover:not(:disabled) {
+	color: var(--ui-ink, var(--gm-ink, #0f172a));
+	background: var(--ui-hover, #f5f7fa);
+	border-color: var(--ui-line-strong, var(--gm-line, #d5dae2));
+}
+
+.pp-btn.is-primary {
+	padding-inline: 10px;
+	color: var(--ui-accent-strong, var(--color-primary-700, #1d4ed8));
+}
+
+.pp-btn:focus-visible {
+	outline: 2px solid color-mix(in srgb, var(--ui-accent, var(--color-primary-600, #2563eb)) 55%, transparent);
+	outline-offset: 1px;
+}
+
+.pp-btn:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+
+.pp-spin {
+	width: 14px;
+	height: 14px;
+	border-radius: 999px;
+	border: 2px solid currentColor;
+	border-inline-end-color: transparent;
+	animation: pp-spin 0.7s linear infinite;
+}
+
+@keyframes pp-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.pp-note {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin-bottom: 16px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--ui-ink-2, var(--gm-ink-soft, #334155));
+	background: var(--ui-accent-soft, color-mix(in srgb, var(--color-primary-500, #3b82f6) 8%, #fff));
+	border: 1px solid color-mix(in srgb, var(--ui-accent, var(--color-primary-600, #2563eb)) 22%, transparent);
+}
+
+.pp-note__icon {
+	display: grid;
+	flex-shrink: 0;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	color: var(--ui-accent, var(--color-primary-600, #2563eb));
+}
+
+.pp-note__icon svg {
+	width: 17px;
+	height: 17px;
+}
+
+.pp-note p {
+	margin: 2px 0 0;
+	text-align: start;
+}
+
+.pp-confirm {
+	margin: 0 0 4px;
+	font-size: 14px;
+	line-height: 1.6;
+	text-align: start;
+	color: var(--ui-ink-2, var(--gm-ink-soft, #334155));
+}
+
+/* Phones: the buttons take their own line so the name keeps its room. */
+@media (max-width: 520px) {
+	.pp-actions {
+		flex-basis: 100%;
+		justify-content: flex-end;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pp-spin {
+		animation: none;
+	}
+}

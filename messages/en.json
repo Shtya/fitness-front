@@ -2725,6 +2725,22 @@
 			"activeFilters": "Active filters",
 			"clearAll": "Clear all",
 			"emptyHint": "Try another plan name."
+		},
+		"personPlan": {
+			"edit": "Edit for them",
+			"own": "Own version",
+			"ownHint": "This person has their own changes to this plan",
+			"reset": "Back to original",
+			"title": "⁨{plan}⁩ — for ⁨{name}⁩",
+			"hint": "Changes here apply to ⁨{name}⁩ only. Everyone else on this plan keeps the original.",
+			"hintOwn": "⁨{name}⁩ already has their own version of this plan. You are editing it; nobody else is affected.",
+			"saved": "Saved for ⁨{name}⁩ only",
+			"resetTitle": "Back to the original plan?",
+			"resetMsg": "⁨{name}⁩'s own changes will be removed, and they will follow the original plan again.",
+			"resetDone": "⁨{name}⁩ is back on the original plan",
+			"loadFailed": "Couldn't open this person's plan",
+			"saveFailed": "Couldn't save this person's plan",
+			"cancel": "Cancel"
 		}
 	},
 	"MyWorkouts": {
@@ -3092,6 +3108,22 @@
 			"activeFilters": "Active filters",
 			"clearAll": "Clear all",
 			"emptyHint": "Try another plan name."
+		},
+		"personPlan": {
+			"edit": "Edit for them",
+			"own": "Own version",
+			"ownHint": "This person has their own changes to this plan",
+			"reset": "Back to original",
+			"title": "⁨{plan}⁩ — for ⁨{name}⁩",
+			"hint": "Changes here apply to ⁨{name}⁩ only. Everyone else on this plan keeps the original.",
+			"hintOwn": "⁨{name}⁩ already has their own version of this plan. You are editing it; nobody else is affected.",
+			"saved": "Saved for ⁨{name}⁩ only",
+			"resetTitle": "Back to the original plan?",
+			"resetMsg": "⁨{name}⁩'s own changes will be removed, and they will follow the original plan again.",
+			"resetDone": "⁨{name}⁩ is back on the original plan",
+			"loadFailed": "Couldn't open this person's plan",
+			"saveFailed": "Couldn't save this person's plan",
+			"cancel": "Cancel"
 		}
 	},
 	"forms": {
@@ -7111,6 +7143,85 @@
 				"Forms",
 				"Reports"
 			]
+		},
+		"priceList": {
+			"eyebrow": "Pricing",
+			"title": "Pay for the clients you coach",
+			"lead": "Every plan includes the client app at no extra cost. Pick a plan by how many active clients you have, and move up when you grow.",
+			"cycleLabel": "Billing period",
+			"cycles": {
+				"month": "Monthly",
+				"quarter": "Quarterly",
+				"year": "Yearly"
+			},
+			"popular": "Most popular",
+			"currency": "EGP",
+			"perMonth": "/ month",
+			"billedMonthly": "Billed every month",
+			"billedTotal": "{total} EGP billed {cycle}",
+			"save": "Save {amount} EGP",
+			"clients": "Up to {count} active clients",
+			"cta": "Start now",
+			"plans": {
+				"starter": {
+					"name": "Starter",
+					"tagline": "For a coach starting out or coming back",
+					"features": [
+						"Workout plans and exercise library",
+						"Nutrition plans, foods and recipes",
+						"Client app with progress tracking",
+						"Intake forms for new clients",
+						"Weekly check-ins and reports"
+					]
+				},
+				"pro": {
+					"name": "Pro",
+					"tagline": "For a coach running a full roster",
+					"features": [
+						"Everything in Starter",
+						"WhatsApp inbox for all client chats",
+						"Shared tasks board with your team",
+						"Assistants with their own access",
+						"Client subscriptions and payments",
+						"Priority support"
+					]
+				},
+				"elite": {
+					"name": "Elite",
+					"tagline": "For a coaching team",
+					"features": [
+						"Everything in Pro",
+						"Team roles and permissions",
+						"AI tools for content and plans",
+						"Detailed reports across the team",
+						"Setup and client import included"
+					]
+				}
+			},
+			"extras": {
+				"whatsapp": {
+					"title": "WhatsApp on Starter",
+					"text": "Add the WhatsApp inbox for 500 EGP a month."
+				},
+				"setup": {
+					"title": "Setup, once",
+					"text": "1,500 EGP to import your clients and plans. Free on yearly plans."
+				},
+				"pause": {
+					"title": "Pause a month",
+					"text": "One month a year without paying, when you take a break."
+				},
+				"more": {
+					"title": "More than 100 clients",
+					"text": "25 EGP for each extra active client."
+				}
+			},
+			"note": "An active client is one with a plan running this month. Archived clients are free.",
+			"talk": "Questions? Talk to us",
+			"billedEvery": {
+				"quarter": "every 3 months",
+				"year": "once a year"
+			}
 		}
 	},
 	"mobile": {

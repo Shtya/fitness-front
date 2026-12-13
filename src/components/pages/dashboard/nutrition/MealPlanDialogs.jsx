@@ -7,6 +7,7 @@ import {
 	UserPlus, Users, UtensilsCrossed,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { PersonPlanActions } from '@/components/pages/dashboard/plans/PersonPlan';
 
 import api from '@/utils/axios';
 import Badge from '@/components/atoms/GmBadge';
@@ -358,7 +359,7 @@ export function AssignMealPlan({ plan, user, onAssigned, onCancel }) {
 }
 
 /* ─────────────────────────── Assignees ─────────────────────────── */
-export function MealPlanUsers({ plan, users, loading, error, onRetry, onAssign }) {
+export function MealPlanUsers({ plan, users, loading, error, onRetry, onAssign, onEditPerson, onResetPerson, busyId }) {
 	const t = useTranslations('nutrition');
 	return (
 		<div className='space-y-4'>
@@ -380,15 +381,16 @@ export function MealPlanUsers({ plan, users, loading, error, onRetry, onAssign }
 			) : users.length ? (
 				<ul className='space-y-2'>
 					{users.map(u => (
-						<li key={u.id} className='flex items-center gap-3 rounded-[14px] border border-(--gm-line) px-3 py-2.5' style={{ background: 'color-mix(in srgb, var(--gm-paper) 70%, transparent)' }}>
+						<li key={u.id} className='flex flex-wrap items-center gap-3 rounded-[14px] border border-(--gm-line) px-3 py-2.5' style={{ background: 'color-mix(in srgb, var(--gm-paper) 70%, transparent)' }}>
 							<Avatar name={u.name} />
 							<div className='min-w-0 flex-1'>
-								<p dir='auto' className='truncate text-start text-[13px] font-semibold gm-ink'>{u.name || '—'}</p>
+								<p dir='auto' className='truncate text-[13px] font-semibold gm-ink' style={{ textAlign: 'match-parent' }}>{u.name || '—'}</p>
 								{u.email && <p className='truncate font-en text-[11.5px] gm-muted' dir='ltr'>{u.email}</p>}
 							</div>
 							<Badge color={u.subscriptionActive ? 'green' : 'red'} dot>
 								{u.subscriptionActive ? t('modals.subscription_active') : t('modals.subscription_inactive')}
 							</Badge>
+							<PersonPlanActions person={u} t={t} busy={busyId === u.id} onEdit={onEditPerson} onReset={onResetPerson} />
 						</li>
 					))}
 				</ul>
