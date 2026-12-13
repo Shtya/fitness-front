@@ -3,6 +3,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { MarkdownManager } from '@tiptap/markdown';
+import { normalizeDirection, textDirection } from './bidi';
 import { htmlForEditor, isHtmlSource } from './source-format';
 import { ARABIC_FONTS, ENGLISH_FONTS, normalizeTypography } from './typography';
 
@@ -122,6 +123,36 @@ function buildExportCss(dir, typography) {
 }
 
 /**
+ * Give every block the direction it has on screen (see bidi-extension.js): Word lays a
+ * paragraph out from its `dir`, and without one a mixed Arabic / English line comes out jumbled.
+ */
+function withBlockDirections(bodyHtml, rootDir) {
+	if (typeof DOMParser === 'undefined') return bodyHtml;
+	const { body } = new DOMParser().parseFromString(String(bodyHtml || ''), 'text/html');
+	// The preview's own layout helpers are not part of the document.
+	body.querySelectorAll('.sd-bidi-run, .sd-bidi-num, .sd-bidi-open, .sd-bidi-close').forEach(span => span.replaceWith(...span.childNodes));
+	const words = el => [...el.querySelectorAll('p, li, td, th')].map(item => item.textContent).join(' ') || el.textContent;
+	const boxes = 'ul, ol, table, blockquote';
+	// Outer boxes first: what is inside one lines up with it.
+	body.querySelectorAll(boxes).forEach(box => {
+		const outer = box.parentElement?.closest(boxes);
+		box.setAttribute('dir', outer?.getAttribute('dir') || textDirection(words(box), rootDir) || rootDir);
+	});
+	body.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, td, th').forEach(block => {
+		if (block.matches('li, td, th') && block.querySelector('p')) return;
+		const container = block.closest(boxes)?.getAttribute('dir');
+		const dir = textDirection(block.textContent, container || rootDir) || container || rootDir;
+		block.setAttribute('dir', dir);
+		block.style.textAlign = (container || dir) === 'rtl' ? 'right' : 'left';
+	});
+	body.querySelectorAll('pre').forEach(block => {
+		block.setAttribute('dir', 'ltr');
+		block.style.textAlign = 'left';
+	});
+	return body.innerHTML;
+}
+
+/**
  * Build a Word-compatible HTML document (opens in Microsoft Word / Google Docs).
  */
 export function buildWordHtmlDocument({ title, bodyHtml, dir = 'ltr', typography } = {}) {
@@ -172,7 +203,7 @@ export function downloadWordDocument({
 	const docTitle = title || 'Document';
 	const html = buildWordHtmlDocument({
 		title: docTitle,
-		bodyHtml: htmlBody,
+		bodyHtml: withBlockDirections(htmlBody, normalizeDirection(dir) === 'rtl' ? 'rtl' : 'ltr'),
 		dir,
 		typography,
 	});

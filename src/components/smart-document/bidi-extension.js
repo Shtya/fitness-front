@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { firstStrongDir, normalizeDirection, numberedPrefix, oppositeRuns } from './bidi.js';
+import { normalizeDirection, numberedPrefix, oppositeRuns, textDirection } from './bidi.js';
 
 export const bidiKey = new PluginKey('sdBidi');
 
@@ -16,30 +16,58 @@ const CONTAINERS = new Set(['bulletList', 'orderedList', 'taskList', 'table', 'b
  * mode 'rtl' / 'ltr': the whole document reads that way — paragraphs, lists (markers on the
  *   start side), tables (first column on the start side), quotes — whatever the first word is.
  * mode 'auto': each top-level block (paragraph, heading, list, table, quote) takes the
- *   direction of its own first letter; items inside a list or table follow their container.
+ *   direction of its own text (see `textDirection`); items inside a list or table line up with
+ *   their container.
+ * Always: the words of every block are ordered by that block's own language, so an English
+ *   sentence in an Arabic table keeps its full stop and brackets, and an Arabic one that opens
+ *   with an English term is not turned around. Only its side of the page follows the container.
  * Always: English inside Arabic (and Arabic inside English) is isolated so brackets and
  *   punctuation stay put, a leading "11)" shows as typed, and code reads left to right.
  */
 export function buildBidiDecorations(doc, mode, rootDir) {
+	// Blocks and line breaks separate words (textContent would glue neighbouring cells together).
+	const wordsOf = node => node.textBetween(0, node.content.size, ' ', ' ');
 	const decorations = [];
 
 	const isolateInline = (node, pos, dir) => {
-		let first = true;
+		// The block as one string with the same offsets as the document. Bold / italic / links cut
+		// a phrase into pieces, and a phrase must be found whole: isolated piece by piece,
+		// "**Zero** Trust" would read "Trust Zero". Inline code counts as an English word.
+		let text = '';
+		const pieces = [];
 		node.descendants((child, offset) => {
-			if (!child.isText) return;
-			const start = pos + 1 + offset;
+			if (!child.isText) {
+				if (child.isLeaf) text = text.padEnd(offset, '\n') + '\n'.repeat(child.nodeSize);
+				return;
+			}
 			const inCode = child.marks.some(mark => mark.type.name === 'code');
-			if (first && dir === 'rtl' && !inCode) {
-				const prefix = numberedPrefix(child.text);
-				if (prefix) decorations.push(Decoration.inline(start + prefix.from, start + prefix.to, { dir: 'ltr', class: 'sd-bidi-num' }));
-			}
-			first = false;
-			if (inCode) return;
-			for (const run of oppositeRuns(child.text, dir)) {
-				decorations.push(Decoration.inline(start + run.from, start + run.to, { dir: run.dir, class: 'sd-bidi-run' }));
-			}
+			text = text.padEnd(offset, '\n') + (inCode ? 'x'.repeat(child.text.length) : child.text);
+			pieces.push({ from: offset, to: offset + child.text.length, inCode });
 		});
+		const start = pos + 1;
+		const prefix = dir === 'rtl' && !pieces[0]?.inCode ? numberedPrefix(text) : null;
+		if (prefix) decorations.push(Decoration.inline(start + prefix.from, start + prefix.to, { dir: 'ltr', class: 'sd-bidi-num' }));
+		for (const run of oppositeRuns(text, dir)) {
+			const parts = pieces
+				.map(piece => ({ ...piece, from: Math.max(piece.from, run.from), to: Math.min(piece.to, run.to) }))
+				.filter(part => part.from < part.to);
+			// Code at either end is already isolated by its own style.
+			while (parts[0]?.inCode) parts.shift();
+			while (parts.at(-1)?.inCode) parts.pop();
+			if (parts.length === 1) {
+				decorations.push(Decoration.inline(start + parts[0].from, start + parts[0].to, { dir: run.dir, class: 'sd-bidi-run' }));
+				continue;
+			}
+			// Several pieces, one isolate: opened before the first, closed after the last (CSS marks).
+			parts.forEach((part, index) => {
+				if (index > 0 && index < parts.length - 1) return;
+				const edge = index === 0 ? `sd-bidi-open is-${run.dir}` : 'sd-bidi-close';
+				decorations.push(Decoration.inline(start + part.from, start + part.to, { class: edge }));
+			});
+		}
 	};
+
+	const side = dir => `text-align: ${dir === 'rtl' ? 'right' : 'left'}`;
 
 	const visit = (node, pos, dir, nested) => {
 		const name = node.type.name;
@@ -48,7 +76,7 @@ export function buildBidiDecorations(doc, mode, rootDir) {
 			return;
 		}
 		if (CONTAINERS.has(name)) {
-			const own = mode === 'auto' && !nested ? firstStrongDir(node.textContent) || dir : dir;
+			const own = mode === 'auto' && !nested ? textDirection(wordsOf(node), rootDir) || dir : dir;
 			// Every list / table / quote carries its dir explicitly (any depth, any mode): the stylesheet
 			// keys list indents, quote bars and cell rules on it, because the build turns logical
 			// properties into :lang() rules that follow the page language, not the text.
@@ -57,10 +85,11 @@ export function buildBidiDecorations(doc, mode, rootDir) {
 			return;
 		}
 		if (node.isTextblock) {
-			let own = dir;
+			const own = textDirection(wordsOf(node), dir) || dir;
 			if (mode === 'auto' && !nested) {
-				own = firstStrongDir(node.textContent) || dir;
 				decorations.push(Decoration.node(pos, pos + node.nodeSize, { dir: own }));
+			} else if (own !== dir) {
+				decorations.push(Decoration.node(pos, pos + node.nodeSize, { dir: own, style: side(dir) }));
 			}
 			isolateInline(node, pos, own);
 			return;

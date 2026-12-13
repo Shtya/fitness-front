@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstStrongDir, normalizeDirection, numberedPrefix, oppositeRuns } from './bidi.js';
+import { firstStrongDir, normalizeDirection, numberedPrefix, oppositeRuns, textDirection } from './bidi.js';
 
 const slice = (text, runs) => runs.map(r => text.slice(r.from, r.to));
 
@@ -43,4 +43,17 @@ test('numberedPrefix finds the leading list number exactly as typed', () => {
 test('normalizeDirection falls back to auto', () => {
 	assert.equal(normalizeDirection('rtl'), 'rtl');
 	assert.equal(normalizeDirection('sideways'), 'auto');
+});
+
+test('textDirection looks at the whole text, not only its first word', () => {
+	assert.equal(textDirection('Restricted = سري، المسموح لهم بس يشوفوه'), 'rtl');
+	assert.equal(textDirection('Router بيوصل الشبكات', 'ltr'), 'rtl');
+	assert.equal(textDirection('The term الشبكة means network.'), 'ltr');
+	assert.equal(textDirection('apple = تفاح', 'ltr'), 'ltr');
+	assert.equal(textDirection('(2024) 15%'), null);
+});
+
+test('English joined by a sign stays one run', () => {
+	const text = 'القيمة Status = Public يعني A → B، بس Draft = مسودة.';
+	assert.deepEqual(slice(text, oppositeRuns(text, 'rtl')), ['Status = Public', 'A → B', 'Draft']);
 });

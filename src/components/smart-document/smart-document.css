@@ -283,7 +283,7 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
-	unicode-bidi: plaintext;
+	unicode-bidi: isolate;
 }
 
 /* What follows the dash in a title ("— منصة «وادي»"), smaller under the name. */
@@ -296,7 +296,7 @@
 	text-align: start;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	unicode-bidi: plaintext;
+	unicode-bidi: isolate;
 }
 
 .sd-history-item.is-active .sd-history-item-title {
@@ -1057,6 +1057,18 @@ html.dark .sd-visits-panel {
 .sd-md .sd-bidi-run,
 .sd-md .sd-bidi-num {
 	unicode-bidi: isolate;
+}
+
+/* An English (or Arabic) phrase cut into pieces by bold / italic / links: one invisible isolate
+   around all of it, so its words keep their order. */
+.sd-md .sd-bidi-open.is-ltr::before {
+	content: '\2066';
+}
+.sd-md .sd-bidi-open.is-rtl::before {
+	content: '\2067';
+}
+.sd-md .sd-bidi-close::after {
+	content: '\2069';
 }
 
 /* Source pane: Auto lets every line follow its own first letter; RTL / LTR hold the whole text. */
@@ -2988,7 +3000,7 @@ body.sd-col-resizing * {
 	overflow: hidden;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
-	unicode-bidi: plaintext;
+	unicode-bidi: isolate;
 }
 .sd-bm-go em {
 	color: var(--sd-danger);

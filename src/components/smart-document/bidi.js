@@ -18,13 +18,37 @@ export function firstStrongDir(text) {
 	return null;
 }
 
+const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’_.-]*/gu;
+
+/**
+ * The direction a block reads in. Arabic notes often open with an English term ("Router بيوصل…",
+ * "Restricted = سري…"), so the first word alone does not decide: a block with a real share of
+ * Arabic words is Arabic. In an Arabic document (`docDir` 'rtl') about a third is enough; in an
+ * English one Arabic has to be the majority, so a quoted word does not flip the sentence.
+ * Returns null when there are no letters.
+ */
+export function textDirection(text, docDir = 'rtl') {
+	const first = firstStrongDir(text);
+	if (first !== 'ltr') return first;
+	let arabic = 0;
+	let latin = 0;
+	for (const [word] of String(text).matchAll(WORD)) {
+		const dir = firstStrongDir(word);
+		if (dir === 'rtl') arabic += 1;
+		else if (dir === 'ltr') latin += 1;
+	}
+	const share = arabic / (arabic + latin || 1);
+	return (docDir === 'rtl' ? share >= 0.3 : share > 0.5) ? 'rtl' : 'ltr';
+}
+
 export function normalizeDirection(value) {
 	return DIRECTIONS.includes(value) ? value : 'auto';
 }
 
 // A run of English: words joined by spaces or by the punctuation that lives inside terms
-// (TCP/IP, node.js, C++, C#, e-mail, it's). Trailing sentence punctuation stays outside.
-const LATIN_RUN = /[A-Za-zÀ-ɏ][\wÀ-ɏ'’.+#/&-]*(?:[ \t]+[A-Za-z0-9À-ɏ][\wÀ-ɏ'’.+#/&-]*)*/g;
+// (TCP/IP, node.js, C++, C#, e-mail, it's), or by a sign with English on both sides
+// ("Status = Public", "A → B", "Hello, world"). Trailing sentence punctuation stays outside.
+const LATIN_RUN = /[A-Za-zÀ-ɏ][\wÀ-ɏ'’.+#/&-]*(?:(?:[ \t]*[=+<>→←↔×*:,;&|–—-]+[ \t]*|[ \t]+)[A-Za-z0-9À-ɏ][\wÀ-ɏ'’.+#/&-]*)*/g;
 const ARABIC_RUN = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿][؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿٠-٩ \t]*/g;
 const TRAILING_PUNCT = /[\s.,:;!?'’/&-]+$/;
 
