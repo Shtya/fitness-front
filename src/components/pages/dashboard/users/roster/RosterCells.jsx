@@ -16,6 +16,13 @@ const roleKey = (role) => {
 
 const hasValue = (v) => v != null && v !== '' && v !== '-';
 
+/** A steady hue per person, so people can be told apart at a glance. */
+export function nameHue(name = '') {
+	let h = 0;
+	for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) % 360;
+	return h;
+}
+
 export function memberInitials(name = '') {
 	const parts = String(name).trim().split(/\s+/).filter(Boolean);
 	if (!parts.length) return '?';
@@ -47,7 +54,7 @@ export function MemberCell({ row, withMeta = false }) {
 
 	return (
 		<div className='rs-member' title={tip}>
-			<span className={`rs-avatar rs-avatar--${role}`} aria-hidden>
+			<span className={`rs-avatar rs-avatar--${role}`} style={{ '--av-h': nameHue(row.name || row.email) }} aria-hidden>
 				{memberInitials(row.name)}
 			</span>
 			<span className='rs-member__text'>
@@ -101,6 +108,11 @@ export function ProgramCell({ workout, meal }) {
 		{ key: 'meal', Icon: Utensils, value: meal, label: t('table.mealPlan') },
 	];
 
+	// Nothing assigned: one dash, not two "Not assigned" lines.
+	if (!lines.some(line => hasValue(line.value))) {
+		return <span className='rs-none' title={t('roster.noProgram')}>—</span>;
+	}
+
 	return (
 		<div className='rs-program'>
 			{lines.map(({ key, Icon, value, label }) => {
@@ -121,7 +133,7 @@ export function CoachCell({ name }) {
 	if (!name) return <span className='rs-none'>—</span>;
 	return (
 		<span className='rs-coach' title={name}>
-			<span className='rs-avatar rs-avatar--coach rs-avatar--sm' aria-hidden>
+			<span className='rs-avatar rs-avatar--coach rs-avatar--sm' style={{ '--av-h': nameHue(name) }} aria-hidden>
 				{memberInitials(name)}
 			</span>
 			<span>{name}</span>

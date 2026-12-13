@@ -24,6 +24,7 @@ import { WorkoutsHeader } from '@/components/pages/dashboard/workouts/WorkoutsCh
 import '@/components/pages/dashboard/workouts/workouts.css';
 import { PlanBuilder, WEEK_DAYS, buildPayloadFromPlan } from '@/components/pages/dashboard/plans/PlanBuilder';
 import { AssignForm, PlanPreview, PlanUsers } from '@/components/pages/dashboard/plans/PlanDialogs';
+import { PersonPlanNote, PersonPlanResetConfirm, usePersonPlan } from '@/components/pages/dashboard/plans/PersonPlan';
 
 const GM_MODAL = 'gm-modal wk-modal';
 const PER_PAGE_OPTIONS = [6, 12, 24, 48];
@@ -226,6 +227,13 @@ export default function PlansPage() {
 	}, [t]);
 
 	const openUsers = useCallback(plan => { setUsersPlan(plan); setUsersList([]); loadUsers(plan); }, [loadUsers]);
+
+	/* ── One person's version of the plan ── */
+	const reloadPeople = useCallback(() => {
+		if (usersPlan) loadUsers(usersPlan);
+		fetchList();
+	}, [usersPlan, loadUsers, fetchList]);
+	const person = usePersonPlan({ t, plan: usersPlan, base: usersPlan?.id ? `/plans/${usersPlan.id}` : null, onChanged: reloadPeople });
 	const closeUsers = useCallback(() => { usersReq.current++; setUsersPlan(null); setUsersList([]); setUsersErr(null); }, []);
 
 	/* ── Actions ── */
@@ -601,6 +609,44 @@ export default function PlansPage() {
 						error={usersErr}
 						onRetry={() => loadUsers(usersPlan)}
 						onAssign={() => setAssignPlan(usersPlan)}
+						onEditPerson={person.open}
+						onResetPerson={person.askReset}
+						busyId={person.busyId}
+					/>
+				)}
+			</Modal>
+
+			<Modal
+				cn='gm-modal-root gm-modal-root--full'
+				panelClassName={GM_MODAL}
+				scrollRef={scrollRef}
+				open={!!person.editing}
+				onClose={person.close}
+				title={t('personPlan.title', { plan: usersPlan?.name || '', name: person.editing?.person?.name || '' })}
+				maxW='max-w-5xl'
+			>
+				{person.editing && (
+					<>
+						<PersonPlanNote t={t} name={person.editing.person.name || ''} hasOwnVersion={person.editing.hasOwnVersion} />
+						<PlanBuilder
+							key={`person-${person.editing.person.id}-${person.editing.plan?.id}`}
+							scrollRef={scrollRef}
+							initial={person.editing.plan}
+							onSubmit={person.save}
+							onCancel={person.close}
+						/>
+					</>
+				)}
+			</Modal>
+
+			<Modal cn='gm-modal-root' panelClassName={GM_MODAL} open={!!person.resetting} onClose={person.cancelReset} title={t('personPlan.resetTitle')} maxW='max-w-md'>
+				{person.resetting && (
+					<PersonPlanResetConfirm
+						t={t}
+						name={person.resetting.name || ''}
+						loading={person.resetLoading}
+						onCancel={person.cancelReset}
+						onConfirm={person.confirmReset}
 					/>
 				)}
 			</Modal>

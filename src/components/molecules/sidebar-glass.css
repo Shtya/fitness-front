@@ -2407,3 +2407,8 @@ html[data-theme-mode='dark'] .sb-confirm-icon {
 	border-radius: 99px;
 	flex-shrink: 0;
 }
+
+/* Full-bleed pages (WhatsApp, AI studio): a gap between the sidebar and the page, like on other pages. */
+[data-sidebar-flush-next] .sidebar-shell.sidebar-glass:not(.is-mobile-drawer) {
+	margin-inline-end: var(--app-gutter);
+}

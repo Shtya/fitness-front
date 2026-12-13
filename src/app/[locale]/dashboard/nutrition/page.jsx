@@ -22,6 +22,7 @@ import { useUser } from '@/hooks/useUser';
 import { IntakeHero, IntakeToolbar } from '@/components/pages/dashboard/intake/IntakeChrome';
 import { MealPlanForm } from '@/components/pages/dashboard/nutrition/MealPlanForm';
 import { AssignMealPlan, MealPlanPreview, MealPlanUsers } from '@/components/pages/dashboard/nutrition/MealPlanDialogs';
+import { PersonPlanNote, PersonPlanResetConfirm, usePersonPlan } from '@/components/pages/dashboard/plans/PersonPlan';
 
 const GM_MODAL = 'gm-modal';
 const PER_PAGE_OPTIONS = [6, 12, 24, 48];
@@ -210,6 +211,13 @@ export default function NutritionManagementPage() {
 				setPreview(cur => (cur?.id === plan.id ? null : cur));
 			});
 	}, [getOne, t]);
+
+	/* ── One person's version of the plan ── */
+	const reloadPeople = useCallback(() => {
+		if (usersPlan) loadUsers(usersPlan);
+		fetchList();
+	}, [usersPlan, loadUsers, fetchList]);
+	const person = usePersonPlan({ t, plan: usersPlan, base: usersPlan?.id ? `/nutrition/meal-plans/${usersPlan.id}` : null, onChanged: reloadPeople });
 
 	const openEdit = useCallback(async plan => {
 		markBusy(plan.id, 'edit');
@@ -550,6 +558,44 @@ export default function NutritionManagementPage() {
 						error={usersErr}
 						onRetry={() => loadUsers(usersPlan)}
 						onAssign={() => setAssignPlan(usersPlan)}
+						onEditPerson={person.open}
+						onResetPerson={person.askReset}
+						busyId={person.busyId}
+					/>
+				)}
+			</Modal>
+
+			<Modal
+				cn='gm-modal-root'
+				panelClassName={`${GM_MODAL} gm-mp-modal`}
+				scrollRef={scrollRef}
+				open={!!person.editing}
+				onClose={person.close}
+				title={t('personPlan.title', { plan: usersPlan?.name || '', name: person.editing?.person?.name || '' })}
+				maxW='max-w-5xl'
+			>
+				{person.editing && (
+					<>
+						<PersonPlanNote t={t} name={person.editing.person.name || ''} hasOwnVersion={person.editing.hasOwnVersion} />
+						<MealPlanForm
+							key={`person-${person.editing.person.id}-${person.editing.plan?.id}`}
+							initialPlan={person.editing.plan}
+							onSubmitPayload={person.save}
+							submitLabel={t('btn.update')}
+							onCancel={person.close}
+						/>
+					</>
+				)}
+			</Modal>
+
+			<Modal cn='gm-modal-root' panelClassName={GM_MODAL} open={!!person.resetting} onClose={person.cancelReset} title={t('personPlan.resetTitle')} maxW='max-w-md'>
+				{person.resetting && (
+					<PersonPlanResetConfirm
+						t={t}
+						name={person.resetting.name || ''}
+						loading={person.resetLoading}
+						onCancel={person.cancelReset}
+						onConfirm={person.confirmReset}
 					/>
 				)}
 			</Modal>

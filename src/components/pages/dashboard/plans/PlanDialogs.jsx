@@ -15,6 +15,7 @@ import Img from '@/components/atoms/Img';
 import MultiLangText from '@/components/atoms/MultiLangText';
 import { Notification } from '@/config/Notification';
 import { PLAN_BLOCKS, formatDuration } from './PlanBuilder';
+import { PersonPlanActions } from './PersonPlan';
 
 const BLOCK_LABEL = { warmup: 'builder.blocks.warmup', main: 'builder.blocks.workout', cardio: 'builder.blocks.cardio' };
 
@@ -325,7 +326,7 @@ export function AssignForm({ plan, user, onAssigned, onCancel }) {
 }
 
 /* ─────────────────────────── Assignees ─────────────────────────── */
-export function PlanUsers({ plan, users, loading, error, onRetry, onAssign }) {
+export function PlanUsers({ plan, users, loading, error, onRetry, onAssign, onEditPerson, onResetPerson, busyId }) {
 	const t = useTranslations('workoutPlans');
 	return (
 		<div className='space-y-4'>
@@ -350,12 +351,13 @@ export function PlanUsers({ plan, users, loading, error, onRetry, onAssign }) {
 						<li key={u.id} className='wk-person'>
 							<Avatar name={u.name} />
 							<div className='min-w-0 flex-1'>
-								<p dir='auto' className='truncate text-start text-[13px] font-semibold gm-ink'>{u.name || '—'}</p>
+								<p dir='auto' className='truncate text-[13px] font-semibold gm-ink' style={{ textAlign: 'match-parent' }}>{u.name || '—'}</p>
 								{u.email && <p className='truncate font-en text-[11.5px] gm-muted' dir='ltr'>{u.email}</p>}
 							</div>
 							<Badge color={u.subscriptionActive ? 'green' : 'red'} dot>
 								{u.subscriptionActive ? t('plans.usersModal.subscriptionActive') : t('plans.usersModal.subscriptionInactive')}
 							</Badge>
+							<PersonPlanActions person={u} t={t} busy={busyId === u.id} onEdit={onEditPerson} onReset={onResetPerson} />
 						</li>
 					))}
 				</ul>

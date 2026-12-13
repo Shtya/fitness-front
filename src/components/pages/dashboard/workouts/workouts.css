@@ -1212,3 +1212,8 @@ html[data-theme-mode='dark'][data-gm-workouts] .wk-modal .gm-plan__chip {
 	background: color-mix(in srgb, #ffffff 9%, transparent);
 	border-color: transparent;
 }
+
+/* Room for the per-person buttons; they drop under the name on narrow screens. */
+.wk-person {
+	flex-wrap: wrap;
+}

@@ -3919,3 +3919,227 @@ html.dark .hm-nav .hm-um {
 html.dark .hm-logo {
 	filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.7)) drop-shadow(0 0 8px rgba(255, 255, 255, 0.12));
 }
+
+/* ---------- Pricing ---------- */
+
+.hm-price__grid {
+	display: grid;
+	gap: 20px;
+	margin-top: 56px;
+	align-items: stretch;
+}
+
+@media (min-width: 900px) {
+	.hm-price__grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: center;
+	}
+}
+
+.hm-price__card {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	padding: 32px 28px;
+	border: 1px solid var(--hm-line);
+	border-radius: var(--hm-radius-lg);
+	background: var(--hm-bg);
+	box-shadow: var(--hm-shadow);
+	transition: transform 220ms var(--hm-ease), box-shadow 220ms var(--hm-ease);
+}
+
+.hm-price__card:hover {
+	transform: translateY(-4px);
+	box-shadow: var(--hm-shadow-lg);
+}
+
+/* The plan most coaches should take: a dark card with the accent, a little taller. */
+.hm-price__card.is-featured {
+	padding-block: 44px;
+	border-color: transparent;
+	background: var(--hm-rubber);
+	color: var(--hm-on-rubber);
+	box-shadow: 0 0 0 2px var(--hm-accent), var(--hm-shadow-lg);
+}
+
+.hm-price__card.is-featured .hm-body,
+.hm-price__card.is-featured .hm-price__unit,
+.hm-price__card.is-featured .hm-price__billed {
+	color: var(--hm-on-rubber-muted);
+}
+
+.hm-price__badge {
+	position: absolute;
+	top: 0;
+	inset-inline-start: 28px;
+	transform: translateY(-50%);
+	padding: 6px 14px;
+	border-radius: 999px;
+	background: var(--hm-accent);
+	color: #ffffff;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+}
+
+.hm-price__amount {
+	display: flex;
+	align-items: flex-end;
+	gap: 10px;
+	padding-top: 20px;
+	border-top: 1px solid var(--hm-line);
+}
+
+.hm-price__card.is-featured .hm-price__amount {
+	border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+.hm-price__value {
+	font-family: var(--hm-font-display);
+	font-size: clamp(2.75rem, 5vw, 3.5rem);
+	font-stretch: 75%;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+	line-height: 0.9;
+	letter-spacing: -0.02em;
+}
+
+[dir="rtl"] .hm-price__value {
+	font-stretch: normal;
+	letter-spacing: 0;
+	line-height: 1;
+}
+
+.hm-price__unit {
+	padding-bottom: 4px;
+	color: var(--hm-muted);
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.25;
+}
+
+.hm-price__billed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	min-height: 28px;
+	margin-top: -8px;
+	color: var(--hm-muted);
+	font-size: 0.875rem;
+}
+
+.hm-price__save {
+	padding: 3px 10px;
+	border-radius: 999px;
+	background: var(--hm-accent-soft);
+	color: var(--hm-accent-strong);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+
+.hm-price__card.is-featured .hm-price__save {
+	background: color-mix(in srgb, var(--hm-accent) 24%, transparent);
+	color: #ffffff;
+}
+
+.hm-price__clients {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 14px;
+	border-radius: var(--hm-radius-sm);
+	background: var(--hm-chalk);
+	font-size: 0.9375rem;
+	font-weight: 700;
+}
+
+.hm-price__card.is-featured .hm-price__clients {
+	background: rgba(255, 255, 255, 0.07);
+}
+
+.hm-price__clients svg {
+	color: var(--hm-accent);
+	flex: none;
+}
+
+.hm-price__features {
+	display: grid;
+	gap: 12px;
+	flex: 1;
+	font-size: 0.9375rem;
+	line-height: 1.45;
+}
+
+.hm-price__features li {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+}
+
+.hm-price__features svg {
+	flex: none;
+	margin-top: 2px;
+	color: var(--hm-accent);
+}
+
+.hm-price__cta {
+	width: 100%;
+	margin-top: 4px;
+}
+
+.hm-price__card.is-featured .hm-btn--accent:hover {
+	background: #ffffff;
+	color: var(--hm-rubber);
+}
+
+.hm-price__extras {
+	display: grid;
+	gap: 14px;
+	margin-top: 48px;
+}
+
+@media (min-width: 640px) {
+	.hm-price__extras {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1024px) {
+	.hm-price__extras {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+.hm-price__extras li {
+	display: flex;
+	gap: 12px;
+	padding: 18px;
+	border: 1px solid var(--hm-line);
+	border-radius: var(--hm-radius);
+	background: color-mix(in srgb, var(--hm-bg) 70%, transparent);
+}
+
+.hm-price__extra-icon {
+	display: grid;
+	flex: none;
+	width: 36px;
+	height: 36px;
+	place-items: center;
+	border-radius: 10px;
+	background: var(--hm-accent-soft);
+	color: var(--hm-accent-strong);
+}
+
+.hm-price__extra-title {
+	margin-bottom: 4px;
+	font-weight: 700;
+}
+
+.hm-price__note {
+	margin-top: 28px;
+	color: var(--hm-muted);
+	font-size: 0.875rem;
+	text-align: center;
+}

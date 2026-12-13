@@ -3,6 +3,7 @@
 import { useTranslations, useLocale } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+	BadgeDollarSign,
 	Dumbbell, Menu, X, LogOut, LayoutDashboard,
 	User, Crown, Shield, Star, ChevronDown,
 	Building2, Wallet, CalendarDays, MessageCircle,
@@ -341,6 +342,7 @@ export default function PowerfulNavbar() {
 		{ label: t("nav.workflow"), href: "#how-it-works-section", id: "how-it-works-section", icon: Info },
 		{ label: t("nav.inbox"), href: "#inbox-section", id: "inbox-section", icon: MessageCircle },
 		{ label: t("nav.community"), href: "#role-tabs-section", id: "role-tabs-section", icon: Layers },
+		{ label: t("nav.pricing"), href: "#pricing-section", id: "pricing-section", icon: BadgeDollarSign },
 		{ label: t("nav.faqs"), href: "#faqs-section", id: "faqs-section", icon: CircleHelp },
 		{ label: t("nav.contact"), href: "#contact-section", id: "contact-section", icon: Mail },
 	];
