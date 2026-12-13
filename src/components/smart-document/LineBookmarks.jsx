@@ -5,6 +5,7 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Bookmark, BookmarkCheck, X } from 'lucide-react';
+import { textDirection } from './bidi';
 import { documentLines, flashElement, locateBookmarks, readBookmarks, toggleBookmark, writeBookmarks } from './line-bookmarks';
 
 export const lineBookmarksKey = new PluginKey('sdLineBookmarks');
@@ -202,7 +203,7 @@ export function useLineBookmarks(editor, { hostRef, bookmarksRef, storageKey, la
 											onClick={() => jump(bookmark)}
 											title={found ? bookmark.text : labels.bookmarkMissing || 'This line was changed'}
 										>
-											<span dir="auto">{bookmark.text}</span>
+											<span dir={textDirection(bookmark.text) || 'auto'}>{bookmark.text}</span>
 											{!found ? <em>{labels.bookmarkMissing || 'This line was changed'}</em> : null}
 										</button>
 										<button

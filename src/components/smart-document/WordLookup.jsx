@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import { Bookmark, Check, History, Languages, Loader2, SlidersHorizontal, Star, Volume2, X } from 'lucide-react';
 import { webTranslatorApi } from '@/lib/web-translator/web-translator-api';
+import { textDirection } from '@/components/smart-document/bidi';
 import { detectLang, toSaveWordPayload } from '@/lib/web-translator/text-utils';
 
 const REVIEWED_KEY = 'so7ba:smart-document:reviewed-words';
@@ -639,12 +640,12 @@ export default function WordLookup({ labels, peek, onClosePeek, offer, onOpenOff
 						{activePeek?.sentence && (
 							<div className="sd-lookup-context">
 								<span className="sd-lookup-kicker">{L.contextSentence}</span>
-								<p className="sd-lookup-context-src" dir="auto">{activePeek.sentence}</p>
+								<p className="sd-lookup-context-src" dir={textDirection(activePeek.sentence) || 'auto'}>{activePeek.sentence}</p>
 								{sentenceBusy && !sentenceEntry && (
 									<p className="sd-lookup-status"><Loader2 size={14} className="sd-spin" /> {L.lookupLoading}</p>
 								)}
 								{sentenceEntry?.translation && review.meaning === 'hide' && !answerShown ? null : sentenceEntry?.translation && (
-									<p className={`sd-lookup-meaning${meaningClass(review.meaning)}`} dir="auto">{sentenceEntry.translation}</p>
+									<p className={`sd-lookup-meaning${meaningClass(review.meaning)}`} dir={textDirection(sentenceEntry.translation) || 'auto'}>{sentenceEntry.translation}</p>
 								)}
 							</div>
 						)}
@@ -795,7 +796,7 @@ export default function WordLookup({ labels, peek, onClosePeek, offer, onOpenOff
 								<strong className={cover ? 'is-cover' : ''} dir="auto">{item.text}</strong>
 								<em className={meaningClass(review.meaning)} dir="auto">{review.meaning === 'hide' ? '····' : item.translation}</em>
 								{item.example && !review.hideExample && (
-									<span className="sd-shelf-sentence" dir="auto">{item.example}</span>
+									<span className="sd-shelf-sentence" dir={textDirection(item.example) || 'auto'}>{item.example}</span>
 								)}
 							</button>
 							<button
