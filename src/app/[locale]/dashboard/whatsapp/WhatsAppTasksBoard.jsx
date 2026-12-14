@@ -37,13 +37,15 @@ import {
 import {
 	DndContext,
 	DragOverlay,
-	PointerSensor,
+	MouseSensor,
+	TouchSensor,
 	closestCorners,
 	defaultDropAnimationSideEffects,
 	useDroppable,
 	useSensor,
 	useSensors,
 } from '@dnd-kit/core';
+import { dropOrder } from './wa-board-drop';
 import {
 	SortableContext,
 	arrayMove,
@@ -1006,9 +1008,14 @@ export default function WhatsAppTasksBoard({
 	const [completingIds, setCompletingIds] = useState(() => new Set());
 	const [settlingIds, setSettlingIds] = useState(() => new Set());
 	const completingLock = useRef(new Set());
+	// Cards drag from their grip. The mouse starts after a few pixels; a finger after a short
+	// hold, so brushing past a grip while scrolling the board does not grab a card.
 	const sensors = useSensors(
-		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+		useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+		useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 8 } }),
 	);
+	// The board as it was when a card drag began: its column and every card, to undo with.
+	const cardDragRef = useRef(null);
 
 	useEffect(() => {
 		setPrefs(loadBoardPrefs(accountId));
@@ -1259,7 +1266,11 @@ export default function WhatsAppTasksBoard({
 	const onDragStart = event => {
 		setDragging?.(true);
 		const type = event.active.data.current?.type;
-		if (type === 'card') setActiveCardId(event.active.id);
+		if (type === 'card') {
+			setActiveCardId(event.active.id);
+			const card = cards.find(item => item.id === event.active.id);
+			cardDragRef.current = { listId: card?.listId ?? null, cards };
+		}
 		if (type === 'list') {
 			setActiveListId(event.active.data.current.listId);
 			listsSnapshotRef.current = lists;
@@ -1307,7 +1318,11 @@ export default function WhatsAppTasksBoard({
 	};
 
 	const onDragCancel = () => {
-		setDragging?.(false);
+		// A card dragged over another column was moved there on screen only: put it back.
+		if (cardDragRef.current) {
+			setCards(cardDragRef.current.cards);
+			cardDragRef.current = null;
+		}
 		if (listsSnapshotRef.current) {
 			setLists(listsSnapshotRef.current);
 			listsSnapshotRef.current = null;
@@ -1348,34 +1363,41 @@ export default function WhatsAppTasksBoard({
 			return;
 		}
 
-		if (!over || activeData?.type !== 'card') return;
-		const activeCard = cards.find(card => card.id === active.id);
-		if (!activeCard) return;
-		if (overData?.type === 'card' && activeCard.listId === overData.listId) {
-			const columnCards = cards.filter(card => card.listId === activeCard.listId);
-			const from = columnCards.findIndex(card => card.id === active.id);
-			const to = columnCards.findIndex(card => card.id === over.id);
-			if (from >= 0 && to >= 0 && from !== to) {
-				const reordered = arrayMove(columnCards, from, to);
-				const previousCards = cards;
-				setCards(applyColumnOrder(cards, activeCard.listId, reordered));
-				void persistCardMove(
-					active.id,
-					activeCard.listId,
-					reordered.map(card => card.id),
-				).catch(err => {
-					setCards(previousCards);
-					toast.error(err?.message || (ar ? 'فشل نقل البطاقة' : 'Could not move card'));
-				});
-			}
+		const drag = cardDragRef.current;
+		cardDragRef.current = null;
+		if (activeData?.type !== 'card') return;
+		const previousCards = drag?.cards || cards;
+		if (!over) {
+			setCards(previousCards);
 			return;
 		}
-		const columnId = overData?.type === 'column' ? overData.listId : activeCard.listId;
-		const columnCards = cards.filter(card => card.listId === columnId);
-		const ids = columnCards.map(card => card.id);
-		const previousCards = cards;
-		setCards(applyColumnOrder(cards, columnId, columnCards));
-		void persistCardMove(active.id, columnId, ids).catch(err => {
+		const activeCard = cards.find(card => card.id === active.id);
+		if (!activeCard) return;
+		// onDragOver already put the card in the column under the pointer.
+		const columnId = activeCard.listId;
+		const moved = Boolean(drag?.listId) && drag.listId !== columnId;
+		// Positions come from the column as shown (the same sort the column renders with),
+		// never from the order cards happen to sit in memory: that drifts after the first move
+		// and made a card land somewhere else, looking like it jumped back.
+		const ordered = sortRows(cards.filter(card => card.listId === columnId));
+		const dragged = active.rect?.current?.translated;
+		const below = Boolean(
+			dragged && over.rect && dragged.top + dragged.height / 2 > over.rect.top + over.rect.height / 2,
+		);
+		const reordered = dropOrder(
+			ordered,
+			active.id,
+			overData?.type === 'card' ? over.id : null,
+			moved,
+			below,
+		);
+		if (!reordered) return;
+		setCards(applyColumnOrder(cards, columnId, reordered));
+		void persistCardMove(
+			active.id,
+			columnId,
+			reordered.map(card => card.id),
+		).catch(err => {
 			setCards(previousCards);
 			toast.error(err?.message || (ar ? 'فشل نقل البطاقة' : 'Could not move card'));
 		});

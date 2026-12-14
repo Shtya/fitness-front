@@ -148,7 +148,19 @@ export default function WhatsAppDesktopRail({
 	onSwitchLocale,
 }) {
 	const ar = String(locale).toLowerCase().startsWith('ar');
-	const { focusMode, setFocusMode, hideEdgeDock } = useSidebarChrome();
+	const { focusMode, setFocusMode, hideEdgeDock, openSidebar } = useSidebarChrome();
+	// Up to 1025px the site menu is a drawer (the top bar that opened it is hidden on WhatsApp),
+	// so this button opens the drawer there instead of folding the desktop menu.
+	const [menuIsDrawer, setMenuIsDrawer] = useState(false);
+	useEffect(() => {
+		if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+		const query = window.matchMedia('(max-width: 1025px)');
+		const sync = () => setMenuIsDrawer(query.matches);
+		sync();
+		query.addEventListener?.('change', sync);
+		return () => query.removeEventListener?.('change', sync);
+	}, []);
+	const menuHidden = menuIsDrawer || focusMode;
 	const dockTip = useDockTooltip(ar);
 	// Address of this page, read after mount (no hydration mismatch); each tab links to it with ?tab=<id>.
 	const [pageUrl, setPageUrl] = useState('');
@@ -274,7 +286,7 @@ export default function WhatsAppDesktopRail({
 			: null,
 	].filter(Boolean);
 
-	const sidebarToggleLabel = focusMode
+	const sidebarToggleLabel = menuHidden
 		? ar
 			? 'إظهار القائمة'
 			: 'Show menu'
@@ -339,15 +351,15 @@ export default function WhatsAppDesktopRail({
 				{hideEdgeDock ? (
 					<button
 						type="button"
-						className={`wa-desktop-rail__sidebar-toggle ${itemClass(!focusMode)}`}
-						onClick={() => setFocusMode(v => !v)}
+						className={`wa-desktop-rail__sidebar-toggle ${itemClass(!menuHidden)}`}
+						onClick={() => (menuIsDrawer ? openSidebar() : setFocusMode(v => !v))}
 						aria-label={sidebarToggleLabel}
 						title={sidebarToggleLabel}
-						aria-pressed={!focusMode}
+						aria-pressed={!menuHidden}
 					>
 						<span className="wa-desktop-rail__icon-wrap relative inline-flex">
 							<span className="wa-desktop-rail__icon grid place-items-center">
-								{focusMode ? (
+								{menuHidden ? (
 									<PanelLeftOpen size={21} strokeWidth={2} absoluteStrokeWidth className="rtl:scale-x-[-1]" />
 								) : (
 									<PanelLeftClose size={21} strokeWidth={2} absoluteStrokeWidth className="rtl:scale-x-[-1]" />
