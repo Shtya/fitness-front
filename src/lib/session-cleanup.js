@@ -15,6 +15,14 @@ export async function clearClientSession() {
 			/* storage disabled or full */
 		}
 	});
+	// Habits copies are per account (wa-habits:v2:<id>, wa-routines:v2:<id>, wa-habits:tz:<id>).
+	try {
+		Object.keys(window.localStorage)
+			.filter(key => /^wa-(habits|routines):/.test(key))
+			.forEach(key => window.localStorage.removeItem(key));
+	} catch {
+		/* storage disabled */
+	}
 	try {
 		const { clearCachedMessagePages } = await import(
 			'@/app/[locale]/dashboard/whatsapp/whatsapp-idb-cache'

@@ -4,13 +4,15 @@ import { useTranslations, useLocale } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import HabitTimer from '@/app/[locale]/dashboard/whatsapp/tickets/HabitTimer';
 import { dayKey, normalizeHabit, toggleDay } from '@/app/[locale]/dashboard/whatsapp/tickets/habits-model';
+import { habitsCacheKey } from '@/app/[locale]/dashboard/whatsapp/tickets/use-habits';
 import SmartDocumentEditor from './SmartDocumentEditor';
 
-const HABITS_LS = 'wa-habits:v1';
+// This account's own copy (see habitsCacheKey): never another account's habits.
+const habitsKey = () => habitsCacheKey('habits');
 
 function readHabitList() {
 	try {
-		const raw = JSON.parse(window.localStorage.getItem(HABITS_LS) || 'null');
+		const raw = JSON.parse((habitsKey() && window.localStorage.getItem(habitsKey())) || 'null');
 		const today = dayKey();
 		return (raw?.habits || []).filter(h => h && !h.deletedAt).map(h => normalizeHabit(h, today));
 	} catch {
@@ -21,7 +23,7 @@ function readHabitList() {
 /** Mark today's habit done in the same local copy Habits reads, without opening that screen. */
 function markHabitDoneToday(id) {
 	try {
-		const raw = JSON.parse(window.localStorage.getItem(HABITS_LS) || 'null');
+		const raw = JSON.parse((habitsKey() && window.localStorage.getItem(habitsKey())) || 'null');
 		if (!raw || !Array.isArray(raw.habits)) return;
 		const today = dayKey();
 		const habits = raw.habits.map(h => {
@@ -30,7 +32,7 @@ function markHabitDoneToday(id) {
 			if (cur.log?.[today]?.s === 'done') return h;
 			return { ...toggleDay(cur, today), updatedAt: Date.now() };
 		});
-		window.localStorage.setItem(HABITS_LS, JSON.stringify({ ...raw, habits }));
+		window.localStorage.setItem(habitsKey(), JSON.stringify({ ...raw, habits }));
 	} catch {
 		/* ignore a blocked or broken store */
 	}

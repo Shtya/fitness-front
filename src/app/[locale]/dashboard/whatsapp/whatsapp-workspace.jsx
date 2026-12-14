@@ -332,6 +332,8 @@ import {
 import WhatsAppDesktopRail from './WhatsAppDesktopRail';
 import HabitsChatRow from './tickets/HabitsChatRow';
 import { useHabitsInbox } from './tickets/use-habits-inbox';
+import { PERSONAL_TABS, isSomeoneElsesAccount } from './wa-personal-tabs';
+import { notifyBoardChanged } from './whatsapp-board-sync';
 import { MyStoryBar, StoryAudienceDialog, storyAudienceSummary } from './story/StoryAudience';
 import { useSidebarChrome } from '@/components/molecules/SidebarChromeContext';
 import WhatsAppAccountLinkPanel from './WhatsAppAccountLinkPanel';
@@ -533,6 +535,7 @@ const QUICK_SWITCH_KEYWORDS = {
 	contacts: 'contacts كونتاكت',
 };
 import ExpandableMessageText from './ExpandableMessageText';
+import MessageButtons, { splitMessageButtons } from './workspace/MessageButtons';
 import EmailMemoMessageCard from './EmailMemoMessageCard';
 import DeletedMessageNotice from './DeletedMessageNotice';
 import EditedMessageNotice from './EditedMessageNotice';
@@ -3782,8 +3785,25 @@ function WhatsAppWorkspaceContent() {
 		demo.settings.enabled && demo.settings.featureFlags?.showcaseOnly === true,
 	);
 	const pageLock = useWhatsAppPageLock({ active: !showcaseOnly });
-	const habitsInbox = useHabitsInbox(!showcaseOnly);
-	const habitsUnread = showcaseOnly ? 0 : habitsInbox.unread;
+	// Who is looking: replies a teammate sent are labelled with their name, yours are not.
+	const [viewerUserId] = useState(() => {
+		if (typeof window === 'undefined') return '';
+		try {
+			return String(JSON.parse(window.localStorage.getItem('user') || 'null')?.id || '');
+		} catch {
+			return '';
+		}
+	});
+	// Someone else's WhatsApp, opened by a person they assigned chats to: it is a work inbox, so
+	// the personal spaces (Outfit Matcher, Habits) are not part of it.
+	const worksForOwner = isSomeoneElsesAccount(selectedAccount, viewerUserId);
+	const worksForOwnerRef = useRef(false);
+	worksForOwnerRef.current = worksForOwner;
+	// Until the remembered account is loaded, whose it is is not known: wait rather than flash them.
+	const showHabits = !showcaseOnly && !worksForOwner && !(accountId && !selectedAccount);
+	const habitsInbox = useHabitsInbox(showHabits);
+	const habitsUnread = showHabits ? habitsInbox.unread : 0;
+	const habitsPaneOpen = habitsChatOpen && showHabits;
 	const openHabitsChat = useCallback(() => {
 		setConversationId(null);
 		setHabitsChatOpen(true);
@@ -4005,15 +4025,6 @@ function WhatsAppWorkspaceContent() {
 		return lookup;
 	}, [conversations]);
 	const seesWholeAccountRef = useRef(false);
-	// Who is looking: replies a teammate sent are labelled with their name, yours are not.
-	const [viewerUserId] = useState(() => {
-		if (typeof window === 'undefined') return '';
-		try {
-			return String(JSON.parse(window.localStorage.getItem('user') || 'null')?.id || '');
-		} catch {
-			return '';
-		}
-	});
 	const currentAccess = selectedAccount?.currentAccess || {};
 	const whatsappNotificationsEnabled = currentAccess.notificationsEnabled !== false;
 	whatsappNotificationsEnabledRef.current = whatsappNotificationsEnabled && !showcaseOnly;
@@ -4067,6 +4078,7 @@ function WhatsAppWorkspaceContent() {
 		!isEmailMemoAiConversation(selectedConversation);
 	const fakeChatAllowed = canShowFakeChat(resolveStoredWhatsAppUserEmail());
 	const viewingChannels = isChannelsInboxFilter(conversationFilter);
+	const showBoard = !showcaseOnly && (canUseWhatsApp || seesWholeAccount || isAdmin);
 	const availableTabs = useMemo(
 		() =>
 			tabs.filter(([key]) => {
@@ -4078,12 +4090,14 @@ function WhatsAppWorkspaceContent() {
 				if (key === 'agent') return canManageWhatsApp || isAdmin;
 				// The server only serves reports to people who manage or assign the account.
 				if (key === 'reports') return seesWholeAccount;
-				if (key === 'board') return canManageWhatsApp || canAssignWhatsApp || isAdmin;
+				// Shared with everyone who works on the account, so they can follow the tasks together.
+				if (key === 'board') return showBoard;
+				if (PERSONAL_TABS.has(key)) return !worksForOwner;
 				if (key === 'fakeChat') return fakeChatAllowed;
 				if (key === 'documents') return isAdmin;
 				return true;
 			}),
-		[canAssignWhatsApp, canManageWhatsApp, canUseWhatsApp, fakeChatAllowed, isAdmin, showcaseOnly, seesWholeAccount],
+		[canAssignWhatsApp, canManageWhatsApp, canUseWhatsApp, fakeChatAllowed, isAdmin, showBoard, showcaseOnly, seesWholeAccount, worksForOwner],
 	);
 	const [quickSwitchOpen, setQuickSwitchOpen] = useState(false);
 	useEffect(() => {
@@ -4149,7 +4163,8 @@ function WhatsAppWorkspaceContent() {
 		if ((activeTab === 'statuses' || activeTab === 'typing') && selectedAccount?.currentAccess && !seesWholeAccount) {
 			setActiveTab('chats');
 		}
-	}, [activeTab, selectedAccount?.currentAccess, seesWholeAccount]);
+		if (worksForOwner && PERSONAL_TABS.has(activeTab)) setActiveTab('chats');
+	}, [activeTab, selectedAccount?.currentAccess, seesWholeAccount, worksForOwner]);
 	useEffect(() => {
 		if (!showcaseOnly) return;
 		if (activeTab && !SHOWCASE_TABS.has(activeTab)) setActiveTab('chats');
@@ -8837,6 +8852,10 @@ function WhatsAppWorkspaceContent() {
 					}),
 				};
 			}
+			if (event.event === 'board_changed') {
+				notifyBoardChanged(event.accountId);
+				return;
+			}
 			if (event.event === 'ai_agent.state') {
 				if (eventConversationId) {
 					window.dispatchEvent(new CustomEvent(AI_AGENT_STATE_EVENT, { detail: event.payload }));
@@ -10080,13 +10099,16 @@ function WhatsAppWorkspaceContent() {
 
 	const sendMessage = async (event, options = {}) => {
 		event?.preventDefault?.();
-		if (recordingVoice) {
+		// A tapped message button: send its label as a reply to that message, now, and leave
+		// whatever is in the composer (text, files, a recording, a reply) as it is.
+		const quick = options.quickReply?.text ? options.quickReply : null;
+		if (recordingVoice && !quick) {
 			pinThreadToBottomRef.current = true;
 			stopVoiceRecording(true);
 			return;
 		}
 		// Files picked for this chat go first, then any images and the typed text below.
-		const stagedFiles = composerFilesRef.current;
+		const stagedFiles = quick ? [] : composerFilesRef.current;
 		if (stagedFiles.length) {
 			if (!conversationId) return;
 			pinThreadToBottomRef.current = true;
@@ -10102,9 +10124,9 @@ function WhatsAppWorkspaceContent() {
 			if (captionIndex >= 0) setDraft('');
 			if (!imagesWaiting && (captionIndex >= 0 || !typed)) return;
 		}
-		const stagedComposerImages = composerImagesRef.current.filter(
-			item => item?.file && !item.uploading,
-		);
+		const stagedComposerImages = quick
+			? []
+			: composerImagesRef.current.filter(item => item?.file && !item.uploading);
 		if (stagedComposerImages.length) {
 			if (!conversationId) return;
 			if (!accountId) {
@@ -10238,14 +10260,22 @@ function WhatsAppWorkspaceContent() {
 			})();
 			return;
 		}
-		if (!conversationId || !getDraft().trim()) return;
+		if (!conversationId || !(quick ? quick.text.trim() : getDraft().trim())) return;
 		pinThreadToBottomRef.current = true;
 		const targetConversationId = conversationId;
-		const { text, mentions } = composerMentionCandidates
-			? encodeComposerMentions(getDraft().trim(), composerApiRef.current?.getMentions?.() || [])
-			: { text: getDraft().trim(), mentions: [] };
-		const replySnapshot = replyingTo;
-		if (delayedSendOn && !options.skipDelay && !demo.settings.enabled && !mentions.length) {
+		const { text, mentions } = quick
+			? { text: quick.text.trim(), mentions: [] }
+			: composerMentionCandidates
+				? encodeComposerMentions(getDraft().trim(), composerApiRef.current?.getMentions?.() || [])
+				: { text: getDraft().trim(), mentions: [] };
+		const replySnapshot = quick ? quick.reply || null : replyingTo;
+		// The composer belongs to the typed message; a tapped button must not clear it.
+		const clearComposer = () => {
+			if (quick) return;
+			setDraft('');
+			setReplyingTo(null);
+		};
+		if (!quick && delayedSendOn && !options.skipDelay && !demo.settings.enabled && !mentions.length) {
 			const ar = locale === 'ar';
 			const gapForTarget =
 				replyGapState.conversationId === targetConversationId ? replyGapState.data : null;
@@ -10324,8 +10354,7 @@ function WhatsAppWorkspaceContent() {
 						}),
 				});
 				if (conversationIdRef.current === targetConversationId) {
-					setDraft('');
-					setReplyingTo(null);
+					clearComposer();
 				}
 			} catch (error) {
 				toast.error(
@@ -10355,8 +10384,7 @@ function WhatsAppWorkspaceContent() {
 			replyTo: replySnapshot || null,
 			...(mentions.length ? { mentions } : {}),
 		};
-		setDraft('');
-		setReplyingTo(null);
+		clearComposer();
 		const previous = messagesCacheRef.current.get(targetConversationId);
 		messagesCacheRef.current.set(targetConversationId, {
 			items: mergeMessages(previous?.items || [], [optimisticMessage]),
@@ -15148,7 +15176,10 @@ function WhatsAppWorkspaceContent() {
 	const loadTabData = async (tab, force = false) => {
 		// The Online tab is gone, and stories are only for people who see the whole account
 		// (a saved tab or an old link can still ask for either).
-		const notAllowed = tab === 'online' || (tab === 'statuses' && !seesWholeAccountRef.current);
+		const notAllowed =
+			tab === 'online' ||
+			(tab === 'statuses' && !seesWholeAccountRef.current) ||
+			(PERSONAL_TABS.has(tab) && worksForOwnerRef.current);
 		if (tab === 'notifications' || notAllowed || (showcaseOnly && !SHOWCASE_TABS.has(tab))) {
 			setActiveTab('chats');
 			return;
@@ -17040,6 +17071,13 @@ function WhatsAppWorkspaceContent() {
 		endSwipeReply,
 		groupSelectMode,
 		handleMessageAction,
+		// A business message's button: its label goes back as a reply to that message.
+		sendQuickReply: (message, label) => {
+			const reply = buildReplySnapshot(message);
+			void sendMessage(null, {
+				quickReply: { text: label, reply: reply?.providerMessageId ? reply : null },
+			});
+		},
 		highlightedMessageKey,
 		jumpToQuotedMessage,
 		libraryTitleForMessage,
@@ -17468,10 +17506,10 @@ function WhatsAppWorkspaceContent() {
 					avatarUrl={railAvatarUrl}
 					showcaseOnly={showcaseOnly}
 					showSettings={canManageWhatsApp || isAdmin}
-					showBoard={!showcaseOnly && (canManageWhatsApp || canAssignWhatsApp || isAdmin)}
+					showBoard={showBoard}
 					showFakeChat={!showcaseOnly && fakeChatAllowed}
 					showWallet={!showcaseOnly}
-					showOutfit={!showcaseOnly}
+					showOutfit={!showcaseOnly && !worksForOwner}
 					showQuran={!showcaseOnly}
 					showAdhkar={!showcaseOnly}
 					showDocuments={!showcaseOnly && isAdmin}
@@ -18022,7 +18060,7 @@ function WhatsAppWorkspaceContent() {
 								: undefined
 						}
 					>
-						<aside className={`wa-chat-list ${chatListCollapsed ? 'is-collapsed' : ''} ${conversationId || habitsChatOpen ? 'hidden min-[769px]:flex' : 'flex'} min-h-0 flex-col border-e border-slate-200 dark:border-slate-700`}>
+						<aside className={`wa-chat-list ${chatListCollapsed ? 'is-collapsed' : ''} ${conversationId || habitsPaneOpen ? 'hidden min-[769px]:flex' : 'flex'} min-h-0 flex-col border-e border-slate-200 dark:border-slate-700`}>
 							{!chatListCollapsed ? (
 								<div
 									role="separator"
@@ -18567,12 +18605,12 @@ function WhatsAppWorkspaceContent() {
 											<ChevronRight size={18} className="wa-archived-row__chevron" />
 										</button>
 									) : null}
-									{!showcaseOnly &&
+									{showHabits &&
 									!viewingChannels &&
 									activeTab !== 'channels' &&
 									!chatSearch.trim() &&
 									(conversationFilter === 'all' || (conversationFilter === 'unread' && habitsUnread > 0)) ? (
-										<HabitsChatRow locale={locale} active={habitsChatOpen && !conversationId} onOpen={openHabitsChat} />
+										<HabitsChatRow locale={locale} active={habitsPaneOpen && !conversationId} onOpen={openHabitsChat} />
 									) : null}
 									{conversationFilter === KEEP_IN_TOUCH_FILTER && !chatSearch.trim() ? (
 										<KeepInTouchGroupChips
@@ -18870,10 +18908,10 @@ function WhatsAppWorkspaceContent() {
 						</aside>
 						<WaErrorBoundary locale={locale}>
 						<section
-							className={`wa-chat-thread-pane relative ${!conversationId && !habitsChatOpen ? 'hidden min-[769px]:flex' : 'flex'} h-full min-h-0 min-w-0 flex-col overflow-hidden`}
+							className={`wa-chat-thread-pane relative ${!conversationId && !habitsPaneOpen ? 'hidden min-[769px]:flex' : 'flex'} h-full min-h-0 min-w-0 flex-col overflow-hidden`}
 							data-privacy-chat={selectedChatPrivacyBlurred ? 'on' : undefined}
 						>
-							{habitsChatOpen && !selectedConversation && !showcaseOnly ? (
+							{habitsPaneOpen && !selectedConversation ? (
 								<Suspense fallback={<WaPaneLoading label={t.loading} />}>
 									<HabitsChat
 										locale={locale}
@@ -20027,11 +20065,15 @@ function WhatsAppWorkspaceContent() {
 													const isEmailMemoConv = isEmailMemoAiConversation(selectedConversation);
 													const isEmailMemoMsg =
 														isEmailMemoConv && isEmailMemoMessageText(visibleText);
+													// Buttons of a business message received: drawn under the text, not as "▸" lines.
+													const { body: buttonlessText, buttons: messageButtons } = mine
+														? { body: visibleText, buttons: [] }
+														: splitMessageButtons(visibleText);
 													const captionText = isEmailMemoMsg
 														? visibleText
-														: firstMessageLink(visibleText)
-															? textWithoutFirstLink(visibleText)
-															: visibleText;
+														: firstMessageLink(buttonlessText)
+															? textWithoutFirstLink(buttonlessText)
+															: buttonlessText;
 													const captionIsMarkdown = looksLikeMarkdown(captionText);
 													const textPresentation = messageTextPresentation(
 														textWithMentionLabels(
@@ -20850,6 +20892,13 @@ function WhatsAppWorkspaceContent() {
 																					)}
 																				</div>
 																			</div>
+																			{messageButtons.length && !isEmailMemoMsg ? (
+																				<MessageButtons
+																					buttons={messageButtons}
+																					ar={locale === 'ar'}
+																					onPick={label => threadLiveRef.current.sendQuickReply(message, label)}
+																				/>
+																			) : null}
 																		</div>
 																	) : (
 																		<div className={`wa-message-meta ${mine ? 'text-slate-500 dark:text-white/60' : 'text-slate-400'}`}>
@@ -22402,7 +22451,7 @@ function WhatsAppWorkspaceContent() {
 					</Suspense>
 				)}
 
-				{activeTab === 'outfit' && (
+				{activeTab === 'outfit' && !worksForOwner && (
 					<Suspense fallback={<WaPaneLoading label={t.loading} />}>
 						{/* Phone: focused space like the wallet: no WA header/nav; back lives inside the tab. */}
 						<WhatsAppOutfitTab
@@ -22482,7 +22531,7 @@ function WhatsAppWorkspaceContent() {
 					</div>
 				)}
 
-				{activeTab === 'habits' && (
+				{activeTab === 'habits' && !worksForOwner && (
 					<div className="wa-dk wa-secondary-pane wa-habits-pane">
 						<Suspense fallback={<WaPaneLoading label={t.loading} />}>
 							<TicketsTab locale={locale} />
@@ -24084,7 +24133,7 @@ function WhatsAppWorkspaceContent() {
 			</MountWhenOpened>
 			<WaVoiceDock locale={locale} onOpenConversation={id => openConversation(id)} />
 			{/* the focus timer keeps running (and rings) on every tab */}
-			<HabitTimerDock ar={locale === 'ar'} />
+			{showHabits ? <HabitTimerDock ar={locale === 'ar'} /> : null}
 			{transcriptionSources?.length ? (
 				<Suspense fallback={null}>
 					<TranscriptionDialog

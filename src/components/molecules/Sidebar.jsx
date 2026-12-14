@@ -2300,8 +2300,8 @@ export default function Sidebar({ open, setOpen, collapsed: collapsedProp, setCo
 
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
       await clearClientSession();
+      await fetch('/api/auth/logout', { method: 'POST' });
     } catch (err) {
       console.error('Logout failed:', err);
     } finally {

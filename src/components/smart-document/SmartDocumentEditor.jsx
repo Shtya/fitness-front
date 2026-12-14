@@ -37,7 +37,7 @@ import TypographyPanel from './TypographyPanel';
 import WordLookup, { captureLookup } from './WordLookup';
 import { downloadWordDocument } from './export-document';
 import { htmlToPlainText, isHtmlSource } from './source-format';
-import { normalizeDirection } from './bidi';
+import { normalizeDirection, textDirection } from './bidi';
 import { FONT_VARIABLE_CLASSES, TYPOGRAPHY_DEFAULTS, normalizeTypography, typographyStyle } from './typography';
 import './smart-document.css';
 
@@ -881,7 +881,7 @@ export default function SmartDocumentEditor({
 					title,
 					source: content,
 					bodyHtml: bodyHtml || undefined,
-					dir: docDir,
+					dir: direction === 'auto' ? docDir : direction,
 					typography,
 				}),
 			);
@@ -895,7 +895,7 @@ export default function SmartDocumentEditor({
 		} finally {
 			setExporting(false);
 		}
-	}, [chromeTitle, controlled, docDir, flushSave, history, labels, mode, typography]);
+	}, [chromeTitle, controlled, direction, docDir, flushSave, history, labels, mode, typography]);
 
 	const copyHistoryItem = async (item, e) => {
 		e?.preventDefault?.();
@@ -1076,11 +1076,11 @@ export default function SmartDocumentEditor({
 													const sub = rest.join(' — ').trim();
 													return (
 														<>
-															<span className="sd-history-item-title" dir="auto">
+															<span className="sd-history-item-title" dir={textDirection(main) || 'auto'}>
 																{main}
 															</span>
 															{sub ? (
-																<span className="sd-history-item-sub" dir="auto">
+																<span className="sd-history-item-sub" dir={textDirection(sub) || 'auto'}>
 																	{sub}
 																</span>
 															) : null}
@@ -1187,7 +1187,7 @@ export default function SmartDocumentEditor({
 										if (activeDoc) startRename(activeDoc, e);
 									}}
 								>
-									<span dir="auto">{chromeTitle}</span>
+									<span dir={textDirection(chromeTitle) || 'auto'}>{chromeTitle}</span>
 								</button>
 							)}
 							<span className="sd-chrome-sub" aria-live="polite">

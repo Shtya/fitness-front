@@ -980,6 +980,7 @@ export default function WhatsAppTasksBoard({
 		cards,
 		setLists,
 		setCards,
+		setDragging,
 		addList,
 		updateList,
 		addCard,
@@ -1263,6 +1264,7 @@ export default function WhatsAppTasksBoard({
 	};
 
 	const onDragStart = event => {
+		setDragging?.(true);
 		const type = event.active.data.current?.type;
 		if (type === 'card') {
 			setActiveCardId(event.active.id);
@@ -1331,6 +1333,7 @@ export default function WhatsAppTasksBoard({
 	};
 
 	const onDragEnd = event => {
+		setDragging?.(false);
 		const { active, over } = event;
 		const activeData = active.data.current;
 		const overData = over?.data.current;

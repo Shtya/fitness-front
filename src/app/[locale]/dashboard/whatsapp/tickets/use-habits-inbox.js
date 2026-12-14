@@ -17,6 +17,15 @@ const listeners = new Set();
 let users = 0;
 let timer = 0;
 let inFlight = null;
+/** Whose messages the store holds: a different signed-in account ("view as") starts empty. */
+let owner = '';
+const signedInId = () => {
+	try {
+		return String(JSON.parse(window.localStorage.getItem('user') || 'null')?.id || '');
+	} catch {
+		return '';
+	}
+};
 
 /**
  * A new reminder that shows up while the page is in front gets a soft bell here: the system
@@ -49,7 +58,9 @@ export function refreshHabitsInbox() {
 	if (inFlight) return inFlight;
 	inFlight = api
 		.get('/habits/inbox')
-		.then(({ data }) => emit(take(data)))
+		.then(({ data }) => {
+			if (signedInId() === owner) emit(take(data));
+		})
 		.catch(() => {})
 		.finally(() => {
 			inFlight = null;
@@ -73,6 +84,12 @@ const onPush = event => {
 function start() {
 	users += 1;
 	if (users > 1) return;
+	const id = signedInId();
+	if (id !== owner) {
+		owner = id;
+		inFlight = null;
+		emit(EMPTY);
+	}
 	void refreshHabitsInbox();
 	timer = window.setInterval(() => void refreshHabitsInbox(), POLL_MS);
 	document.addEventListener('visibilitychange', onVisible);
