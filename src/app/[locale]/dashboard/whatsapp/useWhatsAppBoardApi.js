@@ -100,6 +100,11 @@ export function useWhatsAppBoardApi(accountId) {
 	// Card moves are saved one after another: two quick drags must reach the server in the
 	// order they were made, or the older one can win and put a card back where it was.
 	const moveQueue = useRef(Promise.resolve());
+	// Changes of our own still being saved (open) and a counter that moves with each one (seq),
+	// so a background refresh never puts back a board older than what is on screen.
+	const saving = useRef({ open: 0, seq: 0 });
+	// True while a card or column is being dragged: refreshes wait until it is dropped.
+	const dragging = useRef(false);
 
 	const reload = useCallback(async () => {
 		if (!accountId) return;
