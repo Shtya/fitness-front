@@ -78,6 +78,9 @@ export function useWhatsAppBoardApi(accountId) {
 	const cardCreateLock = useRef(new Set());
 	const listCreateLock = useRef(false);
 	const deletingCardIds = useRef(new Set());
+	// Card moves are saved one after another: two quick drags must reach the server in the
+	// order they were made, or the older one can win and put a card back where it was.
+	const moveQueue = useRef(Promise.resolve());
 
 	const reload = useCallback(async () => {
 		if (!accountId) return;
@@ -334,14 +337,19 @@ export function useWhatsAppBoardApi(accountId) {
 	const persistCardMove = useCallback(
 		async (cardId, columnId, cardIdsInColumn) => {
 			if (!accountId || String(cardId).startsWith('temp-')) return;
-			await moveBoardCard(accountId, cardId, { columnId });
-			if (cardIdsInColumn?.length) {
-				await reorderBoardCards(
-					accountId,
-					columnId,
-					cardIdsInColumn.filter(id => !String(id).startsWith('temp-')),
-				);
-			}
+			const run = async () => {
+				await moveBoardCard(accountId, cardId, { columnId });
+				if (cardIdsInColumn?.length) {
+					await reorderBoardCards(
+						accountId,
+						columnId,
+						cardIdsInColumn.filter(id => !String(id).startsWith('temp-')),
+					);
+				}
+			};
+			const next = moveQueue.current.then(run, run);
+			moveQueue.current = next.catch(() => undefined);
+			return next;
 		},
 		[accountId],
 	);

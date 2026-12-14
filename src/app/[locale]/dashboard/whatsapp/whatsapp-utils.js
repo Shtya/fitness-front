@@ -141,6 +141,34 @@ function findOptimisticTwin(pending, item) {
 	);
 }
 
+/**
+ * A send the browser gave up on (timeout, dropped connection) can still reach WhatsApp.
+ * When the real message then arrives, it replaces the red "Retry" bubble instead of
+ * sitting next to it.
+ */
+const FAILED_TWIN_WINDOW_MS = 10 * 60_000;
+
+function findFailedTwin(failed, item) {
+	if (!item || item.optimistic || item.status === 'failed') return null;
+	if (!isOutbound(item) || !item.providerMessageId) return null;
+	const itemTime = messageSortTime(item);
+	const itemText = String(item.text || '').trim();
+	const isText = String(item.type || 'text').toLowerCase() === 'text';
+	return uniqueSingle(
+		failed.filter(message => {
+			if (!message || message.status !== 'failed' || message.providerMessageId) return false;
+			if (!isOutbound(message) || !sameMediaFamily(message.type || 'text', item.type || 'text')) return false;
+			if (item.clientMessageId && message.clientMessageId && item.clientMessageId !== message.clientMessageId) {
+				return false;
+			}
+			if (isText && String(message.text || '').trim() !== itemText) return false;
+			const delta = itemTime - messageSortTime(message);
+			// The real copy is stamped when WhatsApp took it: never long before the attempt.
+			return delta > -60_000 && delta < FAILED_TWIN_WINDOW_MS;
+		}),
+	);
+}
+
 function findConfirmedTwinForOptimistic(pending, item) {
 	if (!item?.optimistic || item.providerMessageId) return null;
 	if (!isOutbound(item)) return null;
@@ -183,6 +211,9 @@ export function mergeMessages(current = [], incoming = [], conversationId = null
 	const pendingOptimistic = new Set();
 	const isPendingOptimistic = message =>
 		Boolean(message?.optimistic) && !message.providerMessageId && isOutbound(message);
+	const failedOutbound = new Set();
+	const isFailedOutbound = message =>
+		message?.status === 'failed' && !message.providerMessageId && isOutbound(message);
 
 	const isRemembered = message => {
 		if (orphanSet.has(message)) return true;
@@ -230,6 +261,7 @@ export function mergeMessages(current = [], incoming = [], conversationId = null
 			byStableId.set(id, message);
 		}
 		if (isPendingOptimistic(message)) pendingOptimistic.add(message);
+		if (isFailedOutbound(message)) failedOutbound.add(message);
 	};
 
 	[
@@ -288,6 +320,32 @@ export function mergeMessages(current = [], incoming = [], conversationId = null
 				attachments: mergeAttachments(optimisticTwin.attachments, item.attachments),
 				reactions: item.reactions?.length ? item.reactions : optimisticTwin.reactions,
 				replyTo: item.replyTo || optimisticTwin.replyTo,
+			};
+			remember(merged);
+			return;
+		}
+
+		const liveFailed = [...failedOutbound].filter(message => {
+			if (isRemembered(message)) return true;
+			failedOutbound.delete(message);
+			return false;
+		});
+		const failedTwin =
+			liveFailed.length && item && !item.optimistic ? findFailedTwin(liveFailed, item) : null;
+		if (failedTwin) {
+			forget(failedTwin);
+			failedOutbound.delete(failedTwin);
+			const merged = {
+				...failedTwin,
+				...item,
+				id: item.id || failedTwin.id,
+				clientMessageId: item.clientMessageId || failedTwin.clientMessageId,
+				optimistic: false,
+				status: item.status || 'sent',
+				sendError: undefined,
+				sendErrorCode: undefined,
+				attachments: mergeAttachments(failedTwin.attachments, item.attachments),
+				replyTo: item.replyTo || failedTwin.replyTo,
 			};
 			remember(merged);
 			return;

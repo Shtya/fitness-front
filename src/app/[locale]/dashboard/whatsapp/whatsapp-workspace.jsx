@@ -8998,11 +8998,16 @@ function WhatsAppWorkspaceContent() {
 			}
 			if (event.event === 'message_status' && eventConversationId) {
 				const nextStatus = event.payload?.status;
+				const refusalCode = nextStatus === 'failed' ? event.payload?.errorCode || null : null;
 				const applyAck = items => {
 					if (!items.length) return items;
 					const matched = items.map(message =>
 						messageMatchesAckTarget(message, event.payload)
-							? { ...message, status: preferWhatsAppAckStatus(message.status, nextStatus) }
+							? {
+									...message,
+									status: preferWhatsAppAckStatus(message.status, nextStatus),
+									...(refusalCode ? { whatsappErrorCode: String(refusalCode) } : {}),
+								}
 							: message,
 					);
 					if (matched.some((message, index) => message !== items[index])) return matched;
@@ -10815,7 +10820,11 @@ function WhatsAppWorkspaceContent() {
 			}
 			return true;
 		} catch (error) {
-			if (uploadedFileId) {
+			// No answer (timeout, dropped network) or a proxy timeout means the server may still
+			// be sending this file to WhatsApp: deleting it now would break a send that succeeds.
+			const serverMayStillSend =
+				!error?.response?.status || Number(error.response.status) === 504;
+			if (uploadedFileId && !serverMayStillSend) {
 				void api
 					.delete(`/whatsapp/accounts/${targetAccountId}/media`, {
 						data: { fileId: uploadedFileId },

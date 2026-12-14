@@ -49,6 +49,14 @@ const COPY = {
 		en: ['Something went wrong on the server', 'Retry in a moment. If it keeps happening, share the details below with support.'],
 		ar: ['حصلت مشكلة في السيرفر', 'جرّب تاني بعد شوية. لو فضلت تحصل، ابعت التفاصيل اللي تحت للدعم.'],
 	},
+	restricted: {
+		en: ['WhatsApp refused this message (463)', 'WhatsApp is limiting this number from messaging this contact (missing privacy token or a temporary restriction). Wait before retrying; retrying quickly can make the limit longer.'],
+		ar: ['واتساب رفض الرسالة دي (463)', 'واتساب مقيّد الرقم ده إنه يبعت للشخص ده (ناقص توكن خصوصية أو تقييد مؤقت). استنى شوية قبل ما تعيد، لأن الإعادة بسرعة ممكن تطوّل التقييد.'],
+	},
+	staleSession: {
+		en: ['WhatsApp refused this message (479)', 'The encryption session with one of the contact\'s devices is out of date. Your phone may show it as sent, but the contact may not get it. Retry once; if it fails again, reconnect the number.'],
+		ar: ['واتساب رفض الرسالة دي (479)', 'جلسة التشفير مع جهاز من أجهزة الشخص قديمة. ممكن موبايلك يبيّنها إنها اتبعتت، بس الشخص ممكن ما يستلمهاش. جرّب تعيد مرة، ولو فشلت تاني وصّل الرقم من جديد.'],
+	},
 	rejected: {
 		en: ['WhatsApp did not deliver this message', 'Usually the phone lost its connection, the number is not on WhatsApp, or the contact blocked you. Check the account is connected, then retry.'],
 		ar: ['واتساب ما وصّلش الرسالة دي', 'غالبًا الموبايل فصل، أو الرقم مش على واتساب، أو الشخص عامل بلوك. اتأكد إن الحساب متوصل وجرّب تاني.'],
@@ -61,7 +69,16 @@ const COPY = {
 
 const DISCONNECTED = /not\s+connected|disconnected|no\s+active\s+session|session\s+(closed|expired|not)|qr|logged\s*out|connection\s+closed|not\s+ready|socket/i;
 
+/** The code WhatsApp gave when it refused the message: live from the socket, or kept on the row. */
+export function whatsappRefusalCode(message) {
+	const code = message?.whatsappErrorCode ?? message?.raw?.__sendErrorCode ?? null;
+	return code == null || code === '' ? null : String(code);
+}
+
 export function sendFailureKind(message) {
+	const refusal = whatsappRefusalCode(message);
+	if (refusal === '463') return 'restricted';
+	if (refusal === '479') return 'staleSession';
 	const code = message?.sendErrorCode ?? null;
 	const reason = String(message?.sendError || '');
 	if (code === 'offline') return 'offline';
@@ -83,7 +100,12 @@ export function sendFailureKind(message) {
 export function explainSendFailure(message, ar = false) {
 	const kind = sendFailureKind(message);
 	const [title, fix] = COPY[kind][ar ? 'ar' : 'en'];
-	const raw = String(message?.sendError || '').trim();
+	const refusal = whatsappRefusalCode(message);
+	const raw =
+		String(message?.sendError || '').trim() ||
+		(refusal && !['restricted', 'staleSession'].includes(kind)
+			? `${ar ? 'كود الرفض من واتساب' : 'WhatsApp error code'}: ${refusal}`
+			: '');
 	// the plain-language title already says it for these two
 	const detail = raw && !['offline', 'unreachable', 'timeout'].includes(kind) ? raw : null;
 	const code = message?.sendErrorCode;

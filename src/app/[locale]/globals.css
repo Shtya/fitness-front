@@ -9584,11 +9584,14 @@ html.dark .wa-file-card-action + .wa-file-card-action {
 	cursor: pointer;
 }
 
+/* WhatsApp has its own chrome: the rail's menu button opens the site menu, so the site top bar
+   never shows here (it otherwise appears up to 1025px). */
+.wa-dashboard-header {
+  display: none !important;
+}
+
 /* WhatsApp's phone workspace deliberately behaves like a native, full-screen app. */
 @media (max-width: 768px) {
-  .wa-dashboard-header {
-    display: none !important;
-  }
   [data-wa-shell] #body {
     background: #f0f2f5;
   }
@@ -15726,6 +15729,12 @@ html[dir='rtl'] .wa-message-bubble .wa-message-meta {
 
 html.wa-privacy-on .wa-board-client-chip__avatar {
 	filter: blur(4px);
+}
+
+/* A finger on the grip drags the card; it must never start a page scroll, which cancels the drag
+   and drops the card back where it was. */
+.wa-board-card .wa-board-card__drag {
+	touch-action: none;
 }
 
 /* Touch screens have no hover, so the drag handle was invisible there. Keep it quietly on show. */

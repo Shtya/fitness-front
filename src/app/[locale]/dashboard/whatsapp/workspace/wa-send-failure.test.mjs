@@ -42,3 +42,12 @@ test('Arabic copy', () => {
 	const info = explainSendFailure({ status: 'failed' }, true);
 	assert.match(info.title, /واتساب/);
 });
+
+test('a WhatsApp refusal code explains the failure, live or after a reload', () => {
+	assert.equal(sendFailureKind({ status: 'failed', whatsappErrorCode: '463' }), 'restricted');
+	assert.equal(sendFailureKind({ status: 'failed', raw: { __sendErrorCode: '479' } }), 'staleSession');
+	const other = explainSendFailure({ status: 'failed', raw: { __sendErrorCode: '500' } });
+	assert.equal(other.kind, 'rejected');
+	assert.equal(other.detail, 'WhatsApp error code: 500');
+	assert.equal(explainSendFailure({ status: 'failed' }).detail, null);
+});

@@ -1878,3 +1878,36 @@ test('chat list preview names a mention like the thread does', () => {
 	const unlabeled = { lastMessage: { text: '@188880363991152 تمام', type: 'text', direction: 'inbound' } };
 	assert.equal(conversationPreview(unlabeled, 'en'), '@188880363991152 تمام');
 });
+
+test('mergeMessages: the real copy of a send that timed out replaces its red Retry bubble', () => {
+	const failed = {
+		id: 'pending:c1', conversationId: 'cv', clientMessageId: 'c1', type: 'voice', direction: 'outbound',
+		status: 'failed', optimistic: false, sendError: 'timeout', providerTimestamp: '2026-12-14T10:37:00.000Z',
+	};
+	const real = {
+		id: 'db1', conversationId: 'cv', providerMessageId: 'P1', type: 'ptt', direction: 'outbound',
+		status: 'sent', providerTimestamp: '2026-12-14T10:38:10.000Z', attachments: [{ id: 'a1', type: 'ptt' }],
+	};
+	const rows = mergeMessages([failed], [real], 'cv');
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].id, 'db1');
+	assert.equal(rows[0].status, 'sent');
+	assert.equal(rows[0].sendError, undefined);
+});
+
+test('mergeMessages keeps a failed bubble when the arriving message is not its copy', () => {
+	const failed = {
+		id: 'pending:c1', conversationId: 'cv', clientMessageId: 'c1', type: 'text', text: 'hello', direction: 'outbound',
+		status: 'failed', optimistic: false, providerTimestamp: '2026-12-14T10:37:00.000Z',
+	};
+	const at = '2026-12-14T10:37:30.000Z';
+	const otherText = { id: 'db2', conversationId: 'cv', providerMessageId: 'P2', type: 'text', text: 'bye', direction: 'outbound', status: 'sent', providerTimestamp: at };
+	const inbound = { id: 'db3', conversationId: 'cv', providerMessageId: 'P3', type: 'text', text: 'hello', direction: 'inbound', status: 'delivered', providerTimestamp: at };
+	const otherSend = { ...otherText, id: 'db4', providerMessageId: 'P4', text: 'hello', clientMessageId: 'c9' };
+	const older = { ...otherText, id: 'db5', providerMessageId: 'P5', text: 'hello', providerTimestamp: '2026-12-14T10:20:00.000Z' };
+	for (const item of [otherText, inbound, otherSend, older]) {
+		const rows = mergeMessages([failed], [item], 'cv');
+		assert.equal(rows.length, 2, item.id);
+		assert.ok(rows.some(row => row.id === 'pending:c1' && row.status === 'failed'), item.id);
+	}
+});
