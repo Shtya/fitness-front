@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, CalendarRange, Layers, RefreshCw, Trash2, XCircle } from 'lucide-react';
+import { CalendarDays, CalendarRange, FileSpreadsheet, Layers, Loader2, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import api from '@/utils/axios';
@@ -10,6 +10,7 @@ import GmRowActions from '@/components/atoms/GmRowActions';
 import DataTable from '@/components/atoms/Datatable';
 import useDebounced from '@/hooks/useDebounced';
 import { IntakeFilterPopover, IntakeOptionGroup, IntakeToolbar } from '@/components/pages/dashboard/intake/IntakeChrome';
+import { Notification } from '@/config/Notification';
 import { PAYMENT_METHODS, addDays, apiError, formatDate, formatMoney, todayYmd } from './billing-utils';
 
 const PER_PAGE_OPTIONS = [25, 50, 100];
@@ -84,6 +85,48 @@ export default function PaymentsTab({ version, onDelete }) {
 	useEffect(() => {
 		if (!loading && !rows.length && page > 1 && total > 0) setPage(p => p - 1);
 	}, [loading, rows.length, page, total]);
+
+	const [exporting, setExporting] = useState(false);
+
+	/** Every payment that matches the current filters, as an Excel sheet for the accountant. */
+	const exportExcel = useCallback(async () => {
+		setExporting(true);
+		try {
+			const params = { limit: 1000, ...periodRange(period) };
+			const q = debouncedSearch.trim();
+			if (q) params.q = q;
+			if (method !== 'all') params.method = method;
+			const all = [];
+			for (let p = 1; p <= 50; p++) {
+				const { data } = await api.get('/billing/payments', { params: { ...params, page: p } });
+				const items = Array.isArray(data?.items) ? data.items : [];
+				all.push(...items);
+				if (items.length < 1000 || all.length >= Number(data?.meta?.total || 0)) break;
+			}
+			const XLSX = await import('xlsx');
+			const sheet = XLSX.utils.json_to_sheet(all.map(row => ({
+				[t('payments.date')]: String(row.paidAt || '').slice(0, 10),
+				[t('payments.client')]: row.client?.name || '',
+				[t('export.phone')]: row.client?.phone || '',
+				[t('payments.for')]: row.planName || row.description || '',
+				[t('export.periodFrom')]: row.periodFrom || '',
+				[t('export.periodTo')]: row.periodTo || '',
+				[t('payments.method')]: KNOWN_METHODS.has(row.method) ? t(`methods.${row.method}`) : row.method,
+				[`${t('payments.amount')} (${t('currency')})`]: Number(row.amount || 0),
+				[t('export.status')]: t(`paymentStatus.${row.status}`),
+				[t('export.notes')]: row.notes || '',
+			})));
+			sheet['!cols'] = [12, 24, 16, 24, 12, 12, 14, 14, 12, 30].map(wch => ({ wch }));
+			const book = XLSX.utils.book_new();
+			if (locale === 'ar') book.Workbook = { Views: [{ RTL: true }] };
+			XLSX.utils.book_append_sheet(book, sheet, t('tabs.payments').slice(0, 31));
+			XLSX.writeFile(book, `${t('export.fileName')} ${todayYmd()}.xlsx`);
+		} catch (e) {
+			Notification(apiError(e, t('errors.load')), 'error');
+		} finally {
+			setExporting(false);
+		}
+	}, [period, method, debouncedSearch, t, locale]);
 
 	const onSearch = useCallback(v => { setSearch(v); setPage(1); }, []);
 	const onPeriod = useCallback(v => { setPeriod(v); setPage(1); }, []);
@@ -225,6 +268,12 @@ export default function PaymentsTab({ version, onDelete }) {
 						onClearAll={() => onMethod('all')}
 						clearAllLabel={t('toolbar.clearAll')}
 						activeFiltersLabel={t('toolbar.activeFilters')}
+						actions={(
+							<button type='button' className='rs-btn' onClick={exportExcel} disabled={exporting || !total} aria-label={t('export.excel')} title={t('export.excel')}>
+								{exporting ? <Loader2 className='size-4 animate-spin' aria-hidden /> : <FileSpreadsheet className='size-4' aria-hidden />}
+								<span className='max-sm:hidden'>{t('export.excel')}</span>
+							</button>
+						)}
 					>
 						<IntakeFilterPopover
 							open={filterOpen}

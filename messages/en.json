@@ -1250,6 +1250,15 @@
 		}
 	},
 	"header": {
+		"account": {
+			"open": "Account"
+		},
+		"notifications": {
+			"title": "Notifications",
+			"markAll": "Mark all read",
+			"showAll": "See all notifications",
+			"empty": "No notifications yet"
+		},
 		"actions": {
 			"openMenu": "Open menu",
 			"profile": "Profile",
@@ -5261,7 +5270,37 @@
 				"name": "Enter a package name",
 				"price": "Enter a valid price",
 				"length": "Length must be at least 1"
-			}
+			},
+			"features": "What the package includes (one per line)",
+			"featuresHint": "Personal workout program\nNutrition plan\nWeekly check-in",
+			"popular": "Most popular",
+			"popularHint": "Highlights this package on the price list",
+			"perMonth": "{currency} a month",
+			"activeClients": "{count, plural, =0 {No active clients} one {# active client} other {# active clients}}"
+		},
+		"export": {
+			"excel": "Export to Excel",
+			"fileName": "Payments",
+			"phone": "Phone",
+			"periodFrom": "Period from",
+			"periodTo": "Period to",
+			"status": "Status",
+			"notes": "Notes"
+		},
+		"priceList": {
+			"open": "Price list",
+			"dialogTitle": "Price list for clients",
+			"hint": "Pick the packages to show, add a note if you like, then download it or copy it for WhatsApp.",
+			"kicker": "Price list",
+			"title": "Membership packages",
+			"footer": "To subscribe or ask anything, message us any time",
+			"notePlaceholder": "Optional note, e.g. “Prices valid until the end of the month”",
+			"pickOne": "Pick at least one package",
+			"pdf": "Download PDF",
+			"image": "Download image",
+			"copyText": "Copy for WhatsApp",
+			"copied": "Copied. Paste it in the chat",
+			"failed": "Could not create the file. Try again"
 		},
 		"toasts": {
 			"recorded": "Payment recorded",

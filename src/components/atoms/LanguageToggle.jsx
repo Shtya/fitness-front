@@ -45,7 +45,7 @@ function swapLocaleInPath(pathname, nextLocale) {
 	return '/' + [nextLocale, ...segs].join('/');
 }
 
-export default function LanguageToggle({ collapsed = false , cn }) {
+export default function LanguageToggle({ collapsed = false , cn, variant }) {
 	const locale = useLocale();
 	const router = useRouter();
 	const pathname = usePathname();
@@ -74,6 +74,22 @@ export default function LanguageToggle({ collapsed = false , cn }) {
 	useEffect(() => {
 		setDocumentLangDir(locale);
 	}, [locale]);
+
+	/* Opt-in: a quiet pill that names the language you switch to. */
+	if (variant === 'pill') {
+		return (
+			<button
+				type='button'
+				onClick={toggle}
+				disabled={isPending}
+				aria-label={isEN ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'}
+				className={`lang-pill ${cn || ''}`}
+			>
+				<Globe className='size-[15px]' strokeWidth={2.2} aria-hidden />
+				<span lang={nextLocale}>{isEN ? 'ع' : 'EN'}</span>
+			</button>
+		);
+	}
 
 	if (collapsed) {
 		return (

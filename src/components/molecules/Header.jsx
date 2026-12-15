@@ -3,12 +3,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, LogOut, AlertCircle, Bell, CheckCheck } from 'lucide-react';
+import { Menu, LogOut, AlertCircle, Bell, CheckCheck, ChevronDown, UserRound } from 'lucide-react';
 import { useUser } from '@/hooks/useUser';
 import { setStoredUser } from '@/app/role-access';
 import { useRouter } from '@/i18n/navigation';
 import LanguageToggle from '../atoms/LanguageToggle';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import api from '@/utils/axios';
 import './header-glass.css';
 
@@ -41,7 +41,7 @@ function HeaderSkeleton({ onMenu }) {
 					>
 						<Menu className="w-[18px] h-[18px]" strokeWidth={2.5} />
 					</button>
-					<SkeletonBox width={38} height={38} style={{ borderRadius: 12 }} />
+					<SkeletonBox width={36} height={36} style={{ borderRadius: 999 }} />
 					<div className="dash-header-meta gap-1.5">
 						<SkeletonBox width={110} height={12} style={{ borderRadius: 4 }} />
 						<SkeletonBox width={64} height={9} style={{ borderRadius: 4 }} />
@@ -49,9 +49,8 @@ function HeaderSkeleton({ onMenu }) {
 				</div>
 				<div className="dash-header-spacer" />
 				<div className="dash-header-side is-end">
-					<SkeletonBox width={38} height={38} style={{ borderRadius: 12 }} />
-					<SkeletonBox width={42} height={38} style={{ borderRadius: 12 }} />
-					<SkeletonBox width={38} height={38} style={{ borderRadius: 12 }} />
+					<SkeletonBox width={40} height={40} style={{ borderRadius: 12 }} />
+					<SkeletonBox width={40} height={40} style={{ borderRadius: 12 }} />
 				</div>
 			</div>
 		</header>
@@ -61,9 +60,11 @@ function HeaderSkeleton({ onMenu }) {
 export default function Header({ onMenu }) {
 	const t = useTranslations('header');
 	const t_myProfile = useTranslations('');
+	const locale = useLocale();
 	const user = useUser?.();
 	const router = useRouter();
 	const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+	const [confirmingSignOut, setConfirmingSignOut] = useState(false);
 	const [notifOpen, setNotifOpen] = useState(false);
 	const [notifItems, setNotifItems] = useState([]);
 	const [notifUnread, setNotifUnread] = useState(0);
@@ -127,7 +128,10 @@ export default function Header({ onMenu }) {
 	}, []);
 
 	useEffect(() => {
-		if (!showLogoutConfirm) return;
+		if (!showLogoutConfirm) {
+			setConfirmingSignOut(false);
+			return;
+		}
 		const sync = () => setLogoutPos(placeFromBtn(logoutBtnRef.current, 300));
 		sync();
 		const handler = (e) => {
@@ -192,6 +196,8 @@ export default function Header({ onMenu }) {
 	const avatarText = initialsFrom(user?.name, user?.email);
 	const isActive = (user?.status || '').toLowerCase() === 'active';
 
+	const roleLabel = user?.role ? t_myProfile(`myProfile.roles.${user.role}`) : '';
+
 	return (
 		<header className="dash-header">
 			<div className="dash-header-bar">
@@ -202,60 +208,53 @@ export default function Header({ onMenu }) {
 						className="dash-header-btn lg:hidden"
 						aria-label={t('actions.openMenu')}
 					>
-						<Menu className="w-[18px] h-[18px]" strokeWidth={2.5} />
+						<Menu className="w-5 h-5" strokeWidth={2.2} />
 					</button>
 
-					<div className="dash-header-avatar" aria-hidden>
-						{avatarText}
-						<span className={isActive ? 'dash-header-status' : 'dash-header-status is-off'} />
-					</div>
-
-					<div className="dash-header-meta">
-						<span className="dash-header-name">{user?.name || user?.email}</span>
-						{user?.role ? (
-							<span className="dash-header-role">
-								{t_myProfile(`myProfile.roles.${user.role}`)}
+					{/* Who is signed in; opens the account menu (profile, language, sign out). */}
+					<div className="relative min-w-0" ref={logoutRef}>
+						<button
+							ref={logoutBtnRef}
+							type="button"
+							onClick={() => setShowLogoutConfirm(v => !v)}
+							className="dash-header-me"
+							aria-haspopup="dialog"
+							aria-expanded={showLogoutConfirm}
+							aria-label={t('account.open')}
+						>
+							<span className="dash-header-avatar" aria-hidden>
+								{avatarText}
+								<span className={isActive ? 'dash-header-status' : 'dash-header-status is-off'} />
 							</span>
-						) : null}
+							<span className="dash-header-meta">
+								<span className="dash-header-name">{user?.name || user?.email}</span>
+								{roleLabel ? <span className="dash-header-role">{roleLabel}</span> : null}
+							</span>
+							<ChevronDown className="dash-header-caret" aria-hidden />
+						</button>
 					</div>
 				</div>
 
-				<div className="dash-header-spacer" />
-				<div className="dash-header-divider" aria-hidden />
-
 				<div className="dash-header-side is-end">
+					<div className="dash-header-lang">
+						<LanguageToggle variant="pill" />
+					</div>
+
 					<div className="relative dash-header-bell" ref={notifRef}>
 						<button
 							ref={notifBtnRef}
 							type="button"
 							onClick={() => setNotifOpen((v) => !v)}
 							className="dash-header-btn"
-							aria-label="Notifications"
+							aria-label={t('notifications.title')}
 						>
-							<Bell className="w-4 h-4" strokeWidth={2.4} />
+							<Bell className="w-[18px] h-[18px]" strokeWidth={2.2} />
 						</button>
 						{notifUnread > 0 ? (
 							<span className="dash-header-badge">
 								{notifUnread > 99 ? '99+' : notifUnread}
 							</span>
 						) : null}
-					</div>
-
-					{/* Signature glass gem — language, themed by tenant colors */}
-					<div className="dash-header-lang">
-						<LanguageToggle collapsed cn="!h-[2.45rem]" />
-					</div>
-
-					<div className="relative" ref={logoutRef}>
-						<button
-							ref={logoutBtnRef}
-							type="button"
-							onClick={() => setShowLogoutConfirm(true)}
-							className="dash-header-btn is-danger-solid"
-							aria-label={t('actions.signOut')}
-						>
-							<LogOut className="w-4 h-4 rtl:scale-x-[-1]" strokeWidth={2.5} />
-						</button>
 					</div>
 				</div>
 			</div>
@@ -281,18 +280,18 @@ export default function Header({ onMenu }) {
 							}}
 						>
 							<div className="dash-notif-head">
-								<span className="dash-notif-title">Notifications</span>
+								<span className="dash-notif-title">{t('notifications.title')}</span>
 								<button
 									type="button"
 									onClick={markAllRead}
 									className="dash-notif-mark text-xs inline-flex items-center gap-1 font-semibold"
 									style={{ color: 'var(--color-primary-600)' }}
 								>
-									<CheckCheck className="w-3.5 h-3.5" /> Mark all
+									<CheckCheck className="w-3.5 h-3.5" /> {t('notifications.markAll')}
 								</button>
 							</div>
 							<div
-								className="overflow-y-auto overscroll-contain divide-y divide-slate-100 min-h-0"
+								className="overflow-y-auto overscroll-contain divide-y divide-(--dh-border) min-h-0"
 								style={{ maxHeight: `calc(${notifPos.maxHeight}px - 6.5rem)` }}
 							>
 								{notifItems.length ? notifItems.map((n) => (
@@ -300,17 +299,17 @@ export default function Header({ onMenu }) {
 										key={n.id}
 										className="px-3 py-2.5"
 										style={n.isRead ? undefined : {
-											background: 'color-mix(in srgb, var(--color-primary-50) 55%, #fff)',
+											background: 'color-mix(in srgb, var(--color-primary-500) 7%, transparent)',
 										}}
 									>
-										<div className="text-xs font-semibold text-slate-800 line-clamp-1">{n.title || 'Notification'}</div>
-										<div className="text-[11px] text-slate-500 line-clamp-2">{n.message || ''}</div>
+										<div dir="auto" className="dash-notif-item-title line-clamp-1">{n.title || t('notifications.title')}</div>
+										<div dir="auto" className="dash-notif-item-text line-clamp-2">{n.message || ''}</div>
 									</div>
 								)) : (
-									<div className="px-3 py-5 text-xs text-slate-500 text-center">No notifications</div>
+									<div className="dash-notif-item-text px-3 py-5 text-center">{t('notifications.empty')}</div>
 								)}
 							</div>
-							<div className="px-3 py-2 border-t border-slate-100 shrink-0">
+							<div className="px-3 py-2 border-t border-(--dh-border) shrink-0">
 								<button
 									type="button"
 									onClick={() => { setNotifOpen(false); router.push('/dashboard/notifications'); }}
@@ -318,10 +317,10 @@ export default function Header({ onMenu }) {
 									style={{
 										borderRadius: 'var(--tenant-radius-button, 12px)',
 										color: 'var(--color-primary-700)',
-										background: 'var(--color-primary-50)',
+										background: 'color-mix(in srgb, var(--color-primary-500) 10%, transparent)',
 									}}
 								>
-									Show more
+									{t('notifications.showAll')}
 								</button>
 							</div>
 						</motion.div>
@@ -329,71 +328,55 @@ export default function Header({ onMenu }) {
 
 					{showLogoutConfirm && logoutPos ? (
 						<motion.div
-							key="logout-panel"
+							key="account-panel"
 							ref={logoutPanelRef}
+							role="dialog"
+							aria-label={t('account.open')}
 							initial={{ opacity: 0, y: -8 }}
 							animate={{ opacity: 1, y: 0 }}
 							exit={{ opacity: 0, y: -8 }}
-							className="fixed overflow-hidden bg-white"
-							style={{
-								top: logoutPos.top,
-								left: logoutPos.left,
-								width: logoutPos.width,
-								zIndex: 130000,
-								borderRadius: 'var(--tenant-radius-card, 14px)',
-								border: '1px solid color-mix(in srgb, var(--tenant-danger, #ef4444) 22%, #e2e8f0)',
-								boxShadow: '0 8px 28px rgba(15, 23, 42, 0.12)',
-							}}
+							className="dash-account-panel fixed"
+							dir={locale === 'ar' ? 'rtl' : 'ltr'}
+							style={{ top: logoutPos.top, left: logoutPos.left, width: logoutPos.width, zIndex: 130000 }}
 						>
-							<div className="p-5">
-								<div className="flex items-start gap-3 mb-4">
-									<div
-										className="w-11 h-11 grid place-items-center text-white flex-shrink-0"
-										style={{
-											borderRadius: 'var(--tenant-radius-button, 12px)',
-											background: 'linear-gradient(135deg, color-mix(in srgb, var(--tenant-danger, #ef4444) 85%, #fff), var(--tenant-danger, #ef4444))',
-										}}
-									>
-										<AlertCircle className="w-5 h-5" strokeWidth={2.5} />
-									</div>
-									<div className="flex-1 min-w-0">
-										<h3 className="text-sm font-bold text-slate-900 mb-1">
-											{t('logout.confirmTitle') || 'تسجيل الخروج؟'}
-										</h3>
-										<p className="text-xs text-slate-600 leading-relaxed">
-											{t('logout.confirmMessage') || 'هل أنت متأكد من رغبتك في تسجيل الخروج من حسابك؟'}
-										</p>
-									</div>
-								</div>
-
-								<div className="flex gap-2">
-									<button
-										type="button"
-										onClick={() => setShowLogoutConfirm(false)}
-										className="flex-1 h-10 font-semibold text-sm transition-all"
-										style={{
-											borderRadius: 'var(--tenant-radius-button, 12px)',
-											border: '1px solid var(--color-primary-200)',
-											color: 'var(--color-primary-700)',
-											background: 'var(--color-primary-50)',
-										}}
-									>
-										{t('logout.cancel') || 'إلغاء'}
-									</button>
-									<button
-										type="button"
-										onClick={handleLogout}
-										className="flex-1 h-10 font-semibold text-sm text-white"
-										style={{
-											borderRadius: 'var(--tenant-radius-button, 12px)',
-											background: 'linear-gradient(135deg, color-mix(in srgb, var(--tenant-danger, #ef4444) 85%, #fff), var(--tenant-danger, #ef4444))',
-											boxShadow: '0 4px 12px -2px color-mix(in srgb, var(--tenant-danger, #ef4444) 45%, transparent)',
-										}}
-									>
-										{t('logout.confirm') || 'تأكيد'}
-									</button>
-								</div>
+							<div className="dash-account-head">
+								<span className="dash-header-avatar is-lg" aria-hidden>
+									{avatarText}
+									<span className={isActive ? 'dash-header-status' : 'dash-header-status is-off'} />
+								</span>
+								<span className="min-w-0 flex-1">
+									<span className="dash-account-name">{user?.name || user?.email}</span>
+									{user?.email ? <span dir="ltr" className="dash-account-email">{user.email}</span> : null}
+								</span>
+								{roleLabel ? <span className="dash-account-role">{roleLabel}</span> : null}
 							</div>
+
+							{confirmingSignOut ? (
+								<div className="dash-account-confirm">
+									<div className="flex items-start gap-2.5">
+										<AlertCircle className="mt-0.5 size-4 shrink-0 text-(--dh-danger)" strokeWidth={2.5} />
+										<span className="min-w-0">
+											<span className="block text-[13px] font-bold text-(--dh-ink)">{t('logout.confirmTitle')}</span>
+											<span className="block text-[12px] leading-relaxed text-(--dh-ink-dim)">{t('logout.confirmMessage')}</span>
+										</span>
+									</div>
+									<div className="mt-3 flex gap-2">
+										<button type="button" onClick={() => setConfirmingSignOut(false)} className="dash-account-btn">{t('logout.cancel')}</button>
+										<button type="button" onClick={handleLogout} className="dash-account-btn is-danger">{t('actions.signOut')}</button>
+									</div>
+								</div>
+							) : (
+								<div className="dash-account-list">
+									<button type="button" className="dash-account-row" onClick={() => { setShowLogoutConfirm(false); router.push('/dashboard/my-account'); }}>
+										<UserRound className="size-4" aria-hidden />
+										<span>{t('actions.profile')}</span>
+									</button>
+									<button type="button" className="dash-account-row is-danger" onClick={() => setConfirmingSignOut(true)}>
+										<LogOut className="size-4 rtl:scale-x-[-1]" aria-hidden />
+										<span>{t('actions.signOut')}</span>
+									</button>
+								</div>
+							)}
 						</motion.div>
 					) : null}
 				</AnimatePresence>,

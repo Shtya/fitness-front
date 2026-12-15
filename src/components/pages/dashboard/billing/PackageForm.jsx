@@ -6,13 +6,19 @@ import { useTranslations } from 'next-intl';
 
 import api from '@/utils/axios';
 import Button from '@/components/atoms/Button';
-import { MiniField } from '@/components/atoms/GmFormParts';
+import { GmSwitch, MiniField } from '@/components/atoms/GmFormParts';
 import { Notification } from '@/config/Notification';
 import { apiError, planLength } from './billing-utils';
 
 function toPayload(draft) {
 	const count = Math.round(Number(draft.count));
-	const base = { name: draft.name.trim(), price: Number(draft.price), description: draft.description.trim() };
+	const base = {
+		name: draft.name.trim(),
+		price: Number(draft.price),
+		description: draft.description.trim(),
+		features: draft.features.split('\n').map(f => f.trim()).filter(Boolean).slice(0, 30),
+		isPopular: draft.isPopular,
+	};
 	return draft.unit === 'days'
 		? { ...base, interval: 'one_time', intervalCount: 1, durationDays: count }
 		: { ...base, interval: 'monthly', intervalCount: count, durationDays: null };
@@ -28,6 +34,8 @@ export default function PackageForm({ plan, onSaved, onCancel }) {
 			unit: length.unit,
 			count: String(length.count),
 			description: plan?.description || '',
+			features: (plan?.features || []).join('\n'),
+			isPopular: Boolean(plan?.isPopular),
 		};
 	});
 	const [errors, setErrors] = useState({});
@@ -103,6 +111,26 @@ export default function PackageForm({ plan, onSaved, onCancel }) {
 			</div>
 
 			<MiniField label={t('packages.description')} value={draft.description} onChange={v => set('description', v)} />
+
+			<label className='block'>
+				<span className='mb-1 block text-[11.5px] font-semibold gm-muted'>{t('packages.features')}</span>
+				<textarea
+					dir='auto'
+					rows={5}
+					value={draft.features}
+					onChange={e => set('features', e.target.value)}
+					placeholder={t('packages.featuresHint')}
+					className='w-full resize-y rounded-[11px] border border-(--gm-line) bg-(--gm-paper) px-3 py-2.5 text-[13px] leading-relaxed text-(--gm-ink) outline-none placeholder:text-(--gm-faint) focus:border-(--color-primary-400)'
+				/>
+			</label>
+
+			<div className='flex items-center justify-between gap-3 rounded-[12px] border border-(--gm-line) px-3 py-2.5'>
+				<span className='min-w-0'>
+					<span className='block text-[12.5px] font-bold gm-ink'>{t('packages.popular')}</span>
+					<span className='block text-[11.5px] gm-muted'>{t('packages.popularHint')}</span>
+				</span>
+				<GmSwitch checked={draft.isPopular} onChange={v => set('isPopular', v)} label={t('packages.popular')} hideLabel />
+			</div>
 
 			{errorText && (
 				<p className='flex items-center gap-1.5 text-[11.5px] font-medium text-(--gm-danger)'>
