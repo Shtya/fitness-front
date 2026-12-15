@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useSyncExternalStore } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 
 import {
@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 
 import { DEFAULT_FOODS } from './FoodCalorieDB';
+import CalculatorDesktop from './CalculatorDesktop';
 import { Notification } from '@/config/Notification';
 import { saveCalculation, upsertDeviceProfile } from '@/lib/calorie-saved';
 
@@ -89,6 +90,15 @@ function bmrMifflin({ sex, weightKg, heightCm, age }) {
 /* ---------------------------------------------
   SMALL UI ATOMS (theme-first)
 ---------------------------------------------- */
+const WEB_QUERY = '(min-width: 768px)';
+const watchWeb = (cb) => {
+  const mq = window.matchMedia(WEB_QUERY);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+};
+/** Phones keep the app-like screen; anything wider gets the web layout. */
+const useIsWeb = () => useSyncExternalStore(watchWeb, () => window.matchMedia(WEB_QUERY).matches, () => null);
+
 const cx = (...a) => a.filter(Boolean).join(' ');
 
 const CARD = 'overflow-hidden rounded-3xl border border-white/85 bg-[#eef2f9] shadow-[5px_5px_8px_rgba(100,116,139,0.32)]';
@@ -330,6 +340,7 @@ export default function CaloriesDailyPage({ foods = DEFAULT_FOODS }) {
   const t = useTranslations('calorie');
   const locale = useLocale();
   const isEn = (locale || '').toLowerCase().startsWith('en');
+  const isWeb = useIsWeb();
 
   // profile
   const [sex, setSex] = useState('male');
@@ -359,6 +370,9 @@ export default function CaloriesDailyPage({ foods = DEFAULT_FOODS }) {
   const [tab, setTab] = useState('profile');
   const [validationMsg, setValidationMsg] = useState('');
   const [calcSaved, setCalcSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => { setCalcSaved(false); }, [sex, age, height, weight, bodyFat, activity, goal]);
 
   /* load */
   useEffect(() => {
@@ -583,6 +597,7 @@ export default function CaloriesDailyPage({ foods = DEFAULT_FOODS }) {
   };
 
   useEffect(() => {
+    if (isWeb !== false) return undefined;
     const shell = document.querySelector('.dashboard-icy');
     const body = document.getElementById('body');
     const dark = document.documentElement.classList.contains('dark')
@@ -600,7 +615,52 @@ export default function CaloriesDailyPage({ foods = DEFAULT_FOODS }) {
       body?.style.removeProperty('background');
       pane?.style.removeProperty('background');
     };
-  }, []);
+  }, [isWeb]);
+
+  const onSave = async () => {
+    const profile = { sex, age, height, weight, bodyFat, activity, goal };
+    setSaving(true);
+    try {
+      const saved = await saveCalculation(profile, `${weight || ''} kg`);
+      setCalcSaved(Boolean(saved));
+    } catch (error) {
+      setCalcSaved(false);
+      Notification(error?.response?.data?.message || t('web.saveFailed'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onFoodSearch = (v) => { setFoodSearch(v); if (!v || foodId) { setFoodId(''); setQty(''); } };
+  const onPickFood = (f) => {
+    setFoodId(f.id);
+    setFoodSearch(displayName(f));
+    if (f.unit === 'piece' && (!qty || toNumber(qty, 0) <= 0)) setQty('1');
+  };
+
+  if (isWeb === null) return null;
+
+  if (isWeb) {
+    const mealRows = mealItems.map((it) => {
+      const food = findFood(it.id);
+      if (!food) return null;
+      const n = toNumber(it.qty, 0);
+      const k = food.per > 0 ? n / food.per : 0;
+      return { food, qty: n, kcal: food.kcal * k, p: food.p * k, c: food.c * k, f: food.f * k };
+    }).filter(Boolean);
+    return (
+      <CalculatorDesktop
+        c={{
+          t, isEn, sex, setSex, age, setAge, height, setHeight, weight, setWeight, bodyFat, setBodyFat, activity, setActivity, goal, setGoal,
+          sexOptions, activityOptions, goalOptions, validationMsg, isGenerating, showSummary, generateSummary, resetAll,
+          bmr, tdee, targetCalories, proteinG, carbsG, fatG, leanMassKg, bodyFatN, monthlyKg: goalKgPerMonth(tdee, goal),
+          onSave, saving, calcSaved,
+          mergedFoods, displayName, foodSearch, onFoodSearch, onPickFood, selectedFood, qty, setQty, qtyN, qtyPlaceholder, quickFoodTotals, addItem,
+          mealRows, mealTotals, updateQty, removeItem, clearMeal: () => setMealItems([]),
+        }}
+      />
+    );
+  }
 
   const mealLabel = mealItems.length ? `${t('tabs.meal')} (${mealItems.length})` : t('tabs.meal');
 
@@ -780,17 +840,8 @@ export default function CaloriesDailyPage({ foods = DEFAULT_FOODS }) {
                   )}
                   <button
                     type="button"
-                    onClick={async () => {
-                      const profile = { sex, age, height, weight, bodyFat, activity, goal };
-                      try {
-                        const saved = await saveCalculation(profile, `${weight || ''} kg`);
-                        setCalcSaved(Boolean(saved));
-                      } catch (error) {
-                        setCalcSaved(false);
-                        Notification(error?.response?.data?.message || t('phone.saveCalc'), 'error');
-                      }
-                    }}
-                    disabled={!targetCalories}
+                    onClick={onSave}
+                    disabled={!targetCalories || saving}
                     className="flex h-11 w-full items-center justify-center rounded-2xl border border-(--color-primary-600)/30 bg-white text-sm font-bold text-(--color-primary-700) disabled:opacity-40"
                   >
                     {calcSaved ? `✓ ${t('phone.saveCalc')}` : t('phone.saveCalc')}
@@ -811,12 +862,8 @@ export default function CaloriesDailyPage({ foods = DEFAULT_FOODS }) {
               <FoodSearch
                 foods={mergedFoods}
                 value={foodSearch}
-                onChange={(v) => { setFoodSearch(v); if (!v) { setFoodId(''); setQty(''); } }}
-                onPick={(f) => {
-                  setFoodId(f.id);
-                  setFoodSearch(displayName(f));
-                  if (f.unit === 'piece' && (!qty || toNumber(qty, 0) <= 0)) setQty('1');
-                }}
+                onChange={(v) => { if (!v) onFoodSearch(''); }}
+                onPick={onPickFood}
                 placeholder={t('labels.searchFood')}
               />
               {selectedFood ? (
