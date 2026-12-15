@@ -1,0 +1,152 @@
+/*
+ * The revision studio as a dashboard page: the same panels, field sizes and buttons as the other pages.
+ * `.qr-page` is on the standalone page only, so the studio inside the WhatsApp Quran tab keeps its look.
+ */
+
+.qr-page .qr-panel,
+.qr-page .qr-done {
+	border: 1px solid var(--gm-line);
+	border-radius: var(--gm-radius-lg, 20px);
+	background: linear-gradient(
+		145deg,
+		color-mix(in srgb, var(--gm-paper) 90%, transparent),
+		color-mix(in srgb, var(--gm-paper) 72%, transparent)
+	);
+	box-shadow: var(--gm-shadow-3d);
+}
+
+.qr-page .qr-panel:not(.qr-live-settings) {
+	padding: 1.25rem;
+}
+
+/* Fields: 44px tall, 11px corners, like the inputs on the other pages. */
+.qr-page .qr-row {
+	gap: 0.85rem;
+}
+.qr-page .qr-field label,
+.qr-page .qr-lbl {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--gm-muted);
+}
+.qr-page .qr-select,
+.qr-page .qr-input,
+.qr-page .qr-repeat-trigger {
+	height: 44px;
+	border-color: var(--gm-line);
+	border-radius: 11px;
+	background: var(--gm-paper);
+	font-size: 13px;
+	font-weight: 600;
+}
+.qr-page .qr-repeat-menu {
+	min-width: 15rem;
+	border-radius: 14px;
+}
+.qr-page .qr-repeat-heading,
+.qr-page .qr-repeat-opt small {
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--gm-muted);
+}
+.qr-page .qr-repeat-opt strong,
+.qr-page .qr-repeat-count {
+	font-size: 12.5px;
+	font-weight: 700;
+}
+
+/* Quarters and pages */
+.qr-page .qr-units-count {
+	font-size: 12px;
+	font-weight: 600;
+}
+.qr-page .qr-units-toggle {
+	width: 32px;
+	height: 32px;
+	border-radius: 9px;
+}
+.qr-page .qr-units-collapsed {
+	min-height: 48px;
+	border-color: var(--gm-line);
+	border-radius: 12px;
+	background: transparent;
+	color: var(--gm-ink-soft);
+	font-size: 13px;
+	font-weight: 600;
+}
+.qr-page .qr-unit {
+	min-height: 46px;
+	border-radius: 11px;
+}
+.qr-page .qr-unit strong,
+.qr-page .qr-unit .qr-unit-part {
+	font-size: 12.5px;
+	font-weight: 700;
+}
+
+/* Summary and buttons */
+.qr-page .qr-bar {
+	margin-top: 1rem;
+	padding-top: 1rem;
+	border-top-color: var(--gm-line);
+}
+.qr-page .qr-sum {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--gm-ink-soft);
+}
+.qr-page .qr-cta {
+	min-height: 44px;
+	min-width: 130px;
+	border-radius: 12px;
+	font-size: 13.5px;
+	font-weight: 700;
+	background: linear-gradient(135deg, var(--color-gradient-from), var(--color-gradient-to));
+}
+.qr-page .qr-btn,
+.qr-page .qr-head-btn {
+	min-height: 40px;
+	height: 40px;
+	border-color: var(--gm-line);
+	border-radius: 12px;
+	font-size: 13px;
+	font-weight: 600;
+}
+.qr-page .qr-seg {
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--gm-muted) 10%, var(--gm-paper));
+}
+.qr-page .qr-seg button {
+	border-radius: 9px;
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+@media (min-width: 768px) {
+	.qr-page .qr-units {
+		--qr-unit-row: 3.4rem;
+		grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+		gap: 0.5rem;
+		max-height: calc(var(--qr-unit-row) * 6);
+	}
+}
+
+/* Phones: the soft raised cards of the other phone pages. */
+@media (max-width: 767px) {
+	.qr-page .qr-panel:not(.qr-live-settings),
+	.qr-page .qr-done {
+		padding: 1rem;
+		border-color: rgba(255, 255, 255, 0.85);
+		border-radius: 24px;
+		background: #eef2f9;
+		box-shadow: 5px 5px 8px rgba(100, 116, 139, 0.36);
+	}
+	html.dark .qr-page .qr-panel:not(.qr-live-settings),
+	html.dark .qr-page .qr-done,
+	html[data-theme-mode='dark'] .qr-page .qr-panel:not(.qr-live-settings),
+	html[data-theme-mode='dark'] .qr-page .qr-done {
+		border-color: var(--gm-line);
+		background: var(--gm-paper);
+		box-shadow: none;
+	}
+}

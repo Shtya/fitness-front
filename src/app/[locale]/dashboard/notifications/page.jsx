@@ -7,6 +7,8 @@ import io from 'socket.io-client';
 import { useTranslations, useLocale } from 'next-intl';
 import api from '@/utils/axios';
 import { Link } from '@/i18n/navigation';
+import { useIsWeb } from '@/hooks/useIsWeb';
+import { IntakeHero } from '@/components/pages/dashboard/intake/IntakeChrome';
 import '@/components/pages/dashboard/users/roster/roster.css';
 
 /* ─── helpers ─── */
@@ -222,6 +224,48 @@ function Row({ n, onRead, selected, onToggle, t }) {
   );
 }
 
+/** One line of the list on a web screen: pick, what it is, when, and what to do with it. */
+function WebRow({ n, onRead, selected, onToggle, t }) {
+  const s = tStyle(n.type);
+  const unread = !n.isRead;
+  const href = [n.url, n.data?.url].find(u => typeof u === 'string' && /^\/(?!\/)/.test(u));
+  const when = n.created_at || n.createdAt || n.date;
+  const title = n.title || t('row.defaultTitle');
+
+  return (
+    <li className={`flex items-center gap-3 border-b border-(--gm-line) px-4 py-3 transition-colors last:border-b-0 ${selected ? 'bg-[color-mix(in_srgb,var(--color-primary-500)_11%,transparent)]' : unread ? 'bg-[color-mix(in_srgb,var(--color-primary-500)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-primary-500)_8%,transparent)]' : 'hover:bg-[color-mix(in_srgb,var(--gm-ink)_3%,transparent)]'}`}>
+      <button type='button' role='checkbox' aria-checked={selected} onClick={() => onToggle?.(n.id)} aria-label={title} className={`grid size-[18px] shrink-0 place-items-center rounded-[6px] border-[1.5px] transition-colors ${selected ? 'border-(--color-primary-600) bg-(--color-primary-600) text-white' : 'border-(--gm-line) bg-(--gm-paper) hover:border-(--color-primary-400)'}`}>
+        {selected ? <Check className='size-3' strokeWidth={3} aria-hidden /> : null}
+      </button>
+      <span className={`grid size-9 shrink-0 place-items-center rounded-[11px] ${s.bg}`}>
+        <Bell className={`size-4 ${s.tx}`} aria-hidden />
+      </span>
+      <div className='min-w-0 flex-1'>
+        <p className='flex min-w-0 items-center gap-2'>
+          {unread && <span className='size-2 shrink-0 rounded-full bg-(--color-primary-500)' aria-hidden />}
+          <span dir='auto' className={`truncate text-[13.5px] ${unread ? 'font-bold gm-ink' : 'font-medium gm-ink-soft'}`}>{title}</span>
+        </p>
+        {n.message && <p dir='auto' className='mt-0.5 line-clamp-2 max-w-[90ch] text-start text-[12.5px] leading-relaxed gm-muted'>{n.message}</p>}
+      </div>
+      <time dateTime={when} title={when ? new Date(when).toLocaleString() : undefined} className='w-12 shrink-0 text-end text-[12px] tabular-nums gm-muted'>{fmtAgo(when, t)}</time>
+      <div className='flex w-[190px] shrink-0 items-center justify-end gap-2'>
+        {unread && (
+          <button type='button' onClick={() => onRead?.(n.id)} className='rs-btn h-8! px-2.5! text-[12px]!'>
+            <Check className='size-3.5' strokeWidth={2.4} /> {t('row.markRead')}
+          </button>
+        )}
+        {href && (
+          <Link href={href} onClick={() => unread && onRead?.(n.id)} className='rs-btn h-8! px-2.5! text-[12px]!'>
+            {t('row.open')} <ArrowUpRight className='size-3.5 rtl:-scale-x-100' />
+          </Link>
+        )}
+      </div>
+    </li>
+  );
+}
+
+const typeLabel = (type, t) => (t.has(`types.${type}`) ? t(`types.${type}`) : type.replace(/_/g, ' '));
+
 /* ─── type dropdown ─── */
 function TypeMenu({ value, options, onChange, t }) {
   const [open, setOpen] = useState(false);
@@ -238,7 +282,7 @@ function TypeMenu({ value, options, onChange, t }) {
     <div ref={ref} className='relative'>
       <button type='button' onClick={() => setOpen(o => !o)} className={`rs-btn${open || value !== 'all' ? ' is-on' : ''}`} aria-expanded={open}>
         <Filter className='size-4' strokeWidth={2} />
-        <span>{value === 'all' ? t('filter.all') : value}</span>
+        <span>{value === 'all' ? t('filter.all') : typeLabel(value, t)}</span>
         <ChevronDown className={`rs-btn__chev size-3.5${open ? ' rotate-180' : ''}`} strokeWidth={2.2} />
       </button>
       <AnimatePresence>
@@ -255,7 +299,7 @@ function TypeMenu({ value, options, onChange, t }) {
                 className={`flex w-full items-center gap-1.5 px-3 py-2 text-start text-[12.5px] font-medium transition-colors hover:bg-[color-mix(in_srgb,var(--color-primary-500)_8%,transparent)]
                   ${opt === value ? 'text-[var(--color-primary-700)] dark:text-[var(--color-primary-200)]' : 'gm-ink-soft'}`}>
                 {opt === value && <div className='size-1.5 shrink-0 rounded-full bg-[var(--color-primary-500)]' />}
-                {opt === 'all' ? t('filter.allTypes') : opt}
+                {opt === 'all' ? t('filter.allTypes') : typeLabel(opt, t)}
               </button>
             ))}
           </motion.div>
@@ -277,6 +321,7 @@ export default function NotificationsPage() {
   const tAll = useTranslations('notifications');
   const locale = useLocale();
   const isRTL = locale === 'ar';
+  const isWeb = useIsWeb();
 
   const { items, unread, loading, fetchPage, markRead, markAll, refetch, setItems } = useFeed({ pageSize: PAGE });
 
@@ -346,6 +391,87 @@ export default function NotificationsPage() {
   }, [tab, type]);
 
   const total = items.length;
+
+  // Same switch the other web pages use, so their input and button styles apply here too.
+  useEffect(() => {
+    if (!isWeb) return undefined;
+    document.documentElement.dataset.gmUsers = '1';
+    return () => { delete document.documentElement.dataset.gmUsers; };
+  }, [isWeb]);
+
+  if (isWeb === null) return null;
+
+  if (isWeb) {
+    const tabs = [['all', tAll('tabs.all'), total], ['unread', tAll('tabs.unread'), unread]];
+    return (
+      <div className='gm-surface rs-scope app-stack pb-10' dir={isRTL ? 'rtl' : 'ltr'}>
+        <IntakeHero
+          icon={Bell}
+          title={tAll('header.title')}
+          subtitle={tAll('header.subtitle', { total, unread })}
+          extra={(
+            <div className='flex items-center gap-2'>
+              <button type='button' onClick={refresh} className='rs-btn'>
+                <RefreshCw className={`size-4${spinning ? ' animate-spin' : ''}`} aria-hidden /> {tAll('actions.refresh')}
+              </button>
+              <button type='button' onClick={markAll} disabled={!unread} className='rs-cta h-10! disabled:pointer-events-none disabled:opacity-45'>
+                <CheckCheck className='size-4' aria-hidden /> {tAll('actions.markAllRead')}
+              </button>
+            </div>
+          )}
+        />
+        <section className='gm-panel'>
+          <div className='flex min-h-[65px] flex-wrap items-center gap-3 border-b border-(--gm-line) px-4 py-3'>
+            {sel.size > 0 ? (
+              <>
+                <p className='text-[13px] font-semibold gm-ink'>{tAll('bulk.selected', { count: sel.size })}</p>
+                <div className='ms-auto flex items-center gap-2'>
+                  <button type='button' onClick={selAll} className='rs-btn'>{tAll('bulk.selectAll')}</button>
+                  <button type='button' onClick={markSelRead} className='rs-btn is-on'><Check className='size-4' strokeWidth={2.4} /> {tAll('bulk.markRead')}</button>
+                  <button type='button' onClick={clearSel} className='rs-btn'><X className='size-4' /> {tAll('bulk.clear')}</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className='rs-seg'>
+                  {tabs.map(([k, l, count]) => (
+                    <button key={k} type='button' aria-pressed={tab === k} onClick={() => setTab(k)} className={`rs-seg__btn${tab === k ? ' is-on' : ''}`}>
+                      {tab === k && <span className='rs-seg__pill' />}
+                      {l} <span className='tabular-nums opacity-70'>{count}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className='ms-auto'><TypeMenu value={type} options={types} onChange={setType} t={tAll} /></div>
+              </>
+            )}
+          </div>
+          {loading ? (
+            <Skel />
+          ) : filtered.length === 0 ? (
+            <div className='py-20 text-center'>
+              <span className='mx-auto grid size-12 place-items-center rounded-[14px] bg-[color-mix(in_srgb,var(--color-primary-500)_12%,transparent)] text-(--color-primary-600)'><Inbox className='size-5' /></span>
+              <p className='mt-3 text-[14px] font-bold gm-ink'>{tAll('empty.title')}</p>
+              <p className='mt-1 text-[12.5px] gm-muted'>{tAll('empty.desc')}</p>
+            </div>
+          ) : (
+            grouped.map(({ d, l }) => (
+              <div key={d} className='border-b border-(--gm-line) last:border-b-0'>
+                <h2 className='border-b border-(--gm-line) bg-[color-mix(in_srgb,var(--gm-ink)_3%,transparent)] px-4 py-2 text-[12px] font-semibold gm-muted'><DayLabel iso={d} t={tAll} /></h2>
+                <ul>{l.map(n => <WebRow key={n.id} n={n} onRead={markRead} selected={sel.has(n.id)} onToggle={toggle} t={tAll} />)}</ul>
+              </div>
+            ))
+          )}
+          {!loading && filtered.length > 0 && hasMore && total >= PAGE ? (
+            <div className='border-t border-(--gm-line) p-3 text-center'>
+              <button type='button' onClick={more} disabled={loadMore} className='rs-btn'>
+                {loadMore && <Loader2 className='size-4 animate-spin' />} {loadMore ? tAll('footer.loading') : tAll('footer.loadMore')}
+              </button>
+            </div>
+          ) : null}
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div data-plain-page="1" className='rs-scope report-phone -mx-[var(--app-gutter)] min-h-full bg-white px-[var(--app-gutter)] pt-1 dark:bg-[#0b1220]' dir={isRTL ? 'rtl' : 'ltr'}>

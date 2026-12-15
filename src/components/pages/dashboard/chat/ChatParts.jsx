@@ -218,7 +218,7 @@ function MessageContent({ m, mine, t }) {
 	return null;
 }
 
-export const MessageList = memo(function MessageList({ msgs, me, endRef, t, locale, typing, onContentReady }) {
+export const MessageList = memo(function MessageList({ msgs, me, endRef, t, locale, typing, onContentReady, web = false }) {
 	const groups = [];
 	let lastDate = '';
 	msgs.forEach(m => {
@@ -240,7 +240,7 @@ export const MessageList = memo(function MessageList({ msgs, me, endRef, t, loca
 				if (item.type === 'sep') {
 					return (
 						<div key={item.id} className='py-3'>
-							<span className='mx-auto block w-fit rounded-full border border-white/80 bg-[#eef2f9] px-3.5 py-1 text-[11px] font-semibold text-(--color-primary-600) shadow-[3px_3px_8px_rgba(100,116,139,0.22)]'>
+							<span className={cls('mx-auto block w-fit rounded-full border px-3.5 py-1 text-[11px] font-semibold text-(--color-primary-600)', web ? 'border-(--gm-line) bg-(--gm-paper)' : 'border-white/80 bg-[#eef2f9] shadow-[3px_3px_8px_rgba(100,116,139,0.22)]')}>
 								{item.label}
 							</span>
 						</div>
@@ -252,13 +252,14 @@ export const MessageList = memo(function MessageList({ msgs, me, endRef, t, loca
 				const pending = !!m.pending;
 				return (
 					<div key={m.id || m.tempId} className={cls('flex items-start gap-1.5 px-1', mine ? 'justify-end' : 'justify-start', pending && 'opacity-70')}>
-						{!mine && <ChatAvatar user={other} size={26} raised className='mt-0.5' />}
+						{!mine && <ChatAvatar user={other} size={26} raised={!web} className='mt-0.5' />}
 						<div
 							className={cls(
-								'max-w-[76%] border border-white/80 px-3 py-2 shadow-[3px_4px_10px_rgba(100,116,139,0.22)]',
+								'border px-3 py-2',
+								web ? 'max-w-[min(76%,560px)] border-transparent' : 'max-w-[76%] border-white/80 shadow-[3px_4px_10px_rgba(100,116,139,0.22)]',
 								mine
 									? 'rounded-2xl bg-(--color-primary-100) text-(--color-primary-900) ltr:rounded-tr-sm rtl:rounded-tl-sm'
-									: 'rounded-2xl bg-[#eef2f9] text-slate-800 ltr:rounded-tl-sm rtl:rounded-tr-sm',
+									: cls('rounded-2xl ltr:rounded-tl-sm rtl:rounded-tr-sm', web ? 'bg-[color-mix(in_srgb,var(--gm-ink)_7%,var(--gm-paper))] gm-ink' : 'bg-[#eef2f9] text-slate-800'),
 							)}
 						>
 							<MessageContent m={m} mine={mine} t={t} />

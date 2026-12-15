@@ -13,11 +13,13 @@ import api from '@/utils/axios';
 import MultiLangText from '@/components/atoms/MultiLangText';
 import { ErrorBox, RowSkeleton } from '@/components/atoms/GmStates';
 import { Notification } from '@/config/Notification';
+import { useIsWeb } from '@/hooks/useIsWeb';
 import { useUser } from '@/hooks/useUser';
 import { useValues } from '@/context/GlobalContext';
 import {
 	AttachPreview, ChatAvatar, MessageList, MessageSkeleton, UnreadBadge,
 } from '@/components/pages/dashboard/chat/ChatParts';
+import ChatDesktop from '@/components/pages/dashboard/chat/ChatDesktop';
 import {
 	API_URL, cls, detectMessageType, formatDuration, getMessages, getOrCreateDirect,
 	listConversations, peerOf, previewOf, searchUsersApi, timeHHMM, uploadChatFile,
@@ -36,6 +38,7 @@ export default function ChatPage() {
 	const searchParams = useSearchParams();
 	const storedUser = useUser();
 	const role = String(storedUser?.role || '').toLowerCase();
+	const isWeb = useIsWeb();
 	const { setConversationId } = useValues();
 
 	const [me, setMe] = useState(null);
@@ -84,6 +87,7 @@ export default function ChatPage() {
 	const activeIdRef = useRef(null);
 	const meIdRef = useRef(null);
 	const convosReqRef = useRef(0);
+	const draftsRef = useRef({});
 
 	const hasAttaches = attaches.length > 0;
 	const isRTL = locale === 'ar';
@@ -631,6 +635,24 @@ export default function ChatPage() {
 		{ id: 'groups', icon: Users },
 	];
 
+	const onComposerChange = e => {
+		setText(e.target.value);
+		handleTyping();
+		const el = e.target;
+		el.style.height = 'auto';
+		el.style.height = `${Math.min(el.scrollHeight, 110)}px`;
+	};
+	const onComposerKeyDown = e => {
+		if (e.key === 'Enter' && (!e.shiftKey || e.metaKey || e.ctrlKey)) {
+			e.preventDefault();
+			send();
+		}
+	};
+	const onComposerBlur = () => {
+		if (activeId) socket?.emit('typing_stop', activeId);
+		if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+	};
+
 	const renderConvoList = () => (
 		<div className='min-h-0 flex-1 overflow-auto pb-3 pt-1'>
 			{loadingConvos ? (
@@ -816,6 +838,79 @@ export default function ChatPage() {
 		</div>
 	);
 
+	const fileInputs = (
+		<>
+			<input ref={imageInputRef} type='file' className='hidden' accept='image/*' multiple onChange={e => onPickFiles(e.target.files)} />
+			<input ref={cameraInputRef} type='file' className='hidden' accept='image/*' capture='environment' onChange={e => onPickFiles(e.target.files)} />
+			<input ref={fileInputRef} type='file' className='hidden' multiple onChange={e => onPickFiles(e.target.files)} />
+		</>
+	);
+
+	const thread = (
+		<div
+			ref={messagesScrollRef}
+			onScroll={e => {
+				const el = e.currentTarget;
+				shouldStickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+			}}
+			className={cls('min-h-0 flex-1 overflow-y-auto', isWeb ? 'px-5 py-4' : 'px-2 py-2')}
+		>
+			{!activeId ? (
+				<div className='grid h-full place-items-center px-6 text-center'>
+					<div>
+						<div className='mx-auto mb-5 grid h-[88px] w-[88px] place-items-center rounded-full border border-white/80 bg-[#eef2f9] text-(--color-primary-500) shadow-[4px_5px_12px_rgba(100,116,139,0.28)]'>
+							<MessageCircle size={38} strokeWidth={1.5} />
+						</div>
+						<p className='text-lg font-bold text-slate-900'>{t('empty.pick')}</p>
+						<p className='mx-auto mt-2 max-w-[240px] text-[13px] leading-5 text-slate-500'>{t('empty.hint')}</p>
+					</div>
+				</div>
+			) : msgErr ? (
+				<div className='p-4'><ErrorBox message={msgErr} onRetry={() => onSelectConversation(activeId)} retryLabel={t('common.retry')} busy={loadingMsgs} /></div>
+			) : loadingMsgs ? (
+				<MessageSkeleton />
+			) : (
+				<MessageList
+					msgs={msgs}
+					me={me}
+					endRef={endRef}
+					t={t}
+					locale={locale}
+					typing={typing}
+					web={isWeb}
+					onContentReady={stickToBottomIfNeeded}
+				/>
+			)}
+		</div>
+	);
+
+	if (isWeb === null) return null;
+
+	if (isWeb) {
+		// The list stays on screen here, so a half-written message must not follow you into the next chat.
+		const switchTo = id => {
+			if (id === activeId) return;
+			if (activeId) draftsRef.current[activeId] = text;
+			setText(draftsRef.current[id] || '');
+			attaches.forEach(a => a?.url && URL.revokeObjectURL(a.url));
+			setAttaches([]);
+			onSelectConversation(id);
+		};
+		return (
+			<ChatDesktop
+				c={{
+					t, locale, me, role, convos: filteredConvos, activeId, unreadTotal, onlineIds, conversation: activeConversation, otherUser, typing,
+					loadingConvos, convoErr, refreshConvos, onSelectConversation: switchTo, closeThread: () => setActiveId(null),
+					filterTabs, filterTab, setFilterTab, search, setSearch, searching, results, searchErr, openDirectWith, contactCoach, contactAdmin,
+					thread, fileInputs, text, textAreaRef, onComposerChange, onComposerKeyDown, onComposerBlur, attaches, removeAttach, canSend, send, sending,
+					pickFiles: () => fileInputRef.current?.click(),
+					quickEmoji: QUICK_EMOJI, emojiOpen, toggleEmoji: () => setEmojiOpen(v => !v), addEmoji: emoji => { setText(prev => prev + emoji); setEmojiOpen(false); textAreaRef.current?.focus(); },
+					recording, recordSecs, startVoiceRecording, stopVoiceRecording, cancelVoiceRecording,
+				}}
+			/>
+		);
+	}
+
 	return (
 		<div data-plain-page="1" className='report-phone mx-auto flex min-h-0 w-full max-w-[440px] flex-1 flex-col bg-white dark:bg-[#0b1220]'>
 			<aside className={cls('min-h-0 w-full flex-col', activeId ? 'hidden' : 'flex', role === 'client' && 'pb-[var(--client-dock)]')}>
@@ -826,40 +921,7 @@ export default function ChatPage() {
 
 			<section className={cls('min-h-0 min-w-0 flex-1 flex-col', activeId ? 'flex' : 'hidden')}>
 				{threadHeader}
-				<div
-					ref={messagesScrollRef}
-					onScroll={e => {
-						const el = e.currentTarget;
-						shouldStickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-					}}
-					className='min-h-0 flex-1 overflow-y-auto px-2 py-2'
-				>
-					{!activeId ? (
-						<div className='grid h-full place-items-center px-6 text-center'>
-							<div>
-								<div className='mx-auto mb-5 grid h-[88px] w-[88px] place-items-center rounded-full border border-white/80 bg-[#eef2f9] text-(--color-primary-500) shadow-[4px_5px_12px_rgba(100,116,139,0.28)]'>
-									<MessageCircle size={38} strokeWidth={1.5} />
-								</div>
-								<p className='text-lg font-bold text-slate-900'>{t('empty.pick')}</p>
-								<p className='mx-auto mt-2 max-w-[240px] text-[13px] leading-5 text-slate-500'>{t('empty.hint')}</p>
-							</div>
-						</div>
-					) : msgErr ? (
-						<div className='p-4'><ErrorBox message={msgErr} onRetry={() => onSelectConversation(activeId)} retryLabel={t('common.retry')} busy={loadingMsgs} /></div>
-					) : loadingMsgs ? (
-						<MessageSkeleton />
-					) : (
-						<MessageList
-							msgs={msgs}
-							me={me}
-							endRef={endRef}
-							t={t}
-							locale={locale}
-							typing={typing}
-							onContentReady={stickToBottomIfNeeded}
-						/>
-					)}
-				</div>
+				{thread}
 
 				<div className='shrink-0 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2'>
 					{!activeId ? (
@@ -917,23 +979,9 @@ export default function ChatPage() {
 									<textarea
 										ref={textAreaRef}
 										value={text}
-										onChange={e => {
-											setText(e.target.value);
-											handleTyping();
-											const el = e.target;
-											el.style.height = 'auto';
-											el.style.height = `${Math.min(el.scrollHeight, 110)}px`;
-										}}
-										onKeyDown={e => {
-											if (e.key === 'Enter' && (!e.shiftKey || e.metaKey || e.ctrlKey)) {
-												e.preventDefault();
-												send();
-											}
-										}}
-										onBlur={() => {
-											if (activeId) socket?.emit('typing_stop', activeId);
-											if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
-										}}
+										onChange={onComposerChange}
+										onKeyDown={onComposerKeyDown}
+										onBlur={onComposerBlur}
 										rows={1}
 										placeholder={t('composer.placeholder')}
 										className='max-h-[110px] min-h-7 min-w-0 flex-1 resize-none border-0 bg-transparent py-1 text-[15px] leading-5 text-slate-800 outline-none placeholder:text-slate-400'
@@ -952,9 +1000,7 @@ export default function ChatPage() {
 									</button>
 								)}
 							</div>
-							<input ref={imageInputRef} type='file' className='hidden' accept='image/*' multiple onChange={e => onPickFiles(e.target.files)} />
-							<input ref={cameraInputRef} type='file' className='hidden' accept='image/*' capture='environment' onChange={e => onPickFiles(e.target.files)} />
-							<input ref={fileInputRef} type='file' className='hidden' multiple onChange={e => onPickFiles(e.target.files)} />
+							{fileInputs}
 						</>
 					)}
 				</div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState, useCallback, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 
 import {
@@ -27,6 +27,7 @@ import {
 
 import { DEFAULT_FOODS } from './FoodCalorieDB';
 import CalculatorDesktop from './CalculatorDesktop';
+import { useIsWeb } from '@/hooks/useIsWeb';
 import { Notification } from '@/config/Notification';
 import { saveCalculation, upsertDeviceProfile } from '@/lib/calorie-saved';
 
@@ -90,14 +91,6 @@ function bmrMifflin({ sex, weightKg, heightCm, age }) {
 /* ---------------------------------------------
   SMALL UI ATOMS (theme-first)
 ---------------------------------------------- */
-const WEB_QUERY = '(min-width: 768px)';
-const watchWeb = (cb) => {
-  const mq = window.matchMedia(WEB_QUERY);
-  mq.addEventListener('change', cb);
-  return () => mq.removeEventListener('change', cb);
-};
-/** Phones keep the app-like screen; anything wider gets the web layout. */
-const useIsWeb = () => useSyncExternalStore(watchWeb, () => window.matchMedia(WEB_QUERY).matches, () => null);
 
 const cx = (...a) => a.filter(Boolean).join(' ');
 

@@ -4,13 +4,17 @@ import BoardTab from './BoardTab';
 import TodoTab from './TodoTab';
 import CalendarTab from './CalendarTab';
 import { useSearchParams } from 'next/navigation';
+import { useIsWeb } from '@/hooks/useIsWeb';
 
 export default function ProductivityDashboard() {
 	const searchParams = useSearchParams();
+	const isWeb = useIsWeb();
 	const validTabs = ['calendar', 'tasks', 'boards'];
 	const tabFromUrl = searchParams.get('tab');
 	const activeTab = validTabs.includes(tabFromUrl) ? tabFromUrl : 'calendar';
 
+	// The calendar draws its own web layout, on the dashboard's background.
+	if (activeTab === 'calendar' && isWeb) return <CalendarTab />;
 
 	return (
 		<div data-plain-page="1" className="report-phone min-h-full bg-white dark:bg-[#0b1220]">

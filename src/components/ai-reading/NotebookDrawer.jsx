@@ -92,7 +92,7 @@ function SaveBadge({ status, t, theme }) {
  * Side notebook for "topics to look up later". Autosaves to the DB on typing pause
  * and immediately on space / Enter. Usable inside the reader and from Studio.
  */
-export default function NotebookDrawer({ open, onClose, theme: themeProp, isRTL = false, book = null, fontFamily }) {
+export default function NotebookDrawer({ open, onClose, theme: themeProp, isRTL = false, book = null, fontFamily, headingFont = 'Newsreader, "Noto Naskh Arabic", Georgia, serif' }) {
 	const t = useTranslations('aiReading');
 	const theme = themeProp || THEME_STYLES.light;
 	const { notes, status } = useNotebook();
@@ -247,7 +247,7 @@ export default function NotebookDrawer({ open, onClose, theme: themeProp, isRTL 
 									>
 										<NotebookPen size={16} />
 									</span>
-									<h2 className="text-[19px] font-semibold" style={{ fontFamily: 'Newsreader, "Noto Naskh Arabic", Georgia, serif', color: theme.heading || theme.ink }}>{t('notebook.title')}</h2>
+									<h2 className="text-[19px] font-semibold" style={{ fontFamily: headingFont, color: theme.heading || theme.ink }}>{t('notebook.title')}</h2>
 									{openCount > 0 && (
 										<span
 											className="rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums"

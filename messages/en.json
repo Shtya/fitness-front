@@ -9566,6 +9566,13 @@
 			"all": "Type",
 			"allTypes": "All types"
 		},
+		"types": {
+			"form_submission": "Forms and reports",
+			"subscription_expired_login": "Expired subscriptions",
+			"whatsapp_message": "WhatsApp messages",
+			"whatsapp_assignment": "WhatsApp assignments",
+			"whatsapp_connection": "WhatsApp connection"
+		},
 		"bulk": {
 			"selected": "{count} selected",
 			"markRead": "Mark read",

@@ -4798,6 +4798,13 @@
 			"all": "نوع",
 			"allTypes": "جميع الأنواع"
 		},
+		"types": {
+			"form_submission": "الاستمارات والتقارير",
+			"subscription_expired_login": "اشتراكات منتهية",
+			"whatsapp_message": "رسائل واتساب",
+			"whatsapp_assignment": "إسناد محادثات واتساب",
+			"whatsapp_connection": "اتصال واتساب"
+		},
 		"bulk": {
 			"selected": "{count} محدد",
 			"markRead": "تحديد مقروء",

@@ -20,12 +20,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { useIsWeb } from "@/hooks/useIsWeb";
+import CalendarDesktop from "./CalendarDesktop";
 import api from "@/utils/axios";
 import MultiLangText from "@/components/atoms/MultiLangText";
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
 const DESIGN_STYLES = `
-  :root {
+  :root, .dashboard-icy {
     --cal-bg:        transparent;
     --cal-surface:   var(--gm-paper, #fff);
     --cal-surface2:  color-mix(in srgb, var(--gm-ink, #0f172a) 4%, var(--gm-paper, #fff));
@@ -869,6 +871,7 @@ export default function CalendarPage() {
   const router   = useRouter();
   const searchParams = useSearchParams();
   const isMobile = useIsMobile();
+  const isWeb    = useIsWeb();
 
   // State
   const [currentDate,           setCurrentDate]          = useState(new Date());
@@ -1166,14 +1169,37 @@ export default function CalendarPage() {
   }, [currentDate, settings.startOfWeek]);
 
   // ─── JSX ─────────────────────────────────────────────────────────────────
+  if (isWeb === null) return null;
+
   return (
-    <div className="cal-wrap mx-auto flex min-h-0 w-full max-w-[440px] flex-1 flex-col">
+    <div className={cn("cal-wrap", !isWeb && "mx-auto flex min-h-0 w-full max-w-[440px] flex-1 flex-col")}>
       <DesignStyles/>
 
       {showAddTypeDrawer && (
         <div className="cal-overlay fixed inset-0 z-40" onClick={()=>setShowAddTypeDrawer(false)}/>
       )}
 
+      {isWeb ? (
+        <CalendarDesktop
+          c={{
+            t, isRTL, weeks, settings, currentDate, setCurrentDate, setSelectedDate, day: selectedDate || new Date(), todayStr,
+            monthNames, dayNames, adjustedDayNames, eventTypes, selectedType, setSelectedType, getTypeLabel, getDateString, isWeekend,
+            visibleItems: date => getItemsForDate(date).filter(i => selectedType === "all" || i.type === selectedType),
+            hexOf: type => resolveTypeHex(type).hex,
+            typeColor: item => resolveTypeHex(eventTypes.find(tt => tt.id === item.type)),
+            isDone: (item, date) => !!completions[getCompletionKey(item.id, date)],
+            openAddPanel, openTypes: () => setShowAddTypeDrawer(true), openSettings: () => setShowSettingsDialog(true),
+            renderItem: (item, date, dateStr) => (
+              <ItemCard key={item.id} item={item} date={date} dateStr={dateStr}
+                eventTypes={eventTypes} completions={completions}
+                onToggle={toggleCompletion} onEdit={openEditPanel} onDelete={handleDeleteItem}
+                getTypeLabel={getTypeLabel} renderIcon={renderIcon} formatTime={formatTime}
+                t={t} dayNames={dayNames} isRTL={isRTL} source="desktop"/>
+            ),
+          }}
+        />
+      ) : (
+      <>
       <div className="m-[5px] rounded-3xl shadow-[5px_7px_14px_color-mix(in_srgb,var(--color-primary-900)_45%,transparent)]">
         <div
           className="relative overflow-hidden rounded-3xl border-[1.5px] border-t-white/40 border-s-white/30 border-e-[rgba(15,34,128,0.35)] border-b-[rgba(15,34,128,0.45)]"
@@ -1384,6 +1410,9 @@ export default function CalendarPage() {
         }}
       />
 
+      </>
+      )}
+
       {/* ═══ ITEM PANEL — desktop side panel / mobile bottom sheet ══ */}
       <ItemPanel
         open={showItemPanel}
@@ -1399,7 +1428,7 @@ export default function CalendarPage() {
 
       {/* ═══ ADD TYPE DRAWER ════════════════════════════════════ */}
       <div className={cn(
-        "fixed top-0 bottom-0 z-50 w-80 sm:w-96 flex flex-col cal-drawer",
+        "fixed top-0 bottom-0 z-50 min-[768px]:z-[70] w-80 sm:w-96 flex flex-col cal-drawer",
         isRTL?"right-0":"left-0",
         showAddTypeDrawer?"translate-x-0":isRTL?"translate-x-full":"-translate-x-full",
         "transition-transform duration-300 ease-[cubic-bezier(.16,1,.3,1)]"

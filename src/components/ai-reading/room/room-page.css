@@ -1,0 +1,131 @@
+/*
+ * The Reading Room as a dashboard page: the same colours, type and controls as the other pages.
+ * Scoped to html[data-room-page], which StudioApp sets only on its own route, so the room inside
+ * WhatsApp keeps its look. Dialogs and menus render on <body>, hence the flag on <html>.
+ */
+html[data-room-page] .rr {
+	--rr-bg: color-mix(in srgb, var(--color-primary-500) 4%, #fff);
+	--rr-surface: #fff;
+	--rr-sunken: color-mix(in srgb, #64748b 10%, #fff);
+	--rr-ink: var(--color-primary-900, #0f172a);
+	--rr-ink-2: #475569;
+	--rr-ink-3: #64748b;
+	--rr-line: color-mix(in srgb, var(--color-primary-300) 42%, transparent);
+	--rr-line-strong: color-mix(in srgb, var(--color-primary-300) 60%, transparent);
+	--rr-accent: var(--color-primary-600);
+	--rr-accent-hover: var(--color-primary-700);
+	--rr-accent-ink: #fff;
+	--rr-accent-soft: color-mix(in srgb, var(--color-primary-500) 12%, transparent);
+	--rr-danger: #dc2626;
+	--rr-danger-soft: rgba(220, 38, 38, 0.08);
+	--rr-radius: 20px;
+	--rr-serif: var(--font-ui);
+}
+
+html.dark[data-room-page] .rr,
+html[data-theme-mode='dark'][data-room-page] .rr {
+	--rr-bg: color-mix(in srgb, #10182a 70%, #0b1220);
+	--rr-surface: color-mix(in srgb, #10182a 88%, var(--color-primary-900) 12%);
+	--rr-sunken: color-mix(in srgb, #e8eef8 8%, #10182a);
+	--rr-ink: #e8eef8;
+	--rr-ink-2: #c9d7ee;
+	--rr-ink-3: #8fa3c0;
+	--rr-line: color-mix(in srgb, var(--color-primary-400) 28%, transparent);
+	--rr-line-strong: color-mix(in srgb, var(--color-primary-400) 40%, transparent);
+	--rr-accent: var(--color-primary-400);
+	--rr-accent-hover: var(--color-primary-300);
+	--rr-accent-ink: #0b1220;
+	--rr-danger: #f87171;
+	--rr-danger-soft: rgba(248, 113, 113, 0.12);
+}
+
+/* The dashboard's own background shows through. */
+html[data-room-page] .ai-reading-root.rr {
+	background: transparent;
+}
+
+/* The page title sits in the header now, so panel titles step down to section size. */
+html[data-room-page] .rr .rr-display {
+	font-size: clamp(19px, 1.7vw, 22px);
+	font-weight: 700;
+	line-height: 1.35;
+	letter-spacing: normal;
+}
+html[data-room-page] .rr h2.rr-serif {
+	font-weight: 700;
+	letter-spacing: normal;
+}
+html[data-room-page] .rr section > div > h2.rr-serif {
+	font-size: 18px;
+}
+
+html[data-room-page] .rr .rr-card {
+	background: linear-gradient(145deg, color-mix(in srgb, var(--rr-surface) 92%, transparent), color-mix(in srgb, var(--rr-surface) 76%, transparent));
+	box-shadow: var(--gm-shadow-3d, var(--rr-shadow-sm));
+}
+html[data-room-page] .rr .rr-btn {
+	border-radius: 12px;
+	font-size: 13px;
+}
+html[data-room-page] .rr .rr-btn-primary {
+	color: #fff;
+	background: linear-gradient(135deg, var(--color-gradient-from), var(--color-gradient-to));
+	box-shadow: 0 6px 14px color-mix(in srgb, var(--color-primary-600) 16%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+html[data-room-page] .rr .rr-btn-primary:hover:not(:disabled) {
+	background: linear-gradient(135deg, var(--color-gradient-from), var(--color-gradient-to));
+	filter: brightness(1.05);
+}
+html[data-room-page] .rr :is(.rr-tabs, .rr-tab, .rr-tab-pill, .rr-dropdown-btn, input.rr-field) {
+	border-radius: 12px;
+}
+html[data-room-page] .rr :is(.rr-tab, .rr-tab-pill) {
+	border-radius: 9px;
+}
+html[data-room-page] .rr .rr-tab[aria-current='page'] {
+	color: var(--rr-accent);
+}
+html[data-room-page] .rr .rr-icon-btn {
+	border-radius: 11px;
+}
+
+@media (max-width: 767px) {
+	html[data-room-page] .rr .rr-card {
+		border-color: rgba(255, 255, 255, 0.85);
+		border-radius: 24px;
+		background: #eef2f9;
+		box-shadow: 5px 5px 8px rgba(100, 116, 139, 0.3);
+	}
+	html.dark[data-room-page] .rr .rr-card,
+	html[data-theme-mode='dark'][data-room-page] .rr .rr-card {
+		border-color: var(--rr-line);
+		background: var(--rr-surface);
+		box-shadow: none;
+	}
+}
+
+/* Source tiles: the selected one is the app's gradient tile, so its text turns white. */
+html[data-room-page] .rr .rr-choice[aria-checked='true'] {
+	color: #fff;
+	border-color: transparent;
+}
+html[data-room-page] .rr .rr-choice[aria-checked='true'] .rr-faint {
+	color: rgba(255, 255, 255, 0.82);
+}
+html[data-room-page] .rr .rr-choice[aria-checked='true'] .rr-choice-icon {
+	background: rgba(255, 255, 255, 0.2);
+	color: #fff;
+}
+
+/* The notebook dialog renders on <body>, outside .rr. */
+html[data-room-page] {
+	--nb-paper: #fff;
+	--nb-ink: #0f172a;
+	--nb-muted: #64748b;
+}
+html.dark[data-room-page],
+html[data-theme-mode='dark'][data-room-page] {
+	--nb-paper: #131c2e;
+	--nb-ink: #e8eef8;
+	--nb-muted: #8fa3c0;
+}

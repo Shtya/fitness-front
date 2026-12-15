@@ -45,7 +45,9 @@ import {
 	EyeOff,
 } from 'lucide-react';
 import { IntakeHero } from '@/components/pages/dashboard/intake/IntakeChrome';
+import PhoneHero, { PhoneHeroButton } from '@/components/atoms/PhoneHero';
 import Select from '@/components/atoms/Select';
+import { useIsWeb } from '@/hooks/useIsWeb';
 import {
 	SURAHS,
 	BUILTIN_RECITERS,
@@ -72,6 +74,7 @@ import {
 } from './quran-revision-api';
 import '@/components/pages/dashboard/users/roster/roster.css';
 import './quran-revision.css';
+import './quran-page.css';
 
 const LS_PREFS = 'so7ba:quran-revision:prefs:v2';
 const LS_FAVS = 'so7ba:quran-revision:yt-favs:v1';
@@ -144,6 +147,9 @@ const FOLDER_FILTER_ALL = 'all';
 const REPEAT_OPTIONS = [1, 2, 3, 4, 5, 7, 10, 15];
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5];
 const QR_SELECT_CN = '!h-[2.2rem] !rounded-[0.65rem] !text-[0.75rem] !font-bold !bg-[var(--qr-soft,#f8fafc)] !border-(--gm-line)';
+
+/** On its own page the fields match the other dashboard pages. */
+const QR_SELECT_PAGE_CN = '!h-11 !rounded-[11px] !text-[13px] !font-semibold !bg-(--gm-paper) !border-(--gm-line)';
 
 const DEFAULT_PREFS = {
 	selectedSurahId: 2,
@@ -658,6 +664,8 @@ export default function QuranRevisionStudio({
 	const locale = useLocale();
 	const isAr = locale === 'ar';
 	const t = COPY[isAr ? 'ar' : 'en'];
+	const isPhone = useIsWeb() === false;
+	const selectCn = embedded ? QR_SELECT_CN : QR_SELECT_PAGE_CN;
 	const d = useCallback(v => dig(v, isAr), [isAr]);
 
 	const [hydrated, setHydrated] = useState(false);
@@ -2438,7 +2446,7 @@ export default function QuranRevisionStudio({
 								<p className="qr-drawer-title">{t.historyTitle}</p>
 								<p className="qr-drawer-sub">{d(history.length)}</p>
 							</div>
-							<div className="flex items-center gap-1.5">
+							<div className="flex items-center gap-1">
 								{history.length > 0 ? (
 									<button type="button" className="qr-btn !min-h-8 !px-2.5 !text-[11px]" onClick={clearHistory}>
 										{t.historyClear}
@@ -2907,7 +2915,7 @@ export default function QuranRevisionStudio({
 					clearable={false}
 					placeholder={t.surah}
 					cnLabel="qr-lbl !mb-1 !normal-case !tracking-normal"
-					cnInputParent={QR_SELECT_CN}
+					cnInputParent={selectCn}
 				/>
 			</div>
 			<div className="qr-field">
@@ -2927,7 +2935,7 @@ export default function QuranRevisionStudio({
 					searchable={false}
 					clearable={false}
 					cnLabel="qr-lbl !mb-1 !normal-case !tracking-normal"
-					cnInputParent={QR_SELECT_CN}
+					cnInputParent={selectCn}
 				/>
 			</div>
 			<div className="qr-field qr-field-repeat" ref={repeatMenuRef}>
@@ -3002,7 +3010,7 @@ export default function QuranRevisionStudio({
 					searchable
 					clearable={false}
 					cnLabel="qr-lbl !mb-1 !normal-case !tracking-normal"
-					cnInputParent={QR_SELECT_CN}
+					cnInputParent={selectCn}
 				/>
 			</div>
 		</div>
@@ -3056,8 +3064,9 @@ export default function QuranRevisionStudio({
 	return (
 		<div
 			className={cx(
-				'qr-studio gm-surface rs-scope mx-auto w-full max-w-[920px]',
-				embedded && 'is-embedded',
+				'qr-studio gm-surface rs-scope mx-auto w-full',
+				embedded ? 'is-embedded max-w-[920px]' : 'qr-page',
+				!embedded && isPhone && 'report-phone',
 				sessionPhase === 'active' ? 'is-session-active' : 'space-y-3 pb-8',
 			)}
 			dir={isAr ? 'rtl' : 'ltr'}
@@ -3079,6 +3088,25 @@ export default function QuranRevisionStudio({
 				)
 			) : (
 				<div className={cx('qr-studio-head', sessionPhase === 'active' && 'is-compact')}>
+					{isPhone ? (
+						<>
+							<PhoneHero
+								icon={BookMarked}
+								title={t.title}
+								subtitle={t.desc}
+								actions={(
+									<div className="flex items-center gap-1">
+										<PhoneHeroButton icon={History} label={t.history} onClick={openHistory} className="size-9! rounded-xl!" />
+										<PhoneHeroButton icon={Youtube} label={t.favorites} onClick={openFavs} className="size-9! rounded-xl!" />
+										<PhoneHeroButton icon={Info} label={t.tajweedLegend} onClick={() => setTajweedLegendOpen(true)} className="size-9! rounded-xl!" />
+									</div>
+								)}
+							/>
+							{sessionPhase === 'completed' ? (
+								<button type="button" className="qr-btn mx-[5px] mt-3" onClick={resetSetup}><RotateCcw size={14} />{t.newSession}</button>
+							) : null}
+						</>
+					) : (
 					<IntakeHero
 						icon={BookMarked}
 						title={t.title}
@@ -3087,6 +3115,7 @@ export default function QuranRevisionStudio({
 						ctaLabel={sessionPhase !== 'setup' ? t.newSession : null}
 						onCta={sessionPhase !== 'setup' ? resetSetup : undefined}
 					/>
+					)}
 				</div>
 			)}
 
