@@ -10,7 +10,7 @@
  */
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, EyeOff, Bookmark, Brain, Check, BookmarkPlus, BookOpenText, Clock3, Eye, Flame, Moon, Sun, MapPin, Plus, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, List, Pause, Play, Repeat, RotateCcw, RotateCw, Search, Settings2, SkipBack, SkipForward, TextSelect, Trash2, X } from 'lucide-react';
+import { ArrowRight, EyeOff, Headphones, Bookmark, Brain, Check, BookmarkPlus, BookOpenText, Clock3, Eye, Flame, Moon, Sun, MapPin, Plus, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, List, Pause, Play, Repeat, RotateCcw, RotateCw, Search, Settings2, SkipBack, SkipForward, TextSelect, Trash2, X } from 'lucide-react';
 import { playableAyahUrl, prefetchAyahAudio } from '../../quran-revision/ayah-audio-cache';
 import { SURAHS, BUILTIN_RECITERS, ayahAudioUrl } from '../../quran-revision/quran-data';
 import {
@@ -35,6 +35,7 @@ import { BOOKMARKS_EVENT, addBookmark, bookmarksOnPage, isAutoBookmark, isFixedB
 import TodayReadingTimer from './TodayReadingTimer';
 import { IDLE_MS, READING_EVENT, lastDays, logReading, pushReading, readAllReading, splitDuration, streak, syncReadingFromCloud } from './reading-time';
 import { fetchQuranRevisionState } from '../../quran-revision/quran-revision-api';
+import { PAGES_HEARD_EVENT, heardAt, markAyahHeard, readPagesHeard } from './pages-heard';
 import { PAGES_READ_EVENT, pageStreak, pagesOn, readPagesRead, recentDays, syncPagesReadFromCloud, togglePageRead } from './pages-read';
 import { dayKey } from './reading-time';
 import { DARK_THEMES, DEFAULT_EYE, EYE_EVENT, REST_EVERY_MS, REST_SECONDS, TEXT_SIZES, dimOpacity, isDefaultEye, readEye, resolveTheme, warmOpacity, writeEye } from './eye-comfort';
@@ -127,6 +128,8 @@ const L = {
 		readMarked: (p, n, f) => `اتسجّلت صفحة ${f(p)} — النهارده ${n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتين' : `${f(n)} صفحات`}`,
 		readUnmarked: (p, f) => `اتشالت صفحة ${f(p)} من قراية النهارده`,
 		readBadge: 'قريتها النهارده',
+		heardShort: 'اتسمعت',
+		heardBadge: (d) => `سمعت الصفحة دي كاملة من القارئ يوم ${d}`,
 		pageMistake: 'الصفحة دي فيها غلطة متسجلة',
 		todayTimer: 'وقت القراية النهارده',
 		timerOn: 'بيعدّ دلوقتي',
@@ -298,6 +301,8 @@ const L = {
 		readMarked: (p, n, f) => `Page ${f(p)} logged — ${f(n)} ${n === 1 ? 'page' : 'pages'} today`,
 		readUnmarked: (p, f) => `Page ${f(p)} taken off today's log`,
 		readBadge: 'Read today',
+		heardShort: 'Heard',
+		heardBadge: (d) => `You heard this whole page from the reciter on ${d}`,
 		pageMistake: 'This page has a recorded mistake',
 		todayTimer: 'Reading time today',
 		timerOn: 'Counting now',
@@ -1062,6 +1067,13 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 		window.addEventListener(PAGES_READ_EVENT, sync);
 		return () => window.removeEventListener(PAGES_READ_EVENT, sync);
 	}, []);
+	// Pages heard in full from the reciter (kept once, never per day).
+	const [heardLog, setHeardLog] = useState(() => (typeof window === 'undefined' ? {} : readPagesHeard()));
+	useEffect(() => {
+		const sync = () => setHeardLog(readPagesHeard());
+		window.addEventListener(PAGES_HEARD_EVENT, sync);
+		return () => window.removeEventListener(PAGES_HEARD_EVENT, sync);
+	}, []);
 	const [readFx, setReadFx] = useState(null); // { on, page, n, at } — the check + note after a double-tap
 	useEffect(() => {
 		if (!readFx) return undefined;
@@ -1433,6 +1445,13 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 		const prefs = readJson(LS_STUDIO_PREFS, {});
 		return (BUILTIN_RECITERS.find(r => r.id === prefs?.selectedReciterId) || BUILTIN_RECITERS[0]).folder;
 	};
+	/** This ayah played to its end: count it on its page (and the next one, if it runs over). */
+	const noteAyahHeard = (s, a) => {
+		const key = `${s}:${a}`;
+		void pageOfAyah(s, a)
+			.then(p => Promise.all([p, p + 1].filter(q => q <= PAGE_COUNT).map(q => loadPage(q).then(d => d?.keys?.includes(key) && markAyahHeard(q, d.keys, key)).catch(() => {}))))
+			.catch(() => {});
+	};
 	const nextAyah = (s, a) => {
 		const count = SURAH_BY_ID.get(s)?.versesCount || 0;
 		if (a < count) return [s, a + 1];
@@ -1470,6 +1489,7 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 		const advance = () => {
 			if (advanced) return;
 			advanced = true;
+			noteAyahHeard(s, a);
 			// recall: stop after this one, never run on into the ayah you are trying to remember
 			if (once) {
 				setPlaying(null);
@@ -2242,7 +2262,19 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 							) : (
 								<>
 									<b>{fmt(page)}</b>
-									<small>{t.pageWord}</small>
+									{/* every ayah on this page has played to its end from the reciter at some point */}
+									{heardAt(heardLog, page) ? (
+										<small
+											key={page}
+											className="mr-idle-heard"
+											title={t.heardBadge(new Date(heardAt(heardLog, page)).toLocaleDateString(ar ? 'ar-EG' : 'en', { day: 'numeric', month: 'long', year: 'numeric' }))}
+										>
+											<Headphones size={11} strokeWidth={2.6} aria-hidden="true" />
+											{t.heardShort}
+										</small>
+									) : (
+										<small>{t.pageWord}</small>
+									)}
 								</>
 							)}
 						</span>

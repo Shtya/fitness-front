@@ -451,3 +451,23 @@ html.dark .mr-mistake-dot,
 .mr .mr-page {
 	padding-block-start: calc(30px + env(safe-area-inset-top, 0px));
 }
+
+/* heard in full from the reciter: under the page number in the bottom bar, "اتسمعت" in blue */
+.mr-idle-mid .mr-idle-heard {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 2px;
+	padding: 1px 8px 1px 7px;
+	border-radius: 999px;
+	background: color-mix(in srgb, #3b7bbf 13%, transparent);
+	color: #2f6aa8;
+	font-weight: 800;
+	white-space: nowrap;
+	animation: mr-read-badge-in 0.3s ease-out;
+}
+html.dark .mr-idle-mid .mr-idle-heard,
+.mr[data-eye-dark] .mr-idle-mid .mr-idle-heard {
+	background: color-mix(in srgb, #7fb0e6 18%, transparent);
+	color: #9cc3ee;
+}
