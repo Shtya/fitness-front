@@ -3,7 +3,9 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/utils/axios';
-import { MESSAGE_PAGE_SIZE } from '../whatsapp-message-sync';
+import { MESSAGE_PAGE_SIZE, isMessageThreadCacheComplete } from '../whatsapp-message-sync';
+import { readWithRetry } from '../wa-request-retry';
+import { writeCachedMessagePage } from '../whatsapp-idb-cache';
 
 /** Matches ReactQuery provider defaults closely; WhatsApp list TTL historically 30s. */
 export const WHATSAPP_STALE_TIME = 30_000;
@@ -54,8 +56,10 @@ function parseMessagesCacheKey(key) {
 
 export async function fetchConversations(accountId, params = {}) {
 	const page = params.page || 1;
-	const { data } = await api.get(`/whatsapp/accounts/${accountId}/conversations`, {
+	const { data } = await readWithRetry((request, repeat) => api.get(`/whatsapp/accounts/${accountId}/conversations`, {
+		...request,
 		params: {
+			_r: repeat,
 			page,
 			limit: params.limit || 50,
 			search: params.search || undefined,
@@ -63,7 +67,7 @@ export async function fetchConversations(accountId, params = {}) {
 			kind: params.kind || undefined,
 			updatedSince: params.updatedSince || undefined,
 		},
-	});
+	}), { starts: [0, 6_000, 16_000] });
 	// Defensive: accept both `{ items }` and a bare array payload.
 	const items = Array.isArray(data?.items)
 		? data.items
@@ -98,8 +102,10 @@ export async function fetchConversations(accountId, params = {}) {
 export async function fetchMessages(conversationId, params = {}) {
 	const starredOnly = Boolean(params.starredOnly || params.importantOnly);
 	const pinnedOnly = Boolean(params.pinnedOnly);
-	const { data } = await api.get(`/whatsapp/conversations/${conversationId}/messages`, {
+	const { data } = await readWithRetry((request, repeat) => api.get(`/whatsapp/conversations/${conversationId}/messages`, {
+		...request,
 		params: {
+			_r: repeat,
 			limit: params.limit || 100,
 			before: params.before || undefined,
 			// Default off: open-chat uses sync/latest for provider history. Preview
@@ -108,9 +114,16 @@ export async function fetchMessages(conversationId, params = {}) {
 			starredOnly: starredOnly ? 1 : undefined,
 			pinnedOnly: pinnedOnly ? 1 : undefined,
 		},
-		signal: params.signal,
-	});
+	}), { signal: params.signal });
 	return Array.isArray(data) ? data : [];
+}
+
+/** Newest page of a chat, kept on the device so the next visit shows it at once. */
+export async function fetchNewestMessages(conversationId, { limit = MESSAGE_PAGE_SIZE, signal, starredOnly = false } = {}) {
+	const items = await fetchMessages(conversationId, { limit, signal, starredOnly });
+	const hasMore = items.length >= limit;
+	if (items.length && !starredOnly) void writeCachedMessagePage(conversationId, { items, hasMore });
+	return { items, hasMore, cachedAt: Date.now() };
 }
 
 /**
@@ -218,18 +231,12 @@ export function useWhatsAppQueryCache() {
 		async (conversationId, limit = MESSAGE_PAGE_SIZE) => {
 			if (!conversationId) return;
 			const existing = queryClient.getQueryData(whatsappKeys.messages(conversationId));
-			if (existing?.items?.length) return;
+			// A lone row put there by the socket is not the chat: those unread chats need it most.
+			if (isMessageThreadCacheComplete(existing)) return;
 			await queryClient.prefetchQuery({
 				queryKey: whatsappKeys.messages(conversationId),
-				queryFn: async ({ signal }) => {
-					const items = await fetchMessages(conversationId, { limit, signal });
-					return {
-						items,
-						hasMore: items.length >= limit,
-						cachedAt: Date.now(),
-					};
-				},
-				staleTime: WHATSAPP_STALE_TIME,
+				queryFn: ({ signal }) => fetchNewestMessages(conversationId, { limit, signal }),
+				staleTime: 0,
 			});
 		},
 		[queryClient],

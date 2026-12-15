@@ -61,8 +61,14 @@ function iconLink() {
 	return document.head.querySelector("link[rel~='icon']");
 }
 
+/* Phones show no tab icon, and drawing one took ~300 ms of a slow phone on every new count. */
+function hasTabIcons() {
+	return !window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+}
+
 /** Draws the count over the tab's current base icon (restores the plain icon at 0). */
 function applyFavicon(value) {
+	if (!hasTabIcons()) return;
 	const link = iconLink();
 	if (!link) return;
 	const href = link.getAttribute('href') || '';

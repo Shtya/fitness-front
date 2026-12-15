@@ -67,7 +67,22 @@ function pageKey(conversationId, starredOnly) {
 }
 
 export async function readCachedMessagePage(conversationId, starredOnly = false) {
-	const key = pageKey(conversationId, starredOnly);
+	return readRecord(pageKey(conversationId, starredOnly));
+}
+
+/**
+ * First page of the chat list, so reopening the app shows it before the server answers.
+ * Same store as the messages, so signing out clears it too; per user, as staff see other rows.
+ */
+export async function readCachedInbox(userId, accountId) {
+	return readRecord(`inbox:${userId}:${accountId}`);
+}
+
+export async function writeCachedInbox(userId, accountId, inbox) {
+	return putRecord({ ...inbox, key: `inbox:${userId}:${accountId}`, cachedAt: Date.now() });
+}
+
+async function readRecord(key) {
 	try {
 		const db = await openDb();
 		if (!db) return null;
@@ -79,7 +94,7 @@ export async function readCachedMessagePage(conversationId, starredOnly = false)
 		});
 		if (!page) return null;
 		if (Date.now() - (Number(page.cachedAt) || 0) > PAGE_TTL_MS) {
-			void dropCachedMessagePage(conversationId, starredOnly);
+			void dropRecord(key);
 			return null;
 		}
 		return page;
@@ -123,14 +138,20 @@ async function pruneCachedMessagePages(db) {
 
 export async function writeCachedMessagePage(conversationId, payload, starredOnly = false) {
 	const key = pageKey(conversationId, starredOnly);
-	const items = Array.isArray(payload?.items) ? payload.items.slice(-MESSAGES_PER_PAGE) : [];
-	const record = {
+	const all = Array.isArray(payload?.items) ? payload.items : [];
+	const items = all.slice(-MESSAGES_PER_PAGE);
+	return putRecord({
 		key,
 		conversationId,
 		starredOnly: Boolean(starredOnly),
 		items,
+		// Without this a chat shorter than one page looked unfinished and was never shown from here.
+		hasMore: items.length < all.length || payload?.hasMore !== false,
 		cachedAt: Date.now(),
-	};
+	});
+}
+
+async function putRecord(record) {
 	const put = async db =>
 		runTransaction(db, 'readwrite', store => {
 			store.put(record);
@@ -154,11 +175,15 @@ export async function writeCachedMessagePage(conversationId, payload, starredOnl
 }
 
 export async function dropCachedMessagePage(conversationId, starredOnly = false) {
+	return dropRecord(pageKey(conversationId, starredOnly));
+}
+
+async function dropRecord(key) {
 	try {
 		const db = await openDb();
 		if (!db) return;
 		await runTransaction(db, 'readwrite', store => {
-			store.delete(pageKey(conversationId, starredOnly));
+			store.delete(key);
 		});
 	} catch {
 		/* ignore */

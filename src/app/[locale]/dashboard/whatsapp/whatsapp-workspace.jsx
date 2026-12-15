@@ -435,6 +435,7 @@ import {
 import {
 	fetchConversations,
 	fetchMessages,
+	fetchNewestMessages,
 	messagesCacheKey,
 	useWhatsAppQueryCache,
 	WHATSAPP_STALE_TIME,
@@ -459,9 +460,13 @@ import MessageQuickActions from './MessageQuickActions';
 import WaSwipeRow from './WaSwipeRow';
 import { SWIPE_REPLY_TRIGGER_PX, swipeReplyState } from './wa-message-gestures';
 import {
+	readCachedInbox,
 	readCachedMessagePage,
+	writeCachedInbox,
 	writeCachedMessagePage,
 } from './whatsapp-idb-cache';
+import { readWithRetry } from './wa-request-retry';
+import { chatsToWarm } from './wa-warm-chats';
 import { waPerfCountRender, waPerfMark } from './wa-perf';
 import { shouldSaveViaShareSheet, toMediaFile } from './wa-save-file';
 import { saveMediaFiles } from './wa-save-prompt';
@@ -3741,6 +3746,8 @@ function WhatsAppWorkspaceContent() {
 	const statusRefreshInFlightRef = useRef(null);
 	const groupRequestId = useRef(0);
 	const conversationsRequestId = useRef(0);
+	/** Accounts whose device copy of the chat list was already looked up in this visit. */
+	const deviceInboxTriedRef = useRef(new Set());
 	const conversationSearchRequestId = useRef(0);
 	const tabRequestId = useRef(0);
 	/** Tabs whose data is already on screen for an account: revisits refresh in the
@@ -4230,11 +4237,13 @@ function WhatsAppWorkspaceContent() {
 	}, [conversationId]);
 	const unreadDividerMessageId = useMemo(() => {
 		if (!unreadAtOpen || unreadAtOpen.conversationId !== conversationId) return null;
+		// Rows from this device can miss the new ones in the middle; the line waits for the server.
+		if (threadSyncingId === conversationId) return null;
 		return firstUnreadMessageId(
 			effectiveMessages.filter(isRenderableWhatsAppMessage),
 			unreadAtOpen.count,
 		);
-	}, [conversationId, effectiveMessages, unreadAtOpen]);
+	}, [conversationId, effectiveMessages, threadSyncingId, unreadAtOpen]);
 	const unreadDividerIdRef = useRef(unreadDividerMessageId);
 	unreadDividerIdRef.current = unreadDividerMessageId;
 	const quickActionsMessage = useMemo(
@@ -5417,7 +5426,9 @@ function WhatsAppWorkspaceContent() {
 	}, [effectiveConversations, conversationFilter, archivedUnreadCount]);
 
 	const loadAccounts = useCallback(async () => {
-		const { data } = await api.get('/whatsapp/accounts');
+		const { data } = await readWithRetry((request, repeat) =>
+			api.get('/whatsapp/accounts', { ...request, params: { _r: repeat } }),
+		);
 		const list = Array.isArray(data) ? data : [];
 		const deepLink = readWhatsAppDeepLink();
 		const requestedAccount = list.find(item => item.id === deepLink.accountId);
@@ -6087,6 +6098,20 @@ function WhatsAppWorkspaceContent() {
 				return cached;
 			}
 		}
+		// Nothing in memory (the app was just opened): show the list this device kept meanwhile.
+		if (isFirstPage && useCache && !cacheHasRows && !options.force && !options.background && !deviceInboxTriedRef.current.has(id)) {
+			deviceInboxTriedRef.current.add(id);
+			void readCachedInbox(resolveStoredWhatsAppUserId(), id).then(inbox => {
+				if (!inbox?.items?.length || accountIdRef.current !== id) return;
+				if (conversationsCacheRef.current.get(id)?.items?.length || conversationsRef.current?.length) return;
+				if (chatSearchRef.current || assignmentFilterRef.current) return;
+				if (serverListFilter(conversationFilterRef.current) !== 'all') return;
+				setConversations(sortConversationsByActivity(inbox.items));
+				setConversationTotal(inbox.total || inbox.items.length);
+				setConversationScope(inbox.scope || 'all');
+				setInboxReady(true);
+			});
+		}
 		const serverFilterKey =
 			page === 1 && !append && !search && !assignedUserId && serverListFilter(filter) === filter && filter !== 'all'
 				? `${id}:${filter}`
@@ -6228,6 +6253,9 @@ function WhatsAppWorkspaceContent() {
 					? Math.max(existingCache?.total || 0, nextItems.length)
 					: next.total,
 			});
+		}
+		if (useCache && isFirstPage && items.length) {
+			void writeCachedInbox(resolveStoredWhatsAppUserId(), id, { items, total: next.total, scope: next.scope });
 		}
 		if (!isCurrent) {
 			return next;
@@ -6793,28 +6821,39 @@ function WhatsAppWorkspaceContent() {
 			conversationsRef.current.find(item => item.id === id) || null;
 		const allowProviderSync =
 			Boolean(canSync) && !isEmailMemoAiConversation(conversationMeta);
-		if (!messagesCacheRef.current.get(cacheKey) && !starredOnly) {
+		let serverPageLanded = false;
+		let shownFromDevice = false;
+		// Also when memory holds a row or two: a message that arrived for a closed chat leaves just
+		// itself there, and skipping the device copy made exactly those chats wait for the server.
+		if (!starredOnly && !isMessageThreadCacheComplete(messagesCacheRef.current.get(cacheKey))) {
 			void readCachedMessagePage(id, false).then(page => {
-				if (!page?.items?.length) return;
-				if (conversationIdRef.current !== id) return;
+				if (!page?.items?.length || serverPageLanded || !isCurrentRequest()) return;
 				const existing = messagesCacheRef.current.get(cacheKey);
 				if (isMessageThreadCacheComplete(existing)) return;
-				const idbCache = {
-					items: mergeMessages([], page.items, id),
-					hasMore:
-						page.items.length >= MESSAGE_PAGE_SIZE
-							? true
-							: page.hasMore !== false,
+				const deviceCache = {
+					items: mergeMessages(page.items, existing?.items || [], id),
+					hasMore: page.items.length >= MESSAGE_PAGE_SIZE || page.hasMore !== false,
 					cachedAt: page.cachedAt || Date.now(),
+					// Newer messages may be missing, so a later open must still ask the server.
+					fromDevice: true,
 				};
 				// A lone IDB row is the same as inbox preview — never treat it as hydrated.
-				if (!isMessageThreadCacheComplete(idbCache)) return;
-				if ((existing?.items?.length || 0) >= page.items.length) return;
-				messagesCacheRef.current.set(cacheKey, idbCache);
-				writeConversationMessages(id, () => idbCache.items);
-				setHasMoreMessages(Boolean(idbCache.hasMore));
+				if (!isMessageThreadCacheComplete(deviceCache)) return;
+				shownFromDevice = true;
+				messagesCacheRef.current.set(cacheKey, deviceCache);
+				// Keeps the newest message already on screen from the chat list.
+				writeConversationMessages(id, current =>
+					mergeMessages(
+						deviceCache.items,
+						current.filter(item => !String(item?.id || '').startsWith('inbox-preview-')),
+						id,
+					),
+				);
+				setHasMoreMessages(Boolean(deviceCache.hasMore));
+				setMessageCatchUp(current => (current?.conversationId === id ? null : current));
 				setLoadingMessages(false);
 				setMessagesSyncHint('');
+				setThreadSyncingId(id);
 				scrollMessagesToBottom();
 			});
 		}
@@ -6901,7 +6940,7 @@ function WhatsAppWorkspaceContent() {
 						itemCount: cached.items.length,
 						hasMore: cached.hasMore !== false,
 						socketHealthy: Boolean(socketRef.current?.connected),
-						needsCatchUp: catchUp.needed,
+						needsCatchUp: catchUp.needed || Boolean(cached.fromDevice),
 					})
 				) {
 					finishCatchUp(sortedCached);
@@ -6950,19 +6989,9 @@ function WhatsAppWorkspaceContent() {
 			}
 			const storedItems = await queryClient.fetchQuery({
 				queryKey,
-				queryFn: async ({ signal }) => {
-					const items = await fetchMessages(id, {
-						limit: MESSAGE_PAGE_SIZE,
-						signal,
-						starredOnly,
-					});
-					return {
-						items,
-						hasMore: items.length >= MESSAGE_PAGE_SIZE,
-						cachedAt: Date.now(),
-					};
-				},
-				staleTime: catchUp.needed
+				queryFn: ({ signal }) =>
+					fetchNewestMessages(id, { limit: MESSAGE_PAGE_SIZE, signal, starredOnly }),
+				staleTime: catchUp.needed || cached?.fromDevice
 					? 0
 					: openChatMessagesStaleTime({
 							forceProvider,
@@ -6970,7 +6999,9 @@ function WhatsAppWorkspaceContent() {
 							cacheIsFresh,
 						}),
 			});
+			serverPageLanded = true;
 			if (!isCurrentRequest()) return;
+			setThreadSyncingId(current => (current === id ? null : current));
 			const pageItems = Array.isArray(storedItems)
 				? storedItems
 				: storedItems?.items || [];
@@ -7250,10 +7281,14 @@ function WhatsAppWorkspaceContent() {
 				error?.code === 'ERR_CANCELED' ||
 				error?.message === 'canceled';
 			if (cancelled) return;
+			serverPageLanded = true;
+			setThreadSyncingId(current => (current === id ? null : current));
 			if (messageCatchUpRef.current?.conversationId === id) {
 				setMessageCatchUp(null);
 			}
-			if (!cached?.items?.length) {
+			if (shownFromDevice) {
+				toast.error(error.response?.data?.message || 'Could not load messages');
+			} else if (!cached?.items?.length) {
 				clearConversationMessages(id);
 				toast.error(error.response?.data?.message || 'Could not load messages');
 			}
@@ -7454,6 +7489,29 @@ function WhatsAppWorkspaceContent() {
 			}
 		};
 	}, []);
+
+	// Phones have no hover: once the list is up, fetch the chats most likely to be tapped, one
+	// at a time. Opening any chat cancels what is left (cancelIdleMessagePrefetch).
+	const warmedAccountRef = useRef(null);
+	useEffect(() => {
+		if (!inboxReady || !accountId || demo.settings.enabled || warmedAccountRef.current === accountId) return undefined;
+		if (!window.matchMedia('(max-width: 768px)').matches || navigator.connection?.saveData) return undefined;
+		let stopped = false;
+		const timer = window.setTimeout(async () => {
+			warmedAccountRef.current = accountId;
+			const ids = chatsToWarm(conversationsRef.current, {
+				isWarm: id => isDemoId(id) || isMessageThreadCacheComplete(messagesCacheRef.current.get(id)),
+			});
+			for (const id of ids) {
+				if (stopped || conversationIdRef.current || document.hidden) return;
+				await prefetchMessages(id, MESSAGE_PAGE_SIZE);
+			}
+		}, 1500);
+		return () => {
+			stopped = true;
+			window.clearTimeout(timer);
+		};
+	}, [accountId, demo.settings.enabled, inboxReady, prefetchMessages]);
 
 	const conversationRowHandlersRef = useRef(null);
 	conversationRowHandlersRef.current = {
@@ -8889,6 +8947,7 @@ function WhatsAppWorkspaceContent() {
 					providerHydratedAt: previous?.providerHydratedAt || 0,
 					lastProviderSyncAt: previous?.lastProviderSyncAt || null,
 					lastSyncReason: previous?.lastSyncReason || null,
+					...(previous?.fromDevice ? { fromDevice: true } : {}),
 				};
 				// Adapter writes RQ; incomplete pages are forced to refetch in loadMessages.
 				messagesCacheRef.current.set(targetConversationId, nextEntry);
@@ -10486,7 +10545,7 @@ function WhatsAppWorkspaceContent() {
 			hasMore: previous?.hasMore ?? true,
 			cachedAt: Date.now(),
 		});
-		void writeCachedMessagePage(targetConversationId, { items: nextItems });
+		void writeCachedMessagePage(targetConversationId, { items: nextItems, hasMore: previous?.hasMore ?? true });
 		if (conversationIdRef.current === targetConversationId) {
 			writeConversationMessages(targetConversationId, () => nextItems);
 		}
