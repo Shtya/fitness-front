@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import {
   Camera, UploadCloud, CheckCircle2, Loader2, Info, X, Images,
   Plus, ClipboardList, Eye, Utensils, Dumbbell, Ruler, ChevronRight,
@@ -18,7 +19,11 @@ import Textarea from '@/components/atoms/Textarea';
 import Select from '@/components/atoms/Select';
 import InputDate from '@/components/atoms/InputDate';
 import Img from '@/components/atoms/Img';
+import { useObjectUrl } from '@/components/atoms/GmFormParts';
 import api from '@/utils/axios';
+import EnablePushCard from '@/components/pages/dashboard/reports/EnablePushCard';
+import { BUILTIN_FIELD_LABEL_KEYS } from '@/components/pages/dashboard/reports/reportConfigModel';
+import { MEASURE_FIELDS, PHOTO_FIELDS, cleanAnswers, currentWeekStart, fieldOn, fieldRequired, isoDate, missingRequired, sectionOn, sectionOrder } from '@/components/pages/dashboard/reports/clientReportForm.mjs';
 
 /* ─────────────────────────── API helpers ─────────────────────────── */
 async function getClientReportConfig() {
@@ -75,7 +80,8 @@ function PhoneInput(props) {
   return <Input clearable={false} {...props} cnInputParent={NEU_FIELD} />;
 }
 function PhoneDate(props) {
-  return <InputDate {...props} cnInput={`${NEU_FIELD} !h-11`} />;
+  // Local midnight: a bare date would be read as UTC and can show the day before.
+  return <InputDate {...props} defaultValue={props.value ? `${props.value}T00:00:00` : undefined} cnInput={`${NEU_FIELD} !h-11`} />;
 }
 
 const Button = ({ children, className = '', disabled, onClick, type = 'button', color = 'primary' }) => {
@@ -102,9 +108,9 @@ const Button = ({ children, className = '', disabled, onClick, type = 'button', 
 };
 
 /* ─────────────────────────── Section Card ─────────────────────────── */
-function Section({ icon: Icon = Info, title, children, extra, accent }) {
+function Section({ icon: Icon = Info, title, children, extra, order }) {
   return (
-    <section className='overflow-hidden rounded-3xl border border-white/85 bg-[#eef2f9] shadow-[5px_5px_8px_rgba(100,116,139,0.32)]'>
+    <section style={order === undefined ? undefined : { order }} className='overflow-hidden rounded-3xl border border-white/85 bg-[#eef2f9] shadow-[5px_5px_8px_rgba(100,116,139,0.32)]'>
       <header className='flex items-center justify-between gap-2 border-b border-slate-400/15 bg-[rgba(37,99,235,0.06)] px-4 py-3'>
         <div className='flex min-w-0 items-center gap-2.5'>
           <div className='grid h-[30px] w-[30px] shrink-0 place-items-center rounded-xl bg-gradient-to-br from-(--color-gradient-from) to-(--color-gradient-to) text-white'>
@@ -187,8 +193,9 @@ function RatingStars({ label, value = 0, onChange = () => {}, max = 5, readOnly 
 }
 
 /* ─────────────────────────── Image Picker ─────────────────────────── */
-function ImagePicker({ openPopup, label, file, onPick, pickedUrl, onClearPicked, uploadText }) {
+function ImagePicker({ openPopup, label, file, onPick, pickedUrl, onClearPicked, uploadText, pickedText }) {
   const inputRef = useRef(null);
+  const preview = useObjectUrl(file);
   const hasPicked = !!pickedUrl;
 
   return (
@@ -212,12 +219,12 @@ function ImagePicker({ openPopup, label, file, onPick, pickedUrl, onClearPicked,
           </button>
           <div className='absolute bottom-2 left-2 right-2 bg-white/90 backdrop-blur-sm rounded-lg px-2 py-1 flex items-center justify-center gap-1'>
             <CheckCircle2 className='w-3.5 h-3.5 text-emerald-500' />
-            <span className='text-[11px] font-medium text-emerald-700'>تم الاختيار</span>
+            <span className='text-[11px] font-medium text-emerald-700'>{pickedText}</span>
           </div>
         </div>
       ) : file ? (
         <div className='relative'>
-          <img src={URL.createObjectURL(file)} alt={label} className='w-full h-36 object-cover' />
+          <img src={preview || undefined} alt={label} className='w-full h-36 object-cover' />
           <button
             type='button'
             onClick={() => onPick(null)}
@@ -332,7 +339,7 @@ function StatBadge({ label, value, unit }) {
 /* ─────────────────────────── Custom Field Renderer ─────────────────────────── */
 function CustomFieldInput({ field, value, onChange }) {
   const { type, label, placeholder, options, required } = field;
-  const fieldLabel = label || 'سؤال';
+  const fieldLabel = label || '—';
 
   if (type === 'boolean') {
     return (
@@ -396,13 +403,13 @@ function CustomFieldInput({ field, value, onChange }) {
 }
 
 /* ─────────────────────────── Custom Section ─────────────────────────── */
-function CustomGroupSection({ group, answers, onChange }) {
-  const fields = group.fields || [];
-  if (!group.enabled || !fields.length) return null;
+function CustomGroupSection({ group, answers, onChange, order }) {
+  const fields = (group.fields || []).filter(f => f.enabled !== false);
+  if (group.enabled === false || !fields.length) return null;
   return (
-    <Section icon={ClipboardList} title={group.label || 'قسم مخصص'}>
+    <Section icon={ClipboardList} title={group.label || '—'} order={order}>
       <div className='space-y-3'>
-        {fields.filter(f => f.enabled !== false).map(f => (
+        {fields.map(f => (
           <CustomFieldInput key={f.id} field={f} value={answers[`grp_${group.id}_${f.id}`]} onChange={v => onChange(`grp_${group.id}_${f.id}`, v)} />
         ))}
       </div>
@@ -413,6 +420,9 @@ function CustomGroupSection({ group, answers, onChange }) {
 /* ══════════════════════════ WeeklyReportPage ══════════════════════════ */
 export default function WeeklyReportPage() {
   const t = useTranslations();
+  const locale = useLocale();
+  const searchParams = useSearchParams();
+  const linkedReport = searchParams.get('report');
 
   const [unreadFeedbackCount, setUnreadFeedbackCount] = useState(0);
   const [unreadLoading, setUnreadLoading] = useState(false);
@@ -421,7 +431,7 @@ export default function WeeklyReportPage() {
   const [reportsError, setReportsError] = useState('');
   const [reportsPage, setReportsPage] = useState(1);
   const [reportsHasMore, setReportsHasMore] = useState(false);
-  const [tab, setTab] = useState('new');
+  const [tab, setTab] = useState(searchParams.get('tab') === 'history' ? 'history' : 'new');
   const [refreshing, setRefreshing] = useState(false);
   const [activeReport, setActiveReport] = useState(null);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -453,16 +463,15 @@ export default function WeeklyReportPage() {
 
   /* ── Config helpers ── */
   const isSecEnabled = useCallback((sectionKey) => {
-    return reportConfig?.sections?.[sectionKey]?.enabled ?? true;
+    return sectionOn(reportConfig, sectionKey);
   }, [reportConfig]);
 
   const isFieldEnabled = useCallback((sectionKey, fieldKey) => {
-    if (!isSecEnabled(sectionKey)) return false;
-    return reportConfig?.sections?.[sectionKey]?.fields?.[fieldKey]?.enabled ?? true;
-  }, [reportConfig, isSecEnabled]);
+    return fieldOn(reportConfig, sectionKey, fieldKey);
+  }, [reportConfig]);
 
   const isFieldRequired = useCallback((sectionKey, fieldKey) => {
-    return reportConfig?.sections?.[sectionKey]?.fields?.[fieldKey]?.required ?? false;
+    return fieldRequired(reportConfig, sectionKey, fieldKey);
   }, [reportConfig]);
 
   const getCustomFields = useCallback((sectionKey) => {
@@ -480,7 +489,7 @@ export default function WeeklyReportPage() {
     () =>
       yup.object({
         weekOf: yup.string().required(t('weekly.errors.required')),
-        cardioAdherence: yup.number().typeError(t('weekly.errors.required')).required(t('weekly.errors.required')).min(1).max(5),
+        cardioAdherence: yup.mixed(),
         measurements: yup.object({
           date: yup.string().when(['weight', 'waist', 'chest', 'hips', 'arms', 'thighs'], {
             is: (w, wa, c, h, a, th) => [w, wa, c, h, a, th].some(v => v !== '' && v != null),
@@ -506,10 +515,10 @@ export default function WeeklyReportPage() {
     [t],
   );
 
-  const { control, handleSubmit, setValue, watch, formState: { errors } } = useForm({
+  const { control, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm({
     resolver: yupResolver(schema),
     defaultValues: {
-      weekOf: '', cardioAdherence: '',
+      weekOf: currentWeekStart(), cardioAdherence: '',
       diet: { hungry: false, mentalComfort: false, wantSpecific: '', foodTooMuch: false, dietDeviation: { hasDeviation: false, times: '', details: '' } },
       training: { intensityOk: false, daysDeviation: { hasDeviation: false, count: '', reason: '' }, shapeChange: false, fitnessChange: false, sleepEnough: false, sleepHours: '', programNotes: '' },
       measurements: { date: '', weight: '', waist: '', chest: '', hips: '', arms: '', thighs: '' },
@@ -651,9 +660,16 @@ export default function WeeklyReportPage() {
       if (saved?.id) applyPhotoSetToPickedSides(saved.id);
       ['front','back','left','right','date','weight','note'].forEach(k => setValue(`addPhoto.${k}`, k === 'front' || k === 'back' || k === 'left' || k === 'right' ? undefined : ''));
       setShowAddPhotoForm(false); setOk(true);
-    } catch (err) { setServerError(err?.message || t('weekly.errors.unknown')); }
+    } catch (err) { setServerError(err?.response?.data?.message || t('weekly.errors.unknown')); }
     finally { setUploadingSet(false); setTimeout(() => setOk(false), 3000); }
   };
+
+  // A notification opens the note it is about: ?tab=history&report=<id>
+  useEffect(() => {
+    if (!linkedReport) return;
+    api.get(`/weekly-reports/${linkedReport}`).then(({ data }) => { if (data?.coachFeedback) handleOpenFeedback(data); }).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedReport]);
 
   const handleOpenFeedback = async report => {
     setActiveReport(report); setShowFeedbackModal(true);
@@ -669,9 +685,24 @@ export default function WeeklyReportPage() {
 
   const onSubmit = async values => {
     setServerError(''); setOk(false);
+    const missing = missingRequired(reportConfig, {
+      cardio: values.cardioAdherence,
+      wantSpecific: values.diet?.wantSpecific,
+      sleepHours: values.training?.sleepHours,
+      programNotes: values.training?.programNotes,
+      measurements: values.measurements,
+      photos: Object.fromEntries(PHOTO_FIELDS.map(k => [k, pickedSides[k] || { front: frontFile, back: backFile, left: leftFile, right: rightFile }[k] || values.addPhoto?.[k]])),
+      answers: customAnswers,
+    });
+    if (missing.length) {
+      if (missing.some(x => x.section === 'measurements' && x.key)) setShowAddMeasureForm(true);
+      setServerError(t('weekly.errors.missing', { list: missing.map(x => (x.key ? t(`reportConfig.${BUILTIN_FIELD_LABEL_KEYS[x.key]}`) : x.label || '—')).join(locale === 'ar' ? '، ' : ', ') }));
+      return;
+    }
     try {
       setSubmitting(true);
-      if (values.measurements?.date) await saveMeasurementInline();
+      const withMeasurements = isSecEnabled('measurements') && values.measurements?.date && MEASURE_FIELDS.some(k => `${values.measurements[k] ?? ''}`.trim() !== '');
+      if (withMeasurements) await saveMeasurementInline();
 
       let uploadedSides = { front: null, back: null, left: null, right: null };
       if (hasAnyPhotoNew) {
@@ -717,7 +748,8 @@ export default function WeeklyReportPage() {
           programNotes: values.training?.programNotes || '',
           cardioAdherence: Number(values.cardioAdherence),
         },
-        measurements: values.measurements?.date ? {
+        locale,
+        measurements: withMeasurements ? {
           date: values.measurements.date,
           weight: values.measurements.weight ? Number(values.measurements.weight) : null,
           waist: values.measurements.waist ? Number(values.measurements.waist) : null,
@@ -728,17 +760,29 @@ export default function WeeklyReportPage() {
         } : null,
         photos: photosPayload,
         notifyCoach: true,
-        customAnswers: Object.keys(customAnswers).length ? customAnswers : null,
+        customAnswers: cleanAnswers(reportConfig, customAnswers),
       });
 
+      const keptMeasurements = values.measurements;
+      reset();
+      setValue('measurements', keptMeasurements);
+      setCustomAnswers({});
+      setFrontFile(null); setBackFile(null); setLeftFile(null); setRightFile(null);
+      setPickedSides({ front: null, back: null, left: null, right: null }); setPhotoSelect('');
       setOk(true);
       try {
         const res = await fetchMyReports({ page: 1, limit: 5 });
         setMyReports(res.items || []); setReportsPage(1); setReportsHasMore(res.hasMore);
       } catch {}
-    } catch (e) { setServerError(typeof e === 'string' ? e : e?.message || t('weekly.errors.unknown')); }
+    } catch (e) {
+      const msg = e?.response?.data?.message;
+      setServerError((Array.isArray(msg) ? msg.join(', ') : msg) || t('weekly.errors.unknown'));
+    }
     finally { setSubmitting(false); setTimeout(() => setOk(false), 3500); }
   };
+
+  /** Label with a star when the coach made the question required. (The check runs on submit, so hidden fields never block the form.) */
+  const mark = (label, section, key) => (isFieldRequired(section, key) ? <span>{label} <span className='text-rose-500'>*</span></span> : label);
 
   /* ── render ── */
   return (
@@ -854,8 +898,9 @@ export default function WeeklyReportPage() {
         </div>
       )}
 
-    <form onSubmit={handleSubmit(onSubmit)} className={tab === 'history' ? 'hidden' : 'space-y-4 px-3 pt-3'}>
-          <Section title={t('weekly.basics')} icon={ClipboardList}>
+    <form noValidate onSubmit={handleSubmit(onSubmit)} className={tab === 'history' ? 'hidden' : 'flex flex-col gap-4 px-3 pt-3'}>
+          <EnablePushCard />
+          <Section title={t('weekly.basics')} icon={ClipboardList} order={0}>
           <div className='grid grid-cols-1 gap-4'>
             <div className='space-y-1.5'>
               <Controller
@@ -877,6 +922,7 @@ export default function WeeklyReportPage() {
               />
             </div>
 
+            {isFieldEnabled('training', 'cardioAdherence') && (
             <div>
               <Controller
                 control={control}
@@ -887,18 +933,19 @@ export default function WeeklyReportPage() {
                     value={Number(field.value) || 0}
                     onChange={n => field.onChange(String(n))}
                     size='lg'
-                    required
+                    required={isFieldRequired('training', 'cardioAdherence')}
                   />
                 )}
               />
               {errors?.cardioAdherence?.message && <div className='text-[11px] text-rose-500 mt-1 flex items-center gap-1'><X className='w-3 h-3' />{errors.cardioAdherence.message}</div>}
             </div>
+            )}
           </div>
           </Section>
 
       {/* ── Diet Section ── */}
       {isSecEnabled('diet') && (
-      <Section title={t('weekly.diet.title')} icon={Utensils}>
+      <Section title={t('weekly.diet.title')} icon={Utensils} order={1 + sectionOrder(reportConfig, 'diet')}>
         <div className='space-y-2'>
           {isFieldEnabled('diet','hungry') && <Controller name='diet.hungry' control={control} render={({ field }) => <SwitchRow label={t('weekly.diet.hungry')} value={field.value} onChange={field.onChange} />} />}
           {isFieldEnabled('diet','mentalComfort') && <Controller name='diet.mentalComfort' control={control} render={({ field }) => <SwitchRow label={t('weekly.diet.comfort')} value={field.value} onChange={field.onChange} />} />}
@@ -909,7 +956,7 @@ export default function WeeklyReportPage() {
         {isFieldEnabled('diet','wantSpecific') && (
         <div className='pt-1'>
           <Controller name='diet.wantSpecific' control={control} render={({ field }) => (
-            <PhoneInput label={t('weekly.diet.wantSpecific.title')} value={field.value} onChange={field.onChange} placeholder={t('weekly.diet.wantSpecific.ph')} />
+            <PhoneInput required={false} label={mark(t('weekly.diet.wantSpecific.title'), 'diet', 'wantSpecific')} value={field.value} onChange={field.onChange} placeholder={t('weekly.diet.wantSpecific.ph')} />
           )} />
         </div>
         )}
@@ -921,7 +968,7 @@ export default function WeeklyReportPage() {
                 <PhoneInput label={t('weekly.diet.deviation.times')} type='number' inputMode='numeric' value={field.value} onChange={val => field.onChange(String(val))} />
               )} />
               <Controller name='diet.dietDeviation.details' control={control} render={({ field }) => (
-                <PhoneInput label={t('weekly.diet.deviation.details')} value={field.value} onChange={e => field.onChange(e.target.value)} placeholder={t('weekly.diet.deviation.ph')} />
+                <PhoneInput label={t('weekly.diet.deviation.details')} value={field.value} onChange={field.onChange} placeholder={t('weekly.diet.deviation.ph')} />
               )} />
             </div>
           </div>
@@ -936,7 +983,7 @@ export default function WeeklyReportPage() {
 
       {/* ── Training Section ── */}
       {isSecEnabled('training') && (
-      <Section title={t('weekly.training.title')} icon={Dumbbell}>
+      <Section title={t('weekly.training.title')} icon={Dumbbell} order={1 + sectionOrder(reportConfig, 'training')}>
         <div className='space-y-2'>
           {isFieldEnabled('training','intensityOk') && <Controller name='training.intensityOk' control={control} render={({ field }) => <SwitchRow label={t('weekly.training.intensityOk')} value={field.value} onChange={field.onChange} />} />}
           {isFieldEnabled('training','daysDeviation') && <Controller name='training.daysDeviation.hasDeviation' control={control} render={({ field }) => <SwitchRow label={t('weekly.training.daysDeviation')} value={field.value} onChange={field.onChange} />} />}
@@ -952,7 +999,7 @@ export default function WeeklyReportPage() {
                 <PhoneInput label={t('weekly.training.deviation.count')} type='number' inputMode='numeric' value={field.value} onChange={val => field.onChange(String(val))} />
               )} />
               <Controller name='training.daysDeviation.reason' control={control} render={({ field }) => (
-                <PhoneInput label={t('weekly.training.deviation.reason')} value={field.value} onChange={e => field.onChange(e.target.value)} />
+                <PhoneInput label={t('weekly.training.deviation.reason')} value={field.value} onChange={field.onChange} />
               )} />
             </div>
           </div>
@@ -960,10 +1007,10 @@ export default function WeeklyReportPage() {
 
         <div className='mt-2 grid grid-cols-1 grid-cols-1 gap-3'>
           {isFieldEnabled('training','sleepHours') && <Controller name='training.sleepHours' control={control} render={({ field }) => (
-            <PhoneInput label={t('weekly.training.sleepHours')} type='number' inputMode='numeric' value={field.value} onChange={val => field.onChange(String(val))} />
+            <PhoneInput label={mark(t('weekly.training.sleepHours'), 'training', 'sleepHours')} type='number' inputMode='numeric' value={field.value} onChange={val => field.onChange(String(val))} />
           )} />}
           {isFieldEnabled('training','programNotes') && <Controller name='training.programNotes' control={control} render={({ field }) => (
-            <PhoneInput label={t('weekly.training.notes.title')} value={field.value} onChange={e => field.onChange(e.target.value)} placeholder={t('weekly.training.notes.ph')} />
+            <PhoneInput label={mark(t('weekly.training.notes.title'), 'training', 'programNotes')} value={field.value} onChange={field.onChange} placeholder={t('weekly.training.notes.ph')} />
           )} />}
         </div>
 
@@ -978,6 +1025,7 @@ export default function WeeklyReportPage() {
       {isSecEnabled('measurements') && (
       <Section
         title={t('weekly.measurements.title')}
+        order={1 + sectionOrder(reportConfig, 'measurements')}
         icon={Ruler}
         extra={
           <Button type='button' color={showAddMeasureForm ? 'ghost' : 'neutral'} onClick={() => setShowAddMeasureForm(s => !s)} className='!py-1.5 !px-3 text-xs'>
@@ -1004,7 +1052,7 @@ export default function WeeklyReportPage() {
               { key: 'hips', label: t('weekly.measurements.hips') || 'أرداف', unit: 'cm' },
               { key: 'arms', label: t('weekly.measurements.arms') || 'ذراعان', unit: 'cm' },
               { key: 'thighs', label: t('weekly.measurements.thighs') || 'أفخاذ', unit: 'cm' },
-            ].filter(f => `${m?.[f.key] ?? ''}`.trim() !== '').map(f => (
+            ].filter(f => isFieldEnabled('measurements', f.key) && `${m?.[f.key] ?? ''}`.trim() !== '').map(f => (
               <div key={f.key} className='flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-primary-50)] border border-[var(--color-primary-100)] text-xs font-semibold text-[var(--color-primary-700)]'>
                 <TrendingUp className='w-3 h-3' />
                 <span>{f.label}:</span>
@@ -1029,12 +1077,12 @@ export default function WeeklyReportPage() {
                   error={errors?.measurements?.date?.message}
                 />
               )} />
-              <Controller name='measurements.weight' control={control} render={({ field }) => <PhoneInput label={t('weekly.measurements.weight')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />
-              <Controller name='measurements.waist' control={control} render={({ field }) => <PhoneInput label={t('weekly.measurements.waist')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />
-              <Controller name='measurements.chest' control={control} render={({ field }) => <PhoneInput label={t('weekly.measurements.chest')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />
-              <Controller name='measurements.hips' control={control} render={({ field }) => <PhoneInput label={t('weekly.measurements.hips') || 'الأرداف'} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />
-              <Controller name='measurements.arms' control={control} render={({ field }) => <PhoneInput label={t('weekly.measurements.arms') || 'الذراعان'} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />
-              <Controller name='measurements.thighs' control={control} render={({ field }) => <PhoneInput label={t('weekly.measurements.thighs') || 'الأفخاذ'} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />
+              {isFieldEnabled('measurements', 'weight') && <Controller name='measurements.weight' control={control} render={({ field }) => <PhoneInput label={mark(t('weekly.measurements.weight'), 'measurements', 'weight')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />}
+              {isFieldEnabled('measurements', 'waist') && <Controller name='measurements.waist' control={control} render={({ field }) => <PhoneInput label={mark(t('weekly.measurements.waist'), 'measurements', 'waist')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />}
+              {isFieldEnabled('measurements', 'chest') && <Controller name='measurements.chest' control={control} render={({ field }) => <PhoneInput label={mark(t('weekly.measurements.chest'), 'measurements', 'chest')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />}
+              {isFieldEnabled('measurements', 'hips') && <Controller name='measurements.hips' control={control} render={({ field }) => <PhoneInput label={mark(t('weekly.measurements.hips') || 'الأرداف', 'measurements', 'hips')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />}
+              {isFieldEnabled('measurements', 'arms') && <Controller name='measurements.arms' control={control} render={({ field }) => <PhoneInput label={mark(t('weekly.measurements.arms') || 'الذراعان', 'measurements', 'arms')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />}
+              {isFieldEnabled('measurements', 'thighs') && <Controller name='measurements.thighs' control={control} render={({ field }) => <PhoneInput label={mark(t('weekly.measurements.thighs') || 'الأفخاذ', 'measurements', 'thighs')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />} />}
             </div>
             <div className='flex gap-2'>
               <Button type='button' onClick={saveMeasurementInline}>
@@ -1046,6 +1094,10 @@ export default function WeeklyReportPage() {
             </div>
           </div>
         )}
+
+        {getCustomFields('measurements').filter(f => f.enabled !== false).map(f => (
+          <CustomFieldInput key={f.id} field={f} value={customAnswers[`measurements_${f.id}`]} onChange={v => setCustomAnswer(`measurements_${f.id}`, v)} />
+        ))}
       </Section>
       )}
 
@@ -1053,6 +1105,7 @@ export default function WeeklyReportPage() {
       {isSecEnabled('photos') && (
       <Section
         title={t('weekly.photos.title')}
+        order={1 + sectionOrder(reportConfig, 'photos')}
         icon={Camera}
         extra={
           <Button type='button' color={showAddPhotoForm ? 'ghost' : 'neutral'} onClick={() => setShowAddPhotoForm(s => !s)} className='!py-1.5 !px-3 text-xs'>
@@ -1082,7 +1135,7 @@ export default function WeeklyReportPage() {
         {showAddPhotoForm && (
           <div className='space-y-4 rounded-3xl border border-white/80 bg-[#eef2f9] p-4 shadow-[3px_3px_6px_rgba(100,116,139,0.18)]'>
             <div className='grid grid-cols-2 grid-cols-2 gap-3'>
-              {['front','back','right','left'].map(side => (
+              {PHOTO_FIELDS.filter(side => isFieldEnabled('photos', side)).map(side => (
                 <Controller key={side} name={`addPhoto.${side}`} control={control} render={({ field }) => (
                   <ImagePicker
                     label={t(`weekly.photos.${side}`)}
@@ -1101,7 +1154,7 @@ export default function WeeklyReportPage() {
                 <PhoneDate
                   label={<span>{t('weekly.photos.date')}{hasAnyPhotoNew ? <span className='text-rose-500'> *</span> : null}</span>}
                   type='date' value={field.value}
-                  onChange={v => field.onChange(typeof v === 'string' ? v : v?.target?.value)}
+                  onChange={v => field.onChange(v instanceof Date && !isNaN(v) ? isoDate(v) : v)}
                   error={errors?.addPhoto?.date?.message}
                 />
               )} />
@@ -1109,7 +1162,7 @@ export default function WeeklyReportPage() {
                 <PhoneInput label={t('weekly.photos.weight')} type='number' inputMode='decimal' value={field.value} onChange={val => field.onChange(String(val))} />
               )} />
               <Controller name='addPhoto.note' control={control} render={({ field }) => (
-                <PhoneInput label={t('weekly.photos.note')} value={field.value} onChange={e => field.onChange(e.target.value)} />
+                <PhoneInput label={t('weekly.photos.note')} value={field.value} onChange={field.onChange} />
               )} />
             </div>
 
@@ -1128,10 +1181,11 @@ export default function WeeklyReportPage() {
         {/* Preview picked sides */}
         {!showAddPhotoForm && (
           <div className='grid grid-cols-2 grid-cols-2 gap-3 mt-1'>
-            {['front','back','right','left'].map(side => (
+            {PHOTO_FIELDS.filter(side => isFieldEnabled('photos', side)).map(side => (
               <ImagePicker
                 key={side}
-                label={t(`weekly.photos.${side}`)}
+                pickedText={t('weekly.photos.picked')}
+                label={mark(t(`weekly.photos.${side}`), 'photos', side)}
                 openPopup={openPickPhotosModal}
                 file={side === 'front' ? frontFile : side === 'back' ? backFile : side === 'right' ? rightFile : leftFile}
                 onPick={side === 'front' ? setFrontFile : side === 'back' ? setBackFile : side === 'right' ? setRightFile : setLeftFile}
@@ -1142,15 +1196,20 @@ export default function WeeklyReportPage() {
             ))}
           </div>
         )}
+
+        {getCustomFields('photos').filter(f => f.enabled !== false).map(f => (
+          <CustomFieldInput key={f.id} field={f} value={customAnswers[`photos_${f.id}`]} onChange={v => setCustomAnswer(`photos_${f.id}`, v)} />
+        ))}
       </Section>
       )}
 
       {/* ── Custom Groups (from coach/admin config) ── */}
       {customGroups.map(group => (
-        <CustomGroupSection key={group.id} group={group} answers={customAnswers} onChange={setCustomAnswer} />
+        <CustomGroupSection key={group.id} group={group} order={1 + sectionOrder(reportConfig, group.id)} answers={customAnswers} onChange={setCustomAnswer} />
       ))}
 
       {/* ── Status messages ── */}
+      <div className='order-last space-y-4'>
       {ok && (
         <div className='flex items-center gap-3 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium animate-in slide-in-from-bottom-2 duration-300'>
           <div className='w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center shrink-0'>
@@ -1176,6 +1235,7 @@ export default function WeeklyReportPage() {
         {submitting ? <Loader2 className='h-4 w-4 animate-spin' /> : <ClipboardList size={18} strokeWidth={2.2} />}
         {submitting ? t('weekly.submit.sending') : t('weekly.submit.cta')}
       </button>
+      </div>
 
       {/* ── Photo picker modal ── */}
       {showPickModal && (

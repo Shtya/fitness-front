@@ -2,10 +2,11 @@
 
 import { memo } from 'react';
 import { Bell, BellOff, CalendarClock, Clock, MessagesSquare, Minus, Plus, Repeat, RotateCcw } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 import { FIELD_BG, FIELD_SHELL, FLOAT_LABEL, GmSection, GmSwitch, GmTextarea } from '@/components/atoms/GmFormParts';
 import { DAYS_OF_WEEK } from './reportConfigModel';
+import EnablePushCard from './EnablePushCard';
 
 const STEP_BTN = 'grid size-8 shrink-0 place-items-center rounded-[9px] gm-ink-soft transition-colors hover:bg-[color-mix(in_srgb,var(--color-primary-100)_60%,transparent)] hover:text-(--color-primary-600) disabled:cursor-not-allowed disabled:opacity-35';
 
@@ -29,11 +30,15 @@ function Stepper({ label, unit, value, min, max, onChange }) {
 	);
 }
 
-function ReportNotifications({ notifications, defaults, onChange }) {
+function ReportNotifications({ notifications, defaults, lastRun, onChange }) {
 	const t = useTranslations('reportConfig');
-	const enabled = notifications?.enabled !== false;
+	const locale = useLocale();
+	const enabled = notifications?.enabled === true;
+	const zone = notifications?.timezone || 'Africa/Cairo';
 
 	return (
+		<div className='space-y-4'>
+		<EnablePushCard />
 		<GmSection
 			icon={Bell}
 			className='gm-panel p-4! sm:p-5!'
@@ -78,12 +83,17 @@ function ReportNotifications({ notifications, defaults, onChange }) {
 									className='w-full min-w-0 bg-transparent font-en text-[13px] font-semibold tabular-nums text-(--gm-ink) outline-none [&::-webkit-calendar-picker-indicator]:opacity-60'
 								/>
 							</label>
+							<p className='text-[12px] leading-relaxed gm-muted'>
+								{t('coachConfig.notif.zone')} <bdi dir='ltr' className='font-en'>{zone}</bdi>. {lastRun
+									? t('coachConfig.notif.lastRun', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', numberingSystem: 'latn' }).format(new Date(lastRun.at)), count: lastRun.sent })
+									: t('coachConfig.notif.neverRun')}
+							</p>
 							<div className='border-t border-(--gm-line) pt-4'>
 								<p className='mb-3 flex items-center gap-1.5 text-[12px] font-bold gm-ink'>
 									<Repeat className='size-3.5 text-(--gm-warn)' />
 									{t('coachConfig.notif.reminders')}
 								</p>
-								<div className='grid gap-3 sm:grid-cols-2'>
+								<div className='grid gap-4 2xl:grid-cols-2'>
 									<Stepper
 										label={t('coachConfig.notif.reminderAfterDays')}
 										unit={t('coachConfig.notif.daysAfterRequest')}
@@ -131,6 +141,7 @@ function ReportNotifications({ notifications, defaults, onChange }) {
 				</div>
 			)}
 		</GmSection>
+		</div>
 	);
 }
 

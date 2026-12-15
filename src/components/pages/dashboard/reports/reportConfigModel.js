@@ -59,7 +59,8 @@ export function buildDefaultConfig({ initialMessage, reminderMessage }) {
 		groupOrder: [...BUILTIN_SECTIONS],
 		sections: Object.fromEntries(BUILTIN_SECTIONS.map(sk => [sk, { enabled: true, customFields: [], fields: defaultFieldsOf(sk) }])),
 		customGroups: [],
-		notifications: { enabled: true, dayOfWeek: 'SU', sendTime: '09:00', reminderAfterDays: 2, maxReminders: 3, initialMessage, reminderMessage },
+		// Off until someone switches it on and saves: without saved settings the server sends nothing.
+		notifications: { enabled: false, dayOfWeek: 'SU', sendTime: '09:00', reminderAfterDays: 2, maxReminders: 3, initialMessage, reminderMessage },
 	};
 }
 
@@ -96,6 +97,10 @@ export function normalizeConfig(raw, defaults) {
 		customGroups: customGroups.map(g => ({ ...g, fields: Array.isArray(g.fields) ? g.fields : [] })),
 	};
 }
+
+export const browserTimeZone = () => {
+	try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo'; } catch { return 'Africa/Cairo'; }
+};
 
 export const configSignature = config => JSON.stringify(config);
 
@@ -166,6 +171,6 @@ export function createConfigActions(setConfig) {
 		restoreGroup: id =>
 			setConfig(c => ({ ...c, groupOrder: [...c.groupOrder, id], sections: { ...c.sections, [id]: { ...c.sections[id], enabled: true } } })),
 		moveGroup: (from, to) => setConfig(c => ({ ...c, groupOrder: arrayMove(c.groupOrder, from, to) })),
-		setNotif: patch => setConfig(c => ({ ...c, notifications: { ...c.notifications, ...patch } })),
+		setNotif: patch => setConfig(c => ({ ...c, notifications: { ...c.notifications, timezone: browserTimeZone(), ...patch } })),
 	};
 }

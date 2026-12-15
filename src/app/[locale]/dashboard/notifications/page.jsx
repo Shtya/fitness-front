@@ -6,6 +6,8 @@ import { Bell, Inbox, Check, CheckCheck, Loader2, ChevronDown, X, ArrowUpRight, 
 import io from 'socket.io-client';
 import { useTranslations, useLocale } from 'next-intl';
 import api from '@/utils/axios';
+import { Link } from '@/i18n/navigation';
+import '@/components/pages/dashboard/users/roster/roster.css';
 
 /* ─── helpers ─── */
 function normalizeList(src) {
@@ -95,7 +97,10 @@ function useFeed({ pageSize = 30 } = {}) {
   useEffect(() => {
     load();
     if (sockRef.current) return;
-    const s = io(`${window.location.origin}/notifications`, { transports: ['websocket'], withCredentials: false });
+    const s = io(`${process.env.NEXT_PUBLIC_BASE_URL}/notifications`, {
+      auth: cb => cb({ token: localStorage.getItem('accessToken') }),
+      transports: ['websocket', 'polling'],
+    });
     s.on('notification', n => {
       setItems(p => [n, ...p].slice(0, Math.max(200, pageSize * 5)));
       setUnread(c => c + (n?.isRead ? 0 : 1));
@@ -150,6 +155,7 @@ function Skel() {
 function Row({ n, onRead, selected, onToggle, t }) {
   const s = tStyle(n.type);
   const unread = !n.isRead;
+  const href = [n.url, n.data?.url].find(u => typeof u === 'string' && /^\/(?!\/)/.test(u));
   const time = fmtAgo(n.created_at || n.createdAt || n.date, t);
 
   return (
@@ -198,10 +204,10 @@ function Row({ n, onRead, selected, onToggle, t }) {
                   <MailOpen className='h-2.5 w-2.5' /> {t('row.read')}
                 </span>
               )}
-              {n.url && (
-                <a href={n.url} className='inline-flex items-center gap-0.5 text-[10px] font-medium gm-faint transition-colors hover:text-[var(--color-primary-600)]'>
-                  {t('row.open')} <ArrowUpRight className='h-2.5 w-2.5' />
-                </a>
+              {href && (
+                <Link href={href} onClick={() => unread && onRead?.(n.id)} className='inline-flex items-center gap-0.5 text-[11px] font-bold text-(--color-primary-700) transition-colors hover:text-(--color-primary-600)'>
+                  {t('row.open')} <ArrowUpRight className='h-3 w-3 rtl:-scale-x-100' />
+                </Link>
               )}
             </div>
 
@@ -342,7 +348,7 @@ export default function NotificationsPage() {
   const total = items.length;
 
   return (
-    <div data-plain-page="1" className='report-phone -mx-[var(--app-gutter)] min-h-full bg-white px-[var(--app-gutter)] pt-1 dark:bg-[#0b1220]' dir={isRTL ? 'rtl' : 'ltr'}>
+    <div data-plain-page="1" className='rs-scope report-phone -mx-[var(--app-gutter)] min-h-full bg-white px-[var(--app-gutter)] pt-1 dark:bg-[#0b1220]' dir={isRTL ? 'rtl' : 'ltr'}>
       <div className='mx-auto w-full max-w-[440px] space-y-3'>
       <div className='m-[5px] rounded-3xl shadow-[5px_7px_14px_color-mix(in_srgb,var(--color-primary-900)_45%,transparent)]'>
         <div className='relative overflow-hidden rounded-3xl border-[1.5px] border-t-white/40 border-s-white/30 border-e-[rgba(15,34,128,0.35)] border-b-[rgba(15,34,128,0.45)] pb-3' style={{ background: 'linear-gradient(135deg, var(--color-gradient-from), var(--color-primary-700), #1a3fbf)' }}>

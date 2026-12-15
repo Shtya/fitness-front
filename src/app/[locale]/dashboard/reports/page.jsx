@@ -81,6 +81,7 @@ export default function WeeklyReportsPage() {
 
 	const [config, setConfig] = useState(null);
 	const [savedSig, setSavedSig] = useState('');
+	const [lastRun, setLastRun] = useState(null);
 	const [configLoading, setConfigLoading] = useState(true);
 	const [configErr, setConfigErr] = useState(null);
 	const [saving, setSaving] = useState(false);
@@ -92,7 +93,9 @@ export default function WeeklyReportsPage() {
 		setConfigErr(null);
 		try {
 			const { data } = await api.get('/coach/report-config');
-			const next = normalizeConfig(data, buildDefaultConfig(defaults));
+			const { lastRun: run = null, ...saved } = data || {};
+			const next = normalizeConfig(saved, buildDefaultConfig(defaults));
+			setLastRun(run);
 			setConfig(next);
 			setSavedSig(configSignature(next));
 		} catch (e) {
@@ -257,6 +260,13 @@ export default function WeeklyReportsPage() {
 	}, [errorOf]);
 
 	const [detailId, setDetailId] = useState(null);
+	const urlReport = searchParams.get('report');
+	const dropReportParam = useCallback(() => {
+		const sp = new URLSearchParams(window.location.search);
+		if (!sp.has('report')) return;
+		sp.delete('report');
+		router.replace(sp.size ? `${pathname}?${sp}` : pathname, { scroll: false });
+	}, [router, pathname]);
 	const openDetail = useCallback(row => {
 		setDetailId(row.id);
 		setDetail(row);
@@ -268,24 +278,31 @@ export default function WeeklyReportsPage() {
 		setDetailId(null);
 		setDetail(null);
 		setDetailErr(null);
-	}, [fbSaving]);
+		dropReportParam();
+	}, [fbSaving, dropReportParam]);
+
+	// A notification opens the report it is about: ?report=<id>
+	useEffect(() => {
+		if (urlReport) { setDetailId(urlReport); setDetail(null); loadDetail(urlReport); }
+	}, [urlReport, loadDetail]);
 
 	const saveFeedback = useCallback(async coachFeedback => {
 		if (!detailId) return;
 		setFbSaving(true);
 		try {
-			await api.put(`/weekly-reports/${detailId}/feedback`, { coachFeedback });
+			await api.put(`/weekly-reports/${detailId}/feedback`, { coachFeedback, locale });
 			Notification(t('reports.messages.reviewedSaved'), 'success');
 			detailReq.current++;
 			setDetailId(null);
 			setDetail(null);
+			dropReportParam();
 			fetchReports();
 		} catch (e) {
 			throw new Error(errorOf(e, 'reports.errors.save'));
 		} finally {
 			setFbSaving(false);
 		}
-	}, [detailId, t, errorOf, fetchReports]);
+	}, [detailId, t, locale, errorOf, fetchReports]);
 
 	/* ── Clients ── */
 	const [clients, setClients] = useState([]);
@@ -342,7 +359,7 @@ export default function WeeklyReportsPage() {
 		if (!ids?.length) return;
 		setRemindingIds(prev => new Set([...prev, ...ids]));
 		try {
-			const { data } = await api.post('/coach/report-reminder', { clientIds: ids });
+			const { data } = await api.post('/coach/report-reminder', { clientIds: ids, locale });
 			const sent = Number(data?.sent ?? 0);
 			if (sent > 0) Notification(t('coachConfig.clients.reminderSentCount', { count: sent }), 'success');
 			else Notification(t('coachConfig.clients.reminderNone'), 'error');
@@ -356,7 +373,7 @@ export default function WeeklyReportsPage() {
 				return next;
 			});
 		}
-	}, [t, errorOf, fetchClients]);
+	}, [t, locale, errorOf, fetchClients]);
 
 	const requestReportWhatsApp = useCallback(client => {
 		const phone = phoneDigits(client.phone);
@@ -622,7 +639,7 @@ export default function WeeklyReportsPage() {
 				) : config ? (
 					activeTab === 'fields'
 						? <ReportFieldsBuilder config={config} actions={actions} focusGroupId={focusGroupId} onAddGroup={addGroup} />
-						: <ReportNotifications notifications={config.notifications} defaults={defaults} onChange={actions.setNotif} />
+						: <ReportNotifications notifications={config.notifications} defaults={defaults} lastRun={lastRun} onChange={actions.setNotif} />
 				) : null
 			)}
 
