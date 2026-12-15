@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ClipboardPaste, ImagePlus, Loader2, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useUser } from '@/hooks/useUser';
+import { useLocale } from 'next-intl';
 import {
 	DASHBOARD_BG_GRADIENTS,
+	DASHBOARD_BG_PATTERNS,
 	DASHBOARD_BG_PRESETS,
 	DASHBOARD_OVERLAY_MAX,
 	DASHBOARD_OVERLAY_TONES,
@@ -139,6 +141,7 @@ export default function DashboardBackgroundPicker({ t }) {
 	const [dragging, setDragging] = useState(false);
 	const fileRef = useRef(null);
 
+	const isAr = useLocale() === 'ar';
 	const label = useCallback(
 		(key, fallback) => (t?.has?.(`background.${key}`) ? t(`background.${key}`) : fallback),
 		[t],
@@ -316,6 +319,31 @@ export default function DashboardBackgroundPicker({ t }) {
 							disabled={busy}
 							className={`tp-bg__tile is-swatch${on ? ' is-on' : ''}`}
 							style={{ backgroundImage: gradient.css }}
+							onClick={() => apply(background)}>
+							{on ? <Check className='tp-bg__check' strokeWidth={3} aria-hidden /> : null}
+						</button>
+					);
+				})}
+			</div>
+
+			<p className='tp-bg__label'>{label('patterns', 'Patterns')}</p>
+			<div className='tp-bg__grid' role='radiogroup' aria-label={label('patterns', 'Patterns')}>
+				{DASHBOARD_BG_PATTERNS.map(pattern => {
+					const background = { kind: 'gradient', value: pattern.id };
+					const on = isSame(active, background);
+					const name = isAr ? pattern.ar : pattern.en;
+					return (
+						<button
+							key={pattern.id}
+							type='button'
+							role='radio'
+							aria-checked={on}
+							aria-label={name}
+							title={name}
+							disabled={busy}
+							className={`tp-bg__tile is-pattern${on ? ' is-on' : ''}`}
+							// a close-up of a corner: shrunk whole, the marks are too small to tell apart
+							style={{ backgroundImage: pattern.css, backgroundSize: '420% auto', backgroundPosition: '0 0' }}
 							onClick={() => apply(background)}>
 							{on ? <Check className='tp-bg__check' strokeWidth={3} aria-hidden /> : null}
 						</button>

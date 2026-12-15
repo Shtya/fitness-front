@@ -2,6 +2,9 @@
 
 import { useSyncExternalStore } from 'react';
 import api, { baseImg } from '@/utils/axios';
+import { DASHBOARD_BG_PATTERNS } from '@/lib/dashboard-patterns';
+
+export { DASHBOARD_BG_PATTERNS };
 
 export const DASHBOARD_BG_PRESETS = [
 	{ id: 'main-3', src: '/bg-main-3.png' },
@@ -80,7 +83,8 @@ export function backgroundCss(background) {
 		return preset ? `url("${preset.src}")` : null;
 	}
 	if (background.kind === 'gradient') {
-		return DASHBOARD_BG_GRADIENTS.find(item => item.id === background.value)?.css || null;
+		// patterns are stored as gradients, so the API needs no new kind
+		return (DASHBOARD_BG_GRADIENTS.find(item => item.id === background.value) || DASHBOARD_BG_PATTERNS.find(item => item.id === background.value))?.css || null;
 	}
 	if (background.kind === 'image') {
 		const value = String(background.value || '');

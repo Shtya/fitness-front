@@ -893,6 +893,7 @@
 		"background": {
 			"images": "Images",
 			"gradients": "Gradients",
+			"patterns": "Patterns",
 			"custom": "Custom image",
 			"default": "Default",
 			"pasteHint": "Paste an image (Ctrl+V), drop it here, or choose a file",
