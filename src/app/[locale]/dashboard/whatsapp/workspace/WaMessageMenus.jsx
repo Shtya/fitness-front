@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AudioLines, BookmarkPlus, Copy, Check, CheckCheck, ChevronRight, CircleDashed, Pencil, FileVideo, Forward, Images, Info, LayoutGrid, ListChecks, Languages, Loader2, Mic, MoreHorizontal, Pin, Plus, Reply, Send, Smile, Star, Sticker, Trash2, Video, X } from 'lucide-react';
 import { isSelectableTranscriptMessage } from '../../transcript/transcription-client';
-import { firstSocialVideoLink, isViewOnceMessage, computeAnchoredMenuPosition } from '../whatsapp-utils';
+import { firstSocialVideoLink, formatBubbleTime, isViewOnceMessage, computeAnchoredMenuPosition } from '../whatsapp-utils';
 import { useMenuKeyboard } from '../wa-ui-menu';
 import { BoardColumnPickerMenu } from '../BoardColumnPicker';
 import { isDemoId } from '../demo/demo-read-model';
@@ -781,10 +781,7 @@ export function MessageActionMenu({
 								</p>
 							</div>
 							<p className="wa-mam__time mt-1 text-end text-[10px] text-[#667781]">
-								{new Date(message.providerTimestamp || message.timestamp || message.created_at).toLocaleTimeString([], {
-									hour: '2-digit',
-									minute: '2-digit',
-								})}
+								{formatBubbleTime(message.providerTimestamp || message.timestamp || message.created_at, locale)}
 							</p>
 						</div>
 					</div>

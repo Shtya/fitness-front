@@ -174,6 +174,8 @@ import {
 	toTranscriptSource,
 } from '../transcript/transcription-client';
 import {
+	asciiDigits,
+	formatBubbleTime,
 	conversationTitle,
 	conversationAvatarUrl,
 	inboxAvatarForWaId,
@@ -482,9 +484,11 @@ import {
 	autoRetryDelayMs,
 	forgetFailedOutbound,
 	isTransientSendError,
+	overlayFailedOutboundOnRows,
 	rememberFailedOutbound,
 	restoreFailedOutbound,
 } from './wa-failed-outbox';
+import { localizeWhatsAppError } from './wa-server-errors';
 import { estimateMessageRowSize, estimateTextRowSize, messageRowKey, THREAD_ROW_EXTRAS } from './wa-thread-virtual.js';
 import { readThreadLayout, threadDayKey } from './wa-thread-layout.js';
 import { WaMeasuredThreadRow } from './wa-measured-thread-row';
@@ -598,6 +602,16 @@ const WHATSAPP_CHAT_LIST_COLLAPSED_KEY = 'wa-chat-list-collapsed';
 const WHATSAPP_CHAT_LIST_WIDTH_KEY = 'wa-chat-list-width';
 /** Slightly above axios default (120s) so uploads fail cleanly instead of hanging forever. */
 const WHATSAPP_MEDIA_SEND_TIMEOUT_MS = 125_000;
+/**
+ * A text send that hangs shows a clock and holds every later message of that chat behind it
+ * (they go out in order). The server dedupes by clientMessageId, so giving up after 30s and
+ * auto-retrying cannot send it twice.
+ */
+const WHATSAPP_TEXT_SEND_TIMEOUT_MS = 30_000;
+/** Same cap as the server's upload route (64 MB). */
+const WHATSAPP_UPLOAD_MAX_BYTES = 64 * 1024 * 1024;
+const uploadTooLargeMessage = locale =>
+	locale === 'ar' ? 'حجم الملف لازم يكون أقل من 64 ميجا' : 'File size must not exceed 64 MB';
 /** Below ~280px the row can no longer fit name + time + pin/star without clipping the name. */
 const CHAT_LIST_WIDTH_MIN = 280;
 const CHAT_LIST_WIDTH_MAX = 520;
@@ -3084,6 +3098,12 @@ function WhatsAppWorkspaceContent() {
 	const hasMoreMessagesRef = useRef(true);
 	hasMoreMessagesRef.current = hasMoreMessages;
 	const [loadingMessages, setLoadingMessages] = useState(false);
+	/**
+	 * The chat whose messages are on screen (or 2.5s after opening, at the latest). Extra
+	 * per-chat requests (message groups, saved downloads, AI agent) wait for it so they do not
+	 * compete with the messages themselves on a slow phone connection.
+	 */
+	const [threadSideLoadId, setThreadSideLoadId] = useState(null);
 	/** Chat whose first stored page has been painted (the inbox preview row alone does not count). */
 	const threadPageLandedRef = useRef(null);
 	/** Conversation whose cached thread is painted while a provider catch-up runs. */
@@ -3399,6 +3419,10 @@ function WhatsAppWorkspaceContent() {
 	/** People you are due to message (keep-in-touch tab badge). */
 	const [keepInTouchDueCount, setKeepInTouchDueCount] = useState(0);
 	const [archivedUnreadCount, setArchivedUnreadCount] = useState(0);
+	/** Server's unread total for one account's inbox (page 1 of the list carries it): { accountId, total }. */
+	const [inboxUnreadServer, setInboxUnreadServer] = useState(null);
+	/** Each row's unread when that total was taken, so live changes move the total. */
+	const inboxUnreadBaselineRef = useRef(new Map());
 	const [pendingPreferenceActions, setPendingPreferenceActions] = useState(() => new Set());
 	const [assignmentFilter, setAssignmentFilter] = useState('');
 	const [searchingConversations, setSearchingConversations] = useState(false);
@@ -3635,6 +3659,12 @@ function WhatsAppWorkspaceContent() {
 	const autoCreateAccountAttemptedRef = useRef(false);
 	const autoInboxSyncAttemptedRef = useRef(null);
 	const loadOlderAtRef = useRef(0);
+	/**
+	 * Chats owed one "read" call. Filled when a chat with unread messages is opened (or the
+	 * live connection comes back), emptied once the server confirms. A read call sends a
+	 * WhatsApp receipt, writes an audit row and pings every teammate, so it must not repeat.
+	 */
+	const pendingReadRef = useRef(new Set());
 	const olderScrollRestoreRef = useRef(null);
 	/**
 	 * The restore effect owns the pending anchor, but its cleanup can cancel the
@@ -4192,14 +4222,22 @@ function WhatsAppWorkspaceContent() {
 		}
 		if (activeTab === 'fakeChat' && !fakeChatAllowed) setActiveTab('chats');
 	}, [activeTab, fakeChatAllowed]);
-	const unreadConversationCount = useMemo(
-		() =>
-			effectiveConversations.reduce((total, conversation) => {
-				if (isChannelConversation(conversation) || conversation.isArchived) return total;
-				return total + conversationUnreadCount(conversation);
-			}, 0),
-		[effectiveConversations],
-	);
+	// The server's total covers chats not loaded yet; rows on screen move it as they change.
+	// Without it the page summed only the first page of chats (762 shown, 895 real).
+	const unreadConversationCount = useMemo(() => {
+		const baseline = inboxUnreadBaselineRef.current;
+		const useServer =
+			Boolean(inboxUnreadServer) &&
+			inboxUnreadServer.accountId === accountId &&
+			!demo.settings.enabled;
+		let total = useServer ? inboxUnreadServer.total : 0;
+		for (const conversation of effectiveConversations) {
+			if (isChannelConversation(conversation) || conversation.isArchived) continue;
+			const current = conversationUnreadCount(conversation);
+			total += useServer && baseline.has(conversation.id) ? current - baseline.get(conversation.id) : current;
+		}
+		return Math.max(0, total);
+	}, [effectiveConversations, inboxUnreadServer, accountId, demo.settings.enabled]);
 	/* Tab title + favicon bubble follow the live inbox count (socket-driven), not a 2-min poll. */
 	useEffect(() => {
 		syncAppBadge(unreadConversationCount, 'whatsapp-workspace');
@@ -5280,7 +5318,7 @@ function WhatsAppWorkspaceContent() {
 		if (serverSearchQuery && serverSearchQuery === chatSearch.trim()) return withDirectory(sorted);
 		const q = foldWhatsAppSearchText(chatSearch);
 		if (!q) return sorted;
-		const qDigits = chatSearch.replace(/\D/g, '');
+		const qDigits = asciiDigits(chatSearch).replace(/\D/g, '');
 		return withDirectory(sorted.filter(conversation => {
 			const names = foldWhatsAppSearchText(
 				[
@@ -6017,6 +6055,23 @@ function WhatsAppWorkspaceContent() {
 		}
 	}, [loadAccounts, loadStaff, t.workspaceLoadFailed]);
 
+	/** Takes the server's inbox unread total and pins every known row's unread to it. */
+	const inboxUnreadRequestRef = useRef(0);
+	const applyInboxUnreadTotal = useCallback((forAccountId, total, items, requestId = 0) => {
+		// An older response landing after a newer one must not bring back an older total.
+		if (requestId && requestId < inboxUnreadRequestRef.current) return;
+		if (requestId) inboxUnreadRequestRef.current = requestId;
+		const baseline = new Map();
+		for (const row of conversationsRef.current || []) {
+			if (row?.id) baseline.set(row.id, conversationUnreadCount(row));
+		}
+		for (const row of items || []) {
+			if (row?.id) baseline.set(row.id, conversationUnreadCount(row));
+		}
+		inboxUnreadBaselineRef.current = baseline;
+		setInboxUnreadServer({ accountId: forAccountId, total: Math.max(0, Number(total) || 0) });
+	}, []);
+
 	const loadConversations = useCallback(async (id, page = 1, append = false, options = {}) => {
 		if (!id) return { items: [], total: 0, page: 1, scope: 'all' };
 		const requestId = ++conversationsRequestId.current;
@@ -6084,6 +6139,9 @@ function WhatsAppWorkspaceContent() {
 			}
 			if (typeof cached.archivedUnreadCount === 'number') {
 				setArchivedUnreadCount(cached.archivedUnreadCount);
+			}
+			if (typeof cached.inboxUnreadCount === 'number') {
+				applyInboxUnreadTotal(id, cached.inboxUnreadCount, cached.items);
 			}
 			if (cacheIsFresh && options.background !== true) {
 				if (serverSnapshotIsFresh) return cached;
@@ -6163,7 +6221,7 @@ function WhatsAppWorkspaceContent() {
 			throw error;
 		}
 		const items = sortConversationsByActivity(
-			Array.isArray(data?.items) ? data.items : [],
+			overlayFailedOutboundOnRows(Array.isArray(data?.items) ? data.items : []),
 		);
 		const markImportant = filter === 'important' || filter === 'starred';
 		const annotateChipFields = item =>
@@ -6229,6 +6287,8 @@ function WhatsAppWorkspaceContent() {
 				typeof data?.archivedCount === 'number' ? data.archivedCount : undefined,
 			archivedUnreadCount:
 				typeof data?.archivedUnreadCount === 'number' ? data.archivedUnreadCount : undefined,
+			inboxUnreadCount:
+				typeof data?.inboxUnreadCount === 'number' ? data.inboxUnreadCount : undefined,
 			keepInTouchDueCount:
 				typeof data?.keepInTouchDueCount === 'number' ? data.keepInTouchDueCount : undefined,
 			cachedAt: Date.now(),
@@ -6256,6 +6316,11 @@ function WhatsAppWorkspaceContent() {
 		}
 		if (useCache && isFirstPage && items.length) {
 			void writeCachedInbox(resolveStoredWhatsAppUserId(), id, { items, total: next.total, scope: next.scope });
+		}
+		// The inbox total does not depend on the filter or search of this request, so take it
+		// even from a request a newer one superseded (later refreshes do not carry it).
+		if (typeof next.inboxUnreadCount === 'number' && accountIdRef.current === id) {
+			applyInboxUnreadTotal(id, next.inboxUnreadCount, next.items, requestId);
 		}
 		if (!isCurrent) {
 			return next;
@@ -6904,14 +6969,20 @@ function WhatsAppWorkspaceContent() {
 			void itemsAfter;
 		};
 		const markReadIfNeeded = () => {
+			// Only for chats owed a read (see pendingReadRef).
+			if (!pendingReadRef.current.has(id)) return;
 			if (canSync && isConversationWorkspaceTab(activeTabRef.current)) {
+				pendingReadRef.current.delete(id);
 				api
 					.post(`/whatsapp/conversations/${id}/read`)
 					.then(() => {
 						setConversationUnreadCount(id, 0);
 						notifyWhatsAppUnreadChanged();
 					})
-					.catch(() => { });
+					.catch(() => {
+						// Try again on the next load of this chat.
+						pendingReadRef.current.add(id);
+					});
 			}
 		};
 		if (cached?.items?.length && !starredOnly) {
@@ -7664,6 +7735,20 @@ function WhatsAppWorkspaceContent() {
 		accountIdRef.current = accountId;
 	}, [accountId]);
 
+	// Server errors come back in English; show them in Arabic on the Arabic page.
+	useEffect(() => {
+		const clients = [api, whatsappLiveApi].filter(
+			(client, index, list) => client?.interceptors && list.indexOf(client) === index,
+		);
+		const ids = clients.map(client =>
+			client.interceptors.response.use(
+				response => response,
+				error => Promise.reject(localizeWhatsAppError(error, localeRef.current)),
+			),
+		);
+		return () => clients.forEach((client, index) => client.interceptors.response.eject(ids[index]));
+	}, []);
+
 	useEffect(() => {
 		localeRef.current = locale;
 	}, [locale]);
@@ -7851,6 +7936,12 @@ function WhatsAppWorkspaceContent() {
 		}
 		setHasMoreMessages(true);
 		if (!isDemoId(conversationId) && isConversationWorkspaceTab(activeTabRef.current)) {
+			// Decide before the badge is cleared below. A chat not in the loaded list
+			// (opened from search or a link) may be unread on the server, so it gets the call.
+			const openedRow = conversationsRef.current.find(item => item.id === conversationId);
+			if (!openedRow || conversationUnreadCount(openedRow) > 0) {
+				pendingReadRef.current.add(conversationId);
+			}
 			setConversationUnreadCount(conversationId, 0);
 			notifyWhatsAppUnreadChanged();
 		}
@@ -8145,6 +8236,19 @@ function WhatsAppWorkspaceContent() {
 			cancelAnimationFrame(rafId);
 		};
 	}, [threadSettled, conversationId, loadingMessages, effectiveMessages.length]);
+
+	useEffect(() => {
+		if (!conversationId) {
+			setThreadSideLoadId(null);
+			return undefined;
+		}
+		if (!loadingMessages) {
+			setThreadSideLoadId(conversationId);
+			return undefined;
+		}
+		const timer = window.setTimeout(() => setThreadSideLoadId(conversationId), 2500);
+		return () => window.clearTimeout(timer);
+	}, [conversationId, loadingMessages]);
 
 	const fetchActiveSchedules = useCallback(async targetConversationId => {
 		const { data } = await api.get(`/whatsapp/conversations/${targetConversationId}/message-schedules`);
@@ -8825,6 +8929,8 @@ function WhatsAppWorkspaceContent() {
 				if (activeConversationId && !isDemoId(activeConversationId)) {
 					// Reconnect catch-up: refresh from Postgres only. New traffic
 					// resumes via socket; do not re-hit WhatsApp Web getMessages.
+					// Messages may have come in during the gap: owe one read for them.
+					pendingReadRef.current.add(activeConversationId);
 					loadMessages(activeConversationId, true, { forceProvider: false }).catch(
 						() => { },
 					);
@@ -8975,7 +9081,12 @@ function WhatsAppWorkspaceContent() {
 					(targetConversationId === activeConversationId ||
 						targetConversationId === secondaryConversationIdRef.current) &&
 					isConversationWorkspaceTab(activeTabRef.current);
-				if (viewingLiveThread) {
+				const newInbound =
+					!alreadyKnown &&
+					(event.payload?.direction === 'inbound' || event.payload?.fromMe === false);
+				// Only a new message from them makes the chat unread; our own sends and echoes of
+				// rows already on screen must not send another read receipt.
+				if (viewingLiveThread && newInbound) {
 					setConversationUnreadCount(targetConversationId, 0);
 					api
 						.post(`/whatsapp/conversations/${targetConversationId}/read`)
@@ -9736,7 +9847,7 @@ function WhatsAppWorkspaceContent() {
 			setNewAccountName('');
 			await loadAccounts();
 			selectWhatsAppAccount(data.id);
-			toast.success('WhatsApp account created');
+			toast.success(locale === 'ar' ? 'اتعمل حساب الواتساب' : 'WhatsApp account created');
 		} catch (error) {
 			toast.error(error.response?.data?.message || 'Could not create account');
 		} finally {
@@ -10058,7 +10169,7 @@ function WhatsAppWorkspaceContent() {
 					syncCooldownUntilRef.current = Date.now() + 15_000;
 				}
 			} else if (!silent) {
-				toast.success('WhatsApp data synchronized');
+				toast.success(locale === 'ar' ? 'اتحدّثت بيانات الواتساب' : 'WhatsApp data synchronized');
 			}
 		} catch (error) {
 			setSyncProgress(0);
@@ -10277,9 +10388,9 @@ function WhatsAppWorkspaceContent() {
 					const imageCaption = index === 0 ? caption : '';
 					const imageReply = index === 0 ? replySnapshot : null;
 
-					let sent = false;
 					try {
-						sent = await withAsyncTimeout(
+						// false = sendFile already left a failed bubble with Retry.
+						await withAsyncTimeout(
 							sendFile(item.file, 'image', {
 								conversationId: targetConversationId,
 								accountId: uploadAccountId,
@@ -10288,17 +10399,17 @@ function WhatsAppWorkspaceContent() {
 								replySnapshot: imageReply,
 								optimisticMessage,
 								clearUploadProgress: true,
-								removeOnFailure: true,
+								// A failed image stays as a red bubble with Retry (the File is kept in
+								// memory), like a failed text, instead of vanishing with a toast.
+								removeOnFailure: false,
 								uploadTask: uploadTasks[index],
 							}),
 							WHATSAPP_MEDIA_SEND_TIMEOUT_MS,
 							locale === 'ar' ? 'إرسال الصورة' : 'Image send',
 						);
 					} catch (error) {
-						releaseOptimisticMediaPreview(optimisticMessage);
-						persistConversationMessages(targetConversationId, current =>
-							current.filter(message => message.id !== optimisticMessage.id),
-						);
+						// Our own timer ran out; sendFile is still in flight and marks the bubble
+						// failed (with Retry) itself if it does not get through.
 						toast.error(
 							error?.message?.includes('timed out')
 								? locale === 'ar'
@@ -10309,12 +10420,6 @@ function WhatsAppWorkspaceContent() {
 						continue;
 					}
 
-					if (!sent) {
-						releaseOptimisticMediaPreview(optimisticMessage);
-						persistConversationMessages(targetConversationId, current =>
-							current.filter(message => message.id !== optimisticMessage.id),
-						);
-					}
 				}
 			})();
 			return;
@@ -10455,6 +10560,7 @@ function WhatsAppWorkspaceContent() {
 				mergeMessages(current, [optimisticMessage], targetConversationId),
 			);
 		}
+		syncConversationRowLastMessage(targetConversationId, optimisticMessage);
 		const queue = outboundTextQueueRef.current;
 		const previousSend = queue.get(targetConversationId) || Promise.resolve();
 		const thisSend = previousSend.catch(() => undefined).then(() => deliverQueuedText());
@@ -10466,13 +10572,17 @@ function WhatsAppWorkspaceContent() {
 
 		async function deliverQueuedText() {
 		try {
-			const { data } = await api.post(`/whatsapp/conversations/${targetConversationId}/messages`, {
-				type: 'text',
-				text,
-				clientMessageId,
-				quotedProviderMessageId: replySnapshot?.providerMessageId || undefined,
-				...(mentions.length ? { mentions } : {}),
-			});
+			const { data } = await api.post(
+				`/whatsapp/conversations/${targetConversationId}/messages`,
+				{
+					type: 'text',
+					text,
+					clientMessageId,
+					quotedProviderMessageId: replySnapshot?.providerMessageId || undefined,
+					...(mentions.length ? { mentions } : {}),
+				},
+				{ timeout: WHATSAPP_TEXT_SEND_TIMEOUT_MS },
+			);
 			const confirmedMessage = {
 				...data.message,
 				clientMessageId,
@@ -10490,6 +10600,7 @@ function WhatsAppWorkspaceContent() {
 					mergeMessages(current, [confirmedMessage], targetConversationId),
 				);
 			}
+			syncConversationRowLastMessage(targetConversationId, confirmedMessage);
 		} catch (error) {
 			const failedMessage = {
 				...optimisticMessage,
@@ -10517,8 +10628,9 @@ function WhatsAppWorkspaceContent() {
 				writeConversationMessages(targetConversationId, applyFailed);
 			}
 			rememberFailedOutbound(failedMessage);
+			syncConversationRowLastMessage(targetConversationId, failedMessage);
 			if (!scheduleOutboundAutoRetry(failedMessage, error, 0)) {
-				toast.error(error.response?.data?.message || 'Message failed');
+				toast.error(error.response?.data?.message || (localeRef.current === 'ar' ? 'الرسالة ما اتبعتتش' : 'Message failed'));
 			}
 		}
 		}
@@ -10549,11 +10661,25 @@ function WhatsAppWorkspaceContent() {
 		if (conversationIdRef.current === targetConversationId) {
 			writeConversationMessages(targetConversationId, () => nextItems);
 		}
-		const last = nextItems[nextItems.length - 1];
+		syncConversationRowLastMessage(targetConversationId, nextItems[nextItems.length - 1]);
+	};
+
+	/** The chat list row shows this as its last message (clock while sending, red mark if it failed). */
+	function syncConversationRowLastMessage(targetConversationId, last) {
 		if (!last) return;
 		setConversations(current =>
 			current.map(conversation => {
 				if (conversation.id !== targetConversationId) return conversation;
+				const shown = conversation.lastMessage;
+				// Never replace a newer row (e.g. their reply that already arrived).
+				if (
+					shown?.providerTimestamp &&
+					last.providerTimestamp &&
+					Date.parse(shown.providerTimestamp) > Date.parse(last.providerTimestamp) &&
+					shown.clientMessageId !== last.clientMessageId
+				) {
+					return conversation;
+				}
 				return {
 					...conversation,
 					lastMessageAt: last.providerTimestamp || conversation.lastMessageAt,
@@ -10574,7 +10700,7 @@ function WhatsAppWorkspaceContent() {
 				};
 			}),
 		);
-	};
+	}
 
 	const sendFileRef = useRef(null);
 	const outboundAutoRetryTimersRef = useRef(new Map());
@@ -10687,15 +10813,19 @@ function WhatsAppWorkspaceContent() {
 		}
 		persistConversationMessages(targetConversationId, apply);
 		try {
-			const { data } = await api.post(`/whatsapp/conversations/${targetConversationId}/messages`, {
-				type: message.type || 'text',
-				text: message.text,
-				clientMessageId,
-				quotedProviderMessageId: message.quotedProviderMessageId || undefined,
-				...(Array.isArray(message.mentions) && message.mentions.length
-					? { mentions: message.mentions }
-					: {}),
-			});
+			const { data } = await api.post(
+				`/whatsapp/conversations/${targetConversationId}/messages`,
+				{
+					type: message.type || 'text',
+					text: message.text,
+					clientMessageId,
+					quotedProviderMessageId: message.quotedProviderMessageId || undefined,
+					...(Array.isArray(message.mentions) && message.mentions.length
+						? { mentions: message.mentions }
+						: {}),
+				},
+				{ timeout: WHATSAPP_TEXT_SEND_TIMEOUT_MS },
+			);
 			const confirmedMessage = {
 				...data.message,
 				clientMessageId,
@@ -10722,7 +10852,7 @@ function WhatsAppWorkspaceContent() {
 			);
 			rememberFailedOutbound(failedMessage);
 			if (!scheduleOutboundAutoRetry(failedMessage, error, options.autoRetryAttempt || 0)) {
-				toast.error(error.response?.data?.message || 'Message failed');
+				toast.error(error.response?.data?.message || (localeRef.current === 'ar' ? 'الرسالة ما اتبعتتش' : 'Message failed'));
 			}
 		}
 	}, []);
@@ -10811,8 +10941,8 @@ function WhatsAppWorkspaceContent() {
 			abortOptimistic();
 			return false;
 		}
-		if (file.size > 25 * 1024 * 1024) {
-			toast.error('File size must not exceed 25 MB');
+		if (file.size > WHATSAPP_UPLOAD_MAX_BYTES) {
+			toast.error(uploadTooLargeMessage(localeRef.current));
 			if (fileRef.current) fileRef.current.value = '';
 			abortOptimistic();
 			return false;
@@ -11081,8 +11211,8 @@ function WhatsAppWorkspaceContent() {
 		const next = [...current];
 		for (const rawFile of files) {
 			const file = normalizeComposerImageFile(rawFile) || rawFile;
-			if (file.size > 25 * 1024 * 1024) {
-				toast.error('File size must not exceed 25 MB');
+			if (file.size > WHATSAPP_UPLOAD_MAX_BYTES) {
+				toast.error(uploadTooLargeMessage(localeRef.current));
 				continue;
 			}
 			const fingerprint = `${file.name}:${file.size}:${file.lastModified}:${file.type}`;
@@ -11291,7 +11421,9 @@ function WhatsAppWorkspaceContent() {
 	 * invisible until it is downloaded a second time.
 	 */
 	useEffect(() => {
-		if (!conversationId || demo.settings.enabled) return undefined;
+		if (!conversationId || demo.settings.enabled || threadSideLoadId !== conversationId) {
+			return undefined;
+		}
 		const targetConversationId = conversationId;
 		let cancelled = false;
 		(async () => {
@@ -11320,7 +11452,7 @@ function WhatsAppWorkspaceContent() {
 		return () => {
 			cancelled = true;
 		};
-	}, [conversationId, demo.settings.enabled]);
+	}, [conversationId, threadSideLoadId, demo.settings.enabled]);
 
 	const clearPendingVoiceDraft = useCallback(() => {
 		setPendingVoiceDraft(current => {
@@ -11359,8 +11491,8 @@ function WhatsAppWorkspaceContent() {
 			if (file) restorePendingVoiceDraft(file, durationSec);
 			return false;
 		}
-		if (file.size > 25 * 1024 * 1024) {
-			toast.error('File size must not exceed 25 MB');
+		if (file.size > WHATSAPP_UPLOAD_MAX_BYTES) {
+			toast.error(uploadTooLargeMessage(localeRef.current));
 			restorePendingVoiceDraft(file, durationSec);
 			return false;
 		}
@@ -11936,8 +12068,13 @@ function WhatsAppWorkspaceContent() {
 			setMessageGroupMembership(toEmptyObject);
 			return;
 		}
+	}, [conversationId, demo.settings.enabled]);
+
+	useEffect(() => {
+		if (!conversationId || threadSideLoadId !== conversationId) return;
+		if (isDemoId(conversationId) || demo.settings.enabled) return;
 		void refreshMessageGroups(conversationId);
-	}, [conversationId, demo.settings.enabled, refreshMessageGroups]);
+	}, [conversationId, threadSideLoadId, demo.settings.enabled, refreshMessageGroups]);
 
 	const clearActiveMessageGroup = () => {
 		setActiveMessageGroup(null);
@@ -13499,10 +13636,12 @@ function WhatsAppWorkspaceContent() {
 		// only types a browser would run as a page.
 		if (action === 'document') return openComposerFilePicker({ accept: '*/*' });
 		if (action === 'location') {
-			if (!navigator.geolocation) return toast.error('Location is not available');
+			if (!navigator.geolocation) {
+				return toast.error(locale === 'ar' ? 'الموقع مش متاح على الجهاز ده' : 'Location is not available');
+			}
 			navigator.geolocation.getCurrentPosition(
 				position => setDraft(`https://www.google.com/maps?q=${position.coords.latitude},${position.coords.longitude}`),
-				() => toast.error('Could not access your location'),
+				() => toast.error(locale === 'ar' ? 'مقدرناش نوصل لموقعك' : 'Could not access your location'),
 			);
 			return;
 		}
@@ -18907,6 +19046,11 @@ function WhatsAppWorkspaceContent() {
 													actions={conversationRowActions}
 													agentBadge={agentRowBadge(agentRowStates.get(conversation.id))}
 													privacyBlurred={Boolean(privacyBlurChatIds?.has(conversation.id))}
+													searchMatch={
+														serverSearchQuery && serverSearchQuery === chatSearch.trim()
+															? conversation.searchMatch || null
+															: null
+													}
 												/>
 												</WaSwipeRow>
 												)}
@@ -19332,7 +19476,7 @@ function WhatsAppWorkspaceContent() {
 									{!demo.settings.enabled && !showcaseOnly && conversationId ? (
 										<Suspense fallback={null}>
 											<AiAgentChatBar
-												conversationId={conversationId}
+												conversationId={threadSideLoadId === conversationId ? conversationId : null}
 												locale={locale}
 												canUse={Boolean(canUseWhatsApp || canManageWhatsApp || isAdmin)}
 												onSent={message => {
@@ -20720,7 +20864,7 @@ function WhatsAppWorkspaceContent() {
 																			<div className={`wa-message-meta ${mine ? 'text-rose-700/70 dark:text-rose-200/70' : 'text-rose-600/70 dark:text-rose-300/70'}`}>
 																				{message.isStarred && <Star size={11} fill="currentColor" />}
 																				{message.isPinned && <Pin size={11} fill="currentColor" />}
-																				<time className="wa-message-time" dir="auto">{new Date(message.providerTimestamp || message.timestamp || message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+																				<time className="wa-message-time" dir="auto">{formatBubbleTime(message.providerTimestamp || message.timestamp || message.created_at, locale)}</time>
 																				{mine && message.showReadReceipt !== false && (
 																					<DeliveryTicks
 																						message={message}
@@ -20744,7 +20888,7 @@ function WhatsAppWorkspaceContent() {
 																			<div className={`wa-message-meta ${mine ? 'text-slate-500 dark:text-white/60' : 'text-slate-400'}`}>
 																				{message.isStarred && <Star size={11} fill="currentColor" />}
 																				{message.isPinned && <Pin size={11} fill="currentColor" />}
-																				<time className="wa-message-time" dir="auto">{new Date(message.providerTimestamp || message.timestamp || message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+																				<time className="wa-message-time" dir="auto">{formatBubbleTime(message.providerTimestamp || message.timestamp || message.created_at, locale)}</time>
 																				{mine && message.showReadReceipt !== false && (
 																					<DeliveryTicks
 																						message={message}
@@ -20768,7 +20912,7 @@ function WhatsAppWorkspaceContent() {
 																			<div className={`wa-message-meta ${mine ? 'text-slate-500 dark:text-white/60' : 'text-slate-400'}`}>
 																				{message.isStarred && <Star size={11} fill="currentColor" />}
 																				{message.isPinned && <Pin size={11} fill="currentColor" />}
-																				<time className="wa-message-time" dir="auto">{new Date(message.providerTimestamp || message.timestamp || message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+																				<time className="wa-message-time" dir="auto">{formatBubbleTime(message.providerTimestamp || message.timestamp || message.created_at, locale)}</time>
 																				{mine && message.showReadReceipt !== false && (
 																					<DeliveryTicks
 																						message={message}
@@ -20939,7 +21083,7 @@ function WhatsAppWorkspaceContent() {
 																				<div className={`wa-message-meta ${mine ? 'text-slate-500 dark:text-white/60' : 'text-slate-400'}`}>
 																					{message.isStarred && <Star size={11} fill="currentColor" />}
 																					{message.isPinned && <Pin size={11} fill="currentColor" />}
-																					<time className="wa-message-time" dir="auto">{new Date(message.providerTimestamp || message.timestamp || message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+																					<time className="wa-message-time" dir="auto">{formatBubbleTime(message.providerTimestamp || message.timestamp || message.created_at, locale)}</time>
 																					{mine && message.showReadReceipt !== false && (
 																						<DeliveryTicks
 																							message={message}
@@ -20968,7 +21112,7 @@ function WhatsAppWorkspaceContent() {
 																					{locale === 'ar' ? 'تم التعديل' : 'Edited'}
 																				</span>
 																			) : null}
-																			<time className="wa-message-time" dir="auto">{new Date(message.providerTimestamp || message.timestamp || message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+																			<time className="wa-message-time" dir="auto">{formatBubbleTime(message.providerTimestamp || message.timestamp || message.created_at, locale)}</time>
 																			{mine && message.showReadReceipt !== false && (
 																				<DeliveryTicks
 																					message={message}

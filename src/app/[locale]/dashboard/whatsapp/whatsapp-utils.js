@@ -4,8 +4,13 @@ import { setBounded } from './wa-bounded-cache.js';
 /** Drops anything that belongs to a different chat. Messages carry their own
  *  conversationId, so a slow response for a previously opened chat can never
  *  paint into the chat the user is looking at now. */
+/** Arabic-Indic (٠١٢) and Persian (۰۱۲) digits as 0-9, so a number typed in Arabic still matches. */
+export function asciiDigits(value) {
+	return String(value || '').replace(/[٠-٩۰-۹]/g, ch => String(ch.charCodeAt(0) & 0xf));
+}
+
 export function foldWhatsAppSearchText(value) {
-	return String(value || '')
+	return asciiDigits(value)
 		.toLowerCase()
 		.normalize('NFKD')
 		.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
@@ -958,7 +963,11 @@ export function conversationPreview(conversation, locale = 'en') {
 	const preview = text || mediaLabel || '';
 	if (!preview) return '';
 	const shouldShowSender = message.direction === 'outbound' && !mediaLabel;
-	return shouldShowSender ? (ar ? `أنت: ${preview}` : `You: ${preview}`) : preview;
+	if (!shouldShowSender) return preview;
+	// The message keeps its own direction next to the label: without the isolate, "أنت: Can I pay?"
+	// showed "?Can I pay" and "You: ممكن؟" showed "؟ممكن" (U+2068 first-strong isolate … U+2069).
+	const isolated = `\u2068${preview}\u2069`;
+	return ar ? `أنت: ${isolated}` : `You: ${isolated}`;
 }
 
 export function conversationPreviewShowsReaction(conversation, locale = 'en') {
@@ -2179,6 +2188,24 @@ export function formatVoiceDurationClock(seconds) {
 	const m = Math.floor(value / 60);
 	const s = value % 60;
 	return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+const bubbleTimeFormatters = new Map();
+
+/**
+ * Time on a message bubble, in the page's language ("7:34 م" / "7:34 PM"), the same way the
+ * chat list writes it. Bubbles used the browser's language, so an Arabic page showed "07:34 PM".
+ */
+export function formatBubbleTime(value, locale = 'en') {
+	const date = value instanceof Date ? value : new Date(value || '');
+	if (!Number.isFinite(date.getTime())) return '';
+	const key = locale === 'ar' ? 'ar' : 'en';
+	let formatter = bubbleTimeFormatters.get(key);
+	if (!formatter) {
+		formatter = new Intl.DateTimeFormat(key, { hour: 'numeric', minute: '2-digit' });
+		bubbleTimeFormatters.set(key, formatter);
+	}
+	return formatter.format(date);
 }
 
 export function formatQuotedMessageTime(value, locale = 'en') {

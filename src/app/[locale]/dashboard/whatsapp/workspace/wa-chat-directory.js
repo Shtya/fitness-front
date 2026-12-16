@@ -4,7 +4,7 @@
  * whole directory once; after that only what changed since the last fetch (deleted chats too).
  * Stored per account in localStorage (a few hundred KB for thousands of chats).
  */
-import { conversationTitle, foldWhatsAppSearchText } from '../whatsapp-utils.js';
+import { asciiDigits, conversationTitle, foldWhatsAppSearchText } from '../whatsapp-utils.js';
 
 const STORAGE_PREFIX = 'wa-chat-directory:v1:';
 /** Refetch the changes at most this often while the page is open. */
@@ -81,7 +81,7 @@ export function indexChatDirectory(items) {
  */
 export function searchChatDirectory(index, query, { excludeIds = new Set(), limit = 60 } = {}) {
 	const q = foldWhatsAppSearchText(query);
-	const qDigits = String(query || '').replace(/\D/g, '');
+	const qDigits = asciiDigits(query).replace(/\D/g, '');
 	if (!q && qDigits.length < 3) return [];
 	const hits = [];
 	for (const entry of index || []) {

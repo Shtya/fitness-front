@@ -23,6 +23,7 @@ import {
 	Calculator,
 } from 'lucide-react';
 import { setStoredUser } from '@/app/role-access';
+import { clearClientSession } from '@/lib/session-cleanup';
 
 const COPY = {
 	en: {
@@ -139,6 +140,8 @@ export default function ClientFloatingBar({ user }) {
 			setStoredUser(null);
 			localStorage.removeItem('accessToken');
 			localStorage.removeItem('refreshToken');
+			// Also drops the WhatsApp message cache and unsent texts kept on this device.
+			await clearClientSession();
 			await fetch('/api/auth/logout', { method: 'POST' });
 		} catch {}
 		router.push(`/${locale}/auth`);

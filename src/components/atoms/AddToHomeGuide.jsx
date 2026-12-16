@@ -21,6 +21,8 @@ function isBlockedRoute(pathname) {
 		pathname.startsWith('/open') ||
 		pathname.startsWith('/thank-you') ||
 		pathname.startsWith('/form') ||
+		// The sheet sat over the chat's message box on phones; WhatsApp has its own home-screen icon.
+		pathname.startsWith('/dashboard/whatsapp') ||
 		pathname === '/'
 	);
 }

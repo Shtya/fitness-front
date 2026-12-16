@@ -67,7 +67,17 @@ function attachAuthInterceptors(client) {
 			if (!config.skipAuthRedirect && !authCall) {
 				dropSessionTokens();
 				fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-				window.location.href = authPath();
+				const next = authPath();
+				// The next person to sign in here may be someone else: drop the WhatsApp
+				// message cache first (bounded wait so a stuck IndexedDB never blocks sign-in).
+				void Promise.race([
+					import('@/lib/session-cleanup').then(m => m.clearClientSession()),
+					new Promise(resolve => setTimeout(resolve, 1500)),
+				])
+					.catch(() => {})
+					.finally(() => {
+						window.location.href = next;
+					});
 			}
 			return Promise.reject(error);
 		},

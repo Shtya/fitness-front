@@ -95,6 +95,11 @@ export async function fetchConversations(accountId, params = {}) {
 			typeof data?.keepInTouchDueCount === 'number' && Number.isFinite(data.keepInTouchDueCount)
 				? data.keepInTouchDueCount
 				: undefined,
+		// Unread across the whole inbox (page 1 only): the page's unread count and tab badge.
+		inboxUnreadCount:
+			typeof data?.inboxUnreadCount === 'number' && Number.isFinite(data.inboxUnreadCount)
+				? data.inboxUnreadCount
+				: undefined,
 		cachedAt: Date.now(),
 	};
 }

@@ -4,6 +4,7 @@ import {
 	autoRetryDelayMs,
 	forgetFailedOutbound,
 	isTransientSendError,
+	overlayFailedOutboundOnRows,
 	rememberFailedOutbound,
 	restoreFailedOutbound,
 } from './wa-failed-outbox.js';
@@ -153,4 +154,34 @@ test('corrupt or unavailable storage degrades to a no-op', () => {
 	};
 	assert.equal(rememberFailedOutbound(failedText(), throwing, NOW), false);
 	assert.deepEqual(restoreFailedOutbound([], 'conv-1', throwing, NOW), []);
+});
+
+test('a teammate signing in on the same browser does not get the previous user failed texts', () => {
+	const storage = memoryStorage();
+	storage.setItem('user', JSON.stringify({ id: 'user-a' }));
+	assert.equal(rememberFailedOutbound(failedText(), storage, NOW), true);
+	assert.equal(restoreFailedOutbound([], 'conv-1', storage, NOW).length, 1);
+
+	storage.setItem('user', JSON.stringify({ id: 'user-b' }));
+	assert.deepEqual(restoreFailedOutbound([], 'conv-1', storage, NOW), []);
+
+	storage.setItem('user', JSON.stringify({ id: 'user-a' }));
+	assert.equal(restoreFailedOutbound([], 'conv-1', storage, NOW).length, 1);
+});
+
+test('a list reload keeps the unsent text on its chat row', () => {
+	const storage = memoryStorage();
+	const now = Date.parse('2026-12-16T09:14:00Z');
+	rememberFailedOutbound({ conversationId: 'c1', clientMessageId: 'k1', direction: 'outbound', text: 'Row check 42', providerTimestamp: '2026-12-16T09:14:00Z' }, storage, now);
+	const rows = [
+		{ id: 'c1', lastMessageAt: '2026-12-16T00:09:00Z', lastMessage: { text: 'ok', direction: 'outbound', providerTimestamp: '2026-12-16T00:09:00Z' } },
+		{ id: 'c2', lastMessage: { text: 'hi' } },
+	];
+	const [c1, c2] = overlayFailedOutboundOnRows(rows, storage, now);
+	assert.equal(c1.lastMessage.text, 'Row check 42');
+	assert.equal(c1.lastMessage.status, 'failed');
+	assert.equal(c2, rows[1]);
+	// a reply that came after the failed text wins
+	const newer = [{ id: 'c1', lastMessage: { text: 'reply', providerTimestamp: '2026-12-16T09:20:00Z' } }];
+	assert.equal(overlayFailedOutboundOnRows(newer, storage, now)[0].lastMessage.text, 'reply');
 });

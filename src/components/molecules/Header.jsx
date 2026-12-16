@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, LogOut, AlertCircle, Bell, CheckCheck, ChevronDown, UserRound } from 'lucide-react';
 import { useUser } from '@/hooks/useUser';
 import { setStoredUser } from '@/app/role-access';
+import { clearClientSession } from '@/lib/session-cleanup';
 import { useRouter } from '@/i18n/navigation';
 import LanguageToggle from '../atoms/LanguageToggle';
 import { useLocale, useTranslations } from 'next-intl';
@@ -83,6 +84,8 @@ export default function Header({ onMenu }) {
 			setStoredUser(null);
 			localStorage.removeItem('accessToken');
 			localStorage.removeItem('refreshToken');
+			// Also drops the WhatsApp message cache and unsent texts kept on this device.
+			await clearClientSession();
 			await fetch('/api/auth/logout', { method: 'POST' });
 		} catch (err) {
 			console.error('Logout failed:', err);

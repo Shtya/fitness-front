@@ -1911,3 +1911,11 @@ test('mergeMessages keeps a failed bubble when the arriving message is not its c
 		assert.ok(rows.some(row => row.id === 'pending:c1' && row.status === 'failed'), item.id);
 	}
 });
+
+test('a "You:" preview keeps the message direction apart from the label', () => {
+	const en = conversationPreview({ lastMessage: { direction: 'outbound', type: 'text', text: 'Can I pay by card?' } }, 'ar');
+	assert.equal(en, 'أنت: \u2068Can I pay by card?\u2069');
+	const ar = conversationPreview({ lastMessage: { direction: 'outbound', type: 'text', text: 'ممكن أعرف الأسعار؟' } }, 'en');
+	assert.equal(ar, 'You: \u2068ممكن أعرف الأسعار؟\u2069');
+	assert.equal(conversationPreview({ lastMessage: { direction: 'inbound', type: 'text', text: 'hi?' } }, 'en'), 'hi?');
+});

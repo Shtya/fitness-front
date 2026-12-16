@@ -4,7 +4,21 @@
  * Media is not stored here: a File cannot be persisted cheaply.
  */
 
-const STORAGE_KEY = 'so7ba-wa-failed-outbox-v1';
+/**
+ * One list per signed-in user: a teammate signing in on the same browser must not see (or
+ * resend under their own name) texts someone else failed to send. Sign-out clears every list.
+ */
+export const FAILED_OUTBOX_KEY_PREFIX = 'so7ba-wa-failed-outbox-v1';
+
+function storageKey(storage) {
+	let userId = '';
+	try {
+		userId = String(JSON.parse(storage.getItem('user') || 'null')?.id || '');
+	} catch {
+		userId = '';
+	}
+	return `${FAILED_OUTBOX_KEY_PREFIX}:${userId || 'anon'}`;
+}
 const MAX_AGE_MS = 7 * 24 * 60 * 60_000;
 const MAX_PER_CONVERSATION = 50;
 const MAX_CONVERSATIONS = 200;
@@ -43,7 +57,7 @@ function defaultStorage() {
 function readOutbox(storage) {
 	if (!storage) return {};
 	try {
-		const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || '{}');
+		const parsed = JSON.parse(storage.getItem(storageKey(storage)) || '{}');
 		return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
 	} catch {
 		return {};
@@ -55,12 +69,12 @@ function writeOutbox(storage, outbox) {
 	try {
 		const conversationIds = Object.keys(outbox).filter(id => outbox[id]?.length);
 		if (!conversationIds.length) {
-			storage.removeItem(STORAGE_KEY);
+			storage.removeItem(storageKey(storage));
 			return true;
 		}
 		const compact = {};
 		for (const id of conversationIds.slice(-MAX_CONVERSATIONS)) compact[id] = outbox[id];
-		storage.setItem(STORAGE_KEY, JSON.stringify(compact));
+		storage.setItem(storageKey(storage), JSON.stringify(compact));
 		return true;
 	} catch {
 		return false;
@@ -129,6 +143,38 @@ export function forgetFailedOutbound(conversationId, clientMessageId, storage = 
 	if (next.length === rows.length) return false;
 	outbox[conversationId] = next;
 	return writeOutbox(storage, outbox);
+}
+
+/**
+ * Chat rows from the server know nothing of a text that never left this device. Put the newest
+ * unsent text back as the row's last message (with its failed mark) when it is newer than what
+ * the server has, so a list reload does not hide it.
+ */
+export function overlayFailedOutboundOnRows(rows, storage = defaultStorage(), now = Date.now()) {
+	const list = Array.isArray(rows) ? rows : [];
+	const outbox = readOutbox(storage);
+	if (!list.length || !Object.keys(outbox).length) return list;
+	return list.map(row => {
+		const failed = (outbox[row?.id] || []).filter(item => isFresh(item, now));
+		if (!failed.length) return row;
+		const newest = failed.reduce((a, b) => (timestampMs(b) >= timestampMs(a) ? b : a));
+		const shownAt = Date.parse(row.lastMessage?.providerTimestamp || row.lastMessageAt || '') || 0;
+		if (timestampMs(newest) <= shownAt) return row;
+		if (row.lastMessage?.clientMessageId && row.lastMessage.clientMessageId === newest.clientMessageId) return row;
+		return {
+			...row,
+			lastMessageAt: newest.providerTimestamp,
+			lastMessage: {
+				id: newest.id,
+				clientMessageId: newest.clientMessageId,
+				text: newest.text,
+				type: 'text',
+				direction: 'outbound',
+				status: 'failed',
+				providerTimestamp: newest.providerTimestamp,
+			},
+		};
+	});
 }
 
 function isDeliveredCopy(row, item) {

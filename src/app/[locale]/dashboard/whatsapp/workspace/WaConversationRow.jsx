@@ -234,6 +234,8 @@ export const WaConversationRow = memo(function WaConversationRow({
 	privacyBlurred = false,
 	/** Keep-in-touch tab: the second line says when you last wrote and when you are due. */
 	keepInTouchView = false,
+	/** While searching: the message whose words matched, shown in place of the last message. */
+	searchMatch = null,
 }) {
 	const draft = useChatDraft(conversation.id);
 	// Like WhatsApp: a chat you left with unsent text says so; the open chat shows it in the box.
@@ -242,7 +244,12 @@ export const WaConversationRow = memo(function WaConversationRow({
 	const keepInTouchInfo = keepInTouch ? keepInTouchSummary(keepInTouch, locale) : null;
 	const title = conversationTitle(conversation);
 	const titlePresentation = messageTextPresentation(title);
-	const previewText = conversationPreview(conversation, locale);
+	const previewText = searchMatch?.text
+		? conversationPreview(
+				{ lastMessage: { type: 'text', text: searchMatch.text, direction: searchMatch.direction } },
+				locale,
+			)
+		: conversationPreview(conversation, locale);
 	const lastMessageDeleted = isDeletedWhatsAppMessage(conversation.lastMessage);
 	const previewShowsReaction = conversationPreviewShowsReaction(conversation, locale);
 	const typing = Boolean(
