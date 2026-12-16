@@ -5349,7 +5349,10 @@
 			"units": {
 				"kcal": "سعر حراري",
 				"kcalShort": "سعرة",
-				"count": "عدد"
+				"count": "قطعة",
+				"g": "جم",
+				"mg": "مجم",
+				"ml": "مل"
 			},
 			"supplements": {
 				"title": "المكملات",
@@ -5364,10 +5367,11 @@
 			"inline": {
 				"noItems": "لا توجد عناصر. أضِف عناصر بالأسفل.",
 				"namePlaceholder": "الاسم",
-				"quantityPlaceholder": "الكمية (جم)",
+				"quantityPlaceholder": "الكمية",
 				"caloriesPlaceholder": "السعرات",
 				"remove": "حذف",
-				"addItem": "إضافة عنصر"
+				"addItem": "إضافة عنصر",
+				"unit": "الوحدة"
 			},
 			"errors": {
 				"mealLogFailed": "فشل في تسجيل الوجبة",

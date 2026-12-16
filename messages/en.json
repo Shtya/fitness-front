@@ -4556,7 +4556,10 @@
 			"units": {
 				"kcal": "kcal",
 				"kcalShort": "kcal",
-				"count": "count"
+				"count": "pcs",
+				"g": "g",
+				"mg": "mg",
+				"ml": "ml"
 			},
 			"supplements": {
 				"title": "Supplements",
@@ -4571,10 +4574,11 @@
 			"inline": {
 				"noItems": "No items. Add items below.",
 				"namePlaceholder": "Name",
-				"quantityPlaceholder": "Quantity (g)",
+				"quantityPlaceholder": "Quantity",
 				"caloriesPlaceholder": "Calories",
 				"remove": "Delete",
-				"addItem": "Add item"
+				"addItem": "Add item",
+				"unit": "Unit"
 			},
 			"errors": {
 				"mealLogFailed": "Failed to log meal",

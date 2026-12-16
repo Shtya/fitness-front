@@ -23,6 +23,16 @@ export const LEGAL_META = {
 				'شروط الاستخدام وسياسة المنصة لـ So7baFit — منصة التدريب والتغذية للصالات والمدربين والعملاء.',
 		},
 	},
+	deleteAccount: {
+		en: {
+			title: 'Delete your account | So7baFit',
+			description: 'How to delete your So7baFit account and the data linked to it, from the app or by email.',
+		},
+		ar: {
+			title: 'حذف حسابك | So7baFit',
+			description: 'طريقة حذف حسابك في So7baFit والبيانات المرتبطة به، من التطبيق أو بالبريد الإلكتروني.',
+		},
+	},
 };
 
 export const PRIVACY_CONTENT = {
@@ -381,6 +391,97 @@ export const POLICY_CONTENT = {
 				body: [
 					'قد نحدّث هذه الشروط. استمرار الاستخدام بعد تاريخ التحديث يعني قبولك للتغييرات، ما لم يقتضِ القانون خلاف ذلك.',
 					'للاستفسار: info@so7bafit.com · https://so7bafit.com',
+				],
+			},
+		],
+		relatedLabel: 'انظر أيضًا',
+		relatedHref: '/privacy',
+		relatedName: 'سياسة الخصوصية',
+		home: 'العودة للرئيسية',
+	},
+};
+
+export const DELETE_ACCOUNT_CONTENT = {
+	en: {
+		eyebrow: 'Account',
+		title: 'Delete your So7baFit account',
+		updated: 'Last updated: December 16, 2026',
+		intro:
+			'You can delete your So7baFit account at any time. Deleting it is permanent: the account and the data linked to it are removed from our servers and cannot be recovered.',
+		sections: [
+			{
+				heading: '1. Delete it in the app',
+				body: [
+					'Open the So7baFit app and sign in.',
+					'Go to Profile, scroll to “Privacy & legal”, and tap “Delete my account”.',
+					'Confirm with “Delete forever”. Your account is deleted straight away and you are signed out.',
+				],
+			},
+			{
+				heading: '2. No access to the app?',
+				body: [
+					'Email info@so7bafit.com from the address you use to sign in, with the subject “Delete my account”.',
+					'We confirm that the request comes from the account owner, then delete the account within 30 days and reply to tell you it is done.',
+				],
+			},
+			{
+				heading: '3. What is deleted',
+				body: [
+					'Your account and profile: name, email, phone, password, and settings.',
+					'Your fitness data: body measurements, progress photos, meal logs, nutrition stats, weekly reports, reminders, and favourite recipes.',
+					'Messages you sent in chat, and your subscription and payment records in the app.',
+				],
+			},
+			{
+				heading: '4. What is kept',
+				body: [
+					'Conversations stay with your coach, without your messages.',
+					'Support reports you sent us are kept without your name or account attached, so we can keep improving the service.',
+					'Plans, recipes, and content your gym or coach created remain theirs.',
+				],
+			},
+		],
+		relatedLabel: 'Also see',
+		relatedHref: '/privacy',
+		relatedName: 'Privacy Policy',
+		home: 'Back to home',
+	},
+	ar: {
+		eyebrow: 'الحساب',
+		title: 'حذف حسابك في So7baFit',
+		updated: 'آخر تحديث: 16 ديسمبر 2026',
+		intro:
+			'تقدر تحذف حسابك في So7baFit في أي وقت. الحذف نهائي: الحساب والبيانات المرتبطة به بتتمسح من خوادمنا ومش ممكن نرجّعها.',
+		sections: [
+			{
+				heading: '1. الحذف من التطبيق',
+				body: [
+					'افتح تطبيق So7baFit وسجّل دخولك.',
+					'روح للملف الشخصي، انزل لقسم «الخصوصية والقانون»، واضغط «حذف حسابي».',
+					'أكّد بـ «حذف نهائي». الحساب بيتحذف فورًا وبيتم تسجيل خروجك.',
+				],
+			},
+			{
+				heading: '2. مش قادر تدخل التطبيق؟',
+				body: [
+					'ابعت إيميل لـ info@so7bafit.com من نفس البريد اللي بتسجّل بيه، وعنوانه «حذف حسابي».',
+					'بنتأكد إن الطلب من صاحب الحساب، وبعدها بنحذف الحساب خلال 30 يوم ونرد عليك نأكد إنه اتحذف.',
+				],
+			},
+			{
+				heading: '3. إيه اللي بيتحذف',
+				body: [
+					'حسابك وملفك الشخصي: الاسم والبريد والتليفون وكلمة المرور والإعدادات.',
+					'بياناتك الرياضية: القياسات وصور التقدّم وسجل الوجبات وإحصائيات التغذية والتقارير الأسبوعية والتذكيرات والوصفات المفضّلة.',
+					'الرسائل اللي بعتّها في الشات، وسجلات اشتراكك ومدفوعاتك في التطبيق.',
+				],
+			},
+			{
+				heading: '4. إيه اللي بيفضل',
+				body: [
+					'المحادثة بتفضل عند المدرب، من غير رسايلك.',
+					'البلاغات اللي بعتّها للدعم بتفضل من غير اسمك أو حسابك، علشان نحسّن الخدمة.',
+					'الخطط والوصفات والمحتوى اللي عمله الجيم أو المدرب بيفضل ملكهم.',
 				],
 			},
 		],

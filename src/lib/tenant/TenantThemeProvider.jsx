@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import api from '@/utils/axios';
+import api, { baseImg } from '@/utils/axios';
 import { BRAND_LOGO_SRC } from '@/lib/brand';
 
 export const DEFAULT_TENANT_THEME = {
@@ -51,6 +51,9 @@ export const DEFAULT_TENANT_THEME = {
     brandingVersion: 1,
   },
 };
+
+/** Uploaded images come back as `/uploads/…` on the API's own address. */
+const fileUrl = url => (url?.startsWith('/uploads/') ? `${baseImg}${url}` : url);
 
 const STORAGE_KEY = 'so7bafit_tenant_branding_v1';
 
@@ -202,11 +205,11 @@ export function TenantThemeProvider({ children }) {
       branding,
       colors: branding?.colors || DEFAULT_TENANT_THEME.branding.colors,
       assets: {
-        logo: branding?.logoLightUrl || DEFAULT_TENANT_THEME.branding.logoLightUrl,
-        logoDark: branding?.logoDarkUrl || branding?.logoLightUrl,
-        icon: branding?.iconUrl,
-        splash: branding?.splashLogoUrl,
-        loginBackground: branding?.loginBackgroundUrl,
+        logo: fileUrl(branding?.logoLightUrl) || DEFAULT_TENANT_THEME.branding.logoLightUrl,
+        logoDark: fileUrl(branding?.logoDarkUrl || branding?.logoLightUrl),
+        icon: fileUrl(branding?.iconUrl),
+        splash: fileUrl(branding?.splashLogoUrl),
+        loginBackground: fileUrl(branding?.loginBackgroundUrl),
       },
       appName: branding?.appName || 'So7baFit',
       discoveryToken,

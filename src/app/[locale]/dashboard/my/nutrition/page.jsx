@@ -15,7 +15,7 @@ import MultiLangText from '@/components/atoms/MultiLangText';
 import { Notification } from '@/config/Notification';
 import HistoryViewer from '@/components/pages/dashboard/nutrition/HistoryViewer';
 import { useUser } from '@/hooks/useUser';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import FloatingSelect from '@/components/atoms/FloatingSelect';
 import { useTheme } from '@/app/[locale]/theme';
 import NutritionGuideModal from './Nutritionguidemodal';
@@ -23,6 +23,7 @@ import SyncStatusPill from '@/components/offline/SyncStatusPill';
 import { enqueue as enqueueOutbox, getRecords as getOutboxRecords } from '@/lib/offline/outbox';
 import { cachedRead, currentUserIdFromStorage } from '@/lib/offline/read-cache';
 import { NUTRITION_LOG_KIND } from '@/lib/offline/senders';
+import { amountWithUnit, dateOfDay, eatenAtFor, isTicked, itemTickKey, itemTicksOf, todayIn, unitOf, weekdayOf } from '@/lib/nutrition-day.mjs';
 
 /* =========================================================================
 	 SMALL UI PRIMITIVES
@@ -333,6 +334,8 @@ export default function ClientMealPlanPage() {
   const [suppTakenMap, setSuppTakenMap] = useState({});
 
   const [selectedDateISO, setSelectedDateISO] = useState(null);
+  // The person's timezone (from the plan): days are counted in it, Cairo when unset.
+  const [timezone, setTimezone] = useState(null);
 
   const fetchPlan = useCallback(async () => {
     const planRes = await cachedRead(`nutrition:plan:${currentUserIdFromStorage()}`, () =>
@@ -343,11 +346,13 @@ export default function ClientMealPlanPage() {
     setPlan(planRes);
 
     if (planRes?.days?.length) {
-      const todayKey = weekdayKeySaturdayFirst(new Date());
+      const today = todayIn(planRes.timezone);
+      setTimezone(planRes.timezone || null);
+      const todayKey = weekdayOf(today);
       const hasToday = (planRes.days || []).some(d => (d.day || '').toLowerCase() === todayKey);
       const initialDay = hasToday ? todayKey : planRes.days?.[0]?.day || null;
       setActiveDayKey(initialDay);
-      setSelectedDateISO(dateForDayKeyInCurrentWeek(initialDay, new Date()));
+      setSelectedDateISO(dateOfDay(initialDay, today));
     } else {
       setActiveDayKey(null);
       setSelectedDateISO(null);
@@ -400,10 +405,10 @@ export default function ClientMealPlanPage() {
 
   useEffect(() => {
     if (!activeDayKey || !plan) return;
-    const dateISO = dateForDayKeyInCurrentWeek(activeDayKey, new Date());
+    const dateISO = dateOfDay(activeDayKey, todayIn(timezone));
     setSelectedDateISO(dateISO);
     fetchLogsForDate(dateISO, activeDayKey, plan);
-  }, [activeDayKey, plan, fetchLogsForDate]);
+  }, [activeDayKey, plan, fetchLogsForDate, timezone]);
 
   const refresh = () => {
     if (selectedDateISO && activeDayKey) fetchLogsForDate(selectedDateISO, activeDayKey, plan);
@@ -438,20 +443,14 @@ export default function ClientMealPlanPage() {
   }, [takenMap, activeDayKey]);
   const fiveDayTabs = useMemo(() => {
     const dayIdToJs = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
-    const today = new Date();
-    const todayJs = today.getDay();
-    const withDate = tabs.map(tab => {
-      const targetJs = dayIdToJs[tab.key];
-      const dateObj = new Date(today);
-      if (targetJs != null) dateObj.setDate(today.getDate() + (targetJs - todayJs));
-      return { ...tab, date: targetJs == null ? null : dateObj.getDate() };
-    });
+    const today = todayIn(timezone);
+    const withDate = tabs.map(tab => ({ ...tab, date: dayIdToJs[tab.key] == null ? null : Number(dateOfDay(tab.key, today).slice(8)) }));
     if (withDate.length <= 5) return withDate;
     const idx = withDate.findIndex(tb => tb.key === String(activeDayKey || '').toLowerCase());
     const clamped = idx < 0 ? 0 : idx;
     const start = Math.max(0, Math.min(clamped - 2, withDate.length - 5));
     return withDate.slice(start, start + 5);
-  }, [tabs, activeDayKey]);
+  }, [tabs, activeDayKey, timezone]);
   const headerBtn = 'grid h-11 w-11 place-items-center rounded-2xl border-[1.3px] border-t-white/45 border-s-white/35 border-b-[rgba(15,48,120,0.35)] border-e-[rgba(15,48,120,0.25)] bg-white/15 text-white shadow-[2px_3px_6px_rgba(15,23,42,0.35)] transition active:scale-95';
 
   /* taken handlers
@@ -464,23 +463,26 @@ export default function ClientMealPlanPage() {
   const queueMealLog = (dayKey, mealIndex, itemMap, suppMap) => {
     const dayObj = (plan?.days || []).find(d => (d.day || '').toLowerCase() === dayKey) || activeDay;
     const uid = currentUserIdFromStorage();
-    const eatenAt = new Date();
-    const date = formatLocalDateYYYYMMDD(eatenAt);
+    // The day being marked (the one open), not the day it is now.
+    const date = dateOfDay(dayKey, todayIn(timezone));
+    const eatenAt = eatenAtFor(date);
     let body;
     if (mealIndex != null) {
       const meal = dayObj?.meals?.[mealIndex] || {};
       const items = (meal.items || []).map(i => ({
         name: i.name,
-        taken: !!itemMap[kItemByName(dayKey, mealIndex, i.name)],
+        itemId: i.id || undefined,
+        taken: isTicked(itemMap, dayKey, mealIndex, i),
         qty: i.quantity == null ? null : Number(i.quantity),
-        unit: i.unit === 'count' ? 'count' : 'g',
+        unit: unitOf(i.unit),
       }));
       const takenCount = items.filter(i => i.taken).length;
       body = {
         planId: plan?.id,
         day: dayKey,
         mealIndex,
-        eatenAt: eatenAt.toISOString(),
+        date,
+        eatenAt,
         adherence: items.length && takenCount === items.length ? 5 : takenCount ? 4 : 3,
         mealTitle: meal?.title || t('nutrition.meal.defaultTitle', { index: mealIndex + 1 }),
         items,
@@ -493,7 +495,8 @@ export default function ClientMealPlanPage() {
         planId: plan?.id,
         day: dayKey,
         mealIndex: null,
-        eatenAt: eatenAt.toISOString(),
+        date,
+        eatenAt,
         adherence: 5,
         mealTitle: t('nutrition.supplements.logTitle'),
         items: [],
@@ -520,7 +523,7 @@ export default function ClientMealPlanPage() {
     const { itemTakenMap: items0, suppTakenMap: supps } = mapsRef.current;
     const itemMap = { ...items0 };
     (meal.items || []).forEach(i => {
-      itemMap[kItemByName(dayKey, mealIndex, i.name)] = value;
+      itemMap[itemTickKey(dayKey, mealIndex, i)] = value;
     });
     commitMaps(itemMap, supps);
     setTakenMap(prev => ({ ...prev, [`${dayKey}:${mealIndex}`]: value }));
@@ -529,11 +532,11 @@ export default function ClientMealPlanPage() {
 
   const setItemTaken = (dayKey, mealIndex, item, value) => {
     const { itemTakenMap: items0, suppTakenMap: supps } = mapsRef.current;
-    const itemMap = { ...items0, [kItemByName(dayKey, mealIndex, item.name)]: value };
+    const itemMap = { ...items0, [itemTickKey(dayKey, mealIndex, item)]: value };
     const meal = (plan?.days || []).find(d => (d.day || '').toLowerCase() === dayKey)?.meals?.[mealIndex] || activeDay?.meals?.[mealIndex];
     commitMaps(itemMap, supps);
     if (meal?.items?.length) {
-      const allTrue = meal.items.every(i => !!itemMap[kItemByName(dayKey, mealIndex, i.name)]);
+      const allTrue = meal.items.every(i => isTicked(itemMap, dayKey, mealIndex, i));
       setTakenMap(prev => ({ ...prev, [`${dayKey}:${mealIndex}`]: allTrue }));
     }
     queueMealLog(dayKey, mealIndex, itemMap, supps);
@@ -548,17 +551,20 @@ export default function ClientMealPlanPage() {
 
   const saveInlineMeal = async ({ dayKey, mealIndex, items }) => {
     try {
-      await api.post('/nutrition/my/meal-overrides', {
+      // A plan shared with others is not changed: the server gives this person their own version.
+      const { data } = await api.put('/nutrition/my/meal-plan/meals', {
         day: dayKey,
         mealIndex,
         items: (items || []).map(i => ({
+          id: i.itemId || i.id || undefined,
           name: (i.name || '').trim(),
           quantity: i.quantity == null || i.quantity === '' ? null : Number(i.quantity),
-          unit: i.unit === 'count' ? 'count' : 'g',
+          unit: unitOf(i.unit),
           calories: i.calories == null || i.calories === '' ? null : Number(i.calories),
         })),
       });
-      refresh();
+      if (data?.id) setPlan(data);
+      else refresh();
     } catch (e) {
       Notification(e?.response?.data?.message || t('nutrition.errors.inlineSaveFailed'), 'error');
     }
@@ -782,7 +788,7 @@ function FoodItemRow({ it, checked, onToggle, qtyLabel, t }) {
                         {(alt.quantity != null || alt.calories != null) && (
                           <span className='text-xs text-amber-700/80'>
                             · {alt.quantity ?? '—'}
-                            {alt.unit === 'count' ? ' ' + (t('count') || '') : alt.unit === 'mg' ? 'mg' : 'g'} · {alt.calories ?? '—'} {t('nutrition.units.kcalShort')}
+                            {alt.quantity != null ? ' ' + t(`nutrition.units.${unitOf(alt.unit)}`) : ''} · {alt.calories ?? '—'} {t('nutrition.units.kcalShort')}
                           </span>
                         )}
                       </div>
@@ -814,11 +820,7 @@ function DayPanel({ day, itemTakenMap, suppTakenMap, setMealTaken, setItemTaken,
   };
 
   const formatQtyWithUnit = it => {
-    if (it?.quantity == null || it?.quantity === '' || Number.isNaN(Number(it.quantity))) return null;
-    const qty = Number(it.quantity);
-    const unit = it?.unit === 'count' ? 'count' : it?.unit === 'mg' ? 'mg' : 'g';
-    const unitLabel = unit === 'g' ? t('gram') || 'g' : unit === 'mg' ? 'mg' : t('count') || t('nutrition.units.count') || 'count';
-    return unit === 'g' || unit === 'mg' ? `${qty}${unitLabel}` : `${qty} ${unitLabel}`;
+    return amountWithUnit(it?.quantity, it?.unit, u => t(`nutrition.units.${u}`));
   };
 
   const timeline = useMemo(() => {
@@ -845,7 +847,7 @@ function DayPanel({ day, itemTakenMap, suppTakenMap, setMealTaken, setItemTaken,
             const editKey = mealKey;
             const isEditing = !!editing[editKey];
             const itemCount = (meal.items || []).length;
-            const takenItems = (meal.items || []).filter(it => itemTakenMap[kItemByName(dayKey, mi, it.name)]).length;
+            const takenItems = (meal.items || []).filter(it => isTicked(itemTakenMap, dayKey, mi, it)).length;
             const progress = itemCount > 0 ? takenItems / itemCount : 0;
             const allDone = itemCount > 0 && takenItems === itemCount;
             const suppsOpen = suppOpen[mealKey] !== false;
@@ -885,7 +887,7 @@ function DayPanel({ day, itemTakenMap, suppTakenMap, setMealTaken, setItemTaken,
                           <div className='mt-2 flex flex-col gap-1'>
                             {(meal.items || []).map((it, i) => {
                               const id = it?.id || `${it?.name}-${i}`;
-                              const checked = !!itemTakenMap[kItemByName(dayKey, mi, it.name)];
+                              const checked = isTicked(itemTakenMap, dayKey, mi, it);
                               return (
                                 <motion.div key={id} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04, duration: 0.25 }}>
                                   <FoodItemRow it={it} checked={checked} onToggle={() => setItemTaken(dayKey, mi, it, !checked)} qtyLabel={formatQtyWithUnit(it)} t={t} />
@@ -1013,7 +1015,7 @@ const inlineSchema = yup.object().shape({
     .of(
       yup.object().shape({
         name: yup.string().required('Required'),
-        unit: yup.string().oneOf(['g', 'count']).default('g'),
+        unit: yup.string().oneOf(['g', 'mg', 'ml', 'count']).default('g'),
         quantity: yup
           .number()
           .nullable()
@@ -1029,7 +1031,6 @@ const inlineSchema = yup.object().shape({
 
 function InlineMealEditor({ dayKey, mealIndex, initialItems = [], onCancel, onSave }) {
   const t = useTranslations('my-nutrition');
-  const locale = useLocale();
   const {
     control,
     handleSubmit,
@@ -1039,8 +1040,10 @@ function InlineMealEditor({ dayKey, mealIndex, initialItems = [], onCancel, onSa
     mode: 'onChange',
     defaultValues: {
       items: (initialItems || []).map(i => ({
+        // the plan item, so the server keeps its catalog link and the ticks stay on it
+        itemId: i.id || null,
         name: i.name || '',
-        unit: i.unit === 'count' ? 'count' : 'g',
+        unit: unitOf(i.unit),
         quantity: i.quantity != null ? Number(i.quantity) : null,
         calories: i.calories != null ? Number(i.calories) : null,
       })),
@@ -1068,12 +1071,13 @@ function InlineMealEditor({ dayKey, mealIndex, initialItems = [], onCancel, onSa
                 control={control}
                 render={({ field }) => (
                   <FloatingSelect
-                    label={locale === 'ar' ? 'الوحدة' : 'Unit'}
+                    label={t('nutrition.inline.unit')}
                     value={field.value || 'g'}
                     onChange={field.onChange}
                     options={[
-                      { id: 'g', label: 'g' },
-                      { id: 'mg', label: 'mg' },
+                      { id: 'g', label: t('nutrition.units.g') },
+                      { id: 'mg', label: t('nutrition.units.mg') },
+                      { id: 'ml', label: t('nutrition.units.ml') },
                       { id: 'count', label: t('nutrition.units.count') },
                     ]}
                   />
@@ -1105,18 +1109,13 @@ function InlineMealEditor({ dayKey, mealIndex, initialItems = [], onCancel, onSa
 	 ========================================================================= */
 function deriveTakenMapsFromHistory(plan, history) {
   const mealMap = {},
-    itemMap = {},
     suppMap = {};
+  const planIds = new Set((plan?.days || []).flatMap(d => (d.meals || []).flatMap(m => (m.items || []).map(i => String(i.id)))));
+  const itemMap = itemTicksOf(history, planIds);
   const sorted = [...(history || [])].sort((a, b) => +new Date(a.eatenAt || a.createdAt) - +new Date(b.eatenAt || b.createdAt));
   for (const log of sorted) {
     const dayKey = (log.day || '').toLowerCase();
     const mi = typeof log.mealIndex === 'number' ? log.mealIndex : null;
-    if (Array.isArray(log.items) && mi != null) {
-      for (const it of log.items) {
-        if (!it?.name) continue;
-        itemMap[kItemByName(dayKey, mi, it.name)] = !!it.taken;
-      }
-    }
     if (Array.isArray(log.supplementsTaken) && log.supplementsTaken.length) {
       const scope = mi != null ? 'meal' : 'day';
       log.supplementsTaken.forEach(s => {
@@ -1131,7 +1130,7 @@ function deriveTakenMapsFromHistory(plan, history) {
       (d.meals || []).forEach((meal, mi) => {
         const items = meal.items || [];
         if (!items.length) return;
-        mealMap[`${dayKey}:${mi}`] = items.every(it => itemMap[kItemByName(dayKey, mi, it.name)]);
+        mealMap[`${dayKey}:${mi}`] = items.every(it => isTicked(itemMap, dayKey, mi, it));
       });
     });
   }
@@ -1150,11 +1149,6 @@ function formatTime12(hhmm) {
 
 function capitalize(s) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-}
-
-function weekdayKeySaturdayFirst(d) {
-  const map = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  return map[d.getDay()];
 }
 
 function normalizeWeekOrder(days = []) {
@@ -1204,26 +1198,8 @@ function normName(s) {
     .toLowerCase()
     .replace(/\s+/g, ' ');
 }
-const kItemByName = (dayKey, mi, name) => `${dayKey}:${mi}:name::${normName(name)}`;
 const kSuppByName = (dayKey, scope, mealIndexOrNull, name) => {
   const base = `${dayKey}:${scope}:name::${normName(name)}`;
   return scope === 'meal' ? `${base}@${mealIndexOrNull}` : base;
 };
 
-function dateForDayKeyInCurrentWeek(dayKey, now = new Date()) {
-  const WEEK = ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
-  const idx = WEEK.indexOf((dayKey || '').toLowerCase());
-  if (idx === -1) return formatLocalDateYYYYMMDD(now);
-  const jsDay = now.getDay();
-  const backToSat = (jsDay + 1) % 7;
-  const weekStart = new Date(now);
-  weekStart.setHours(0, 0, 0, 0);
-  weekStart.setDate(weekStart.getDate() - backToSat);
-  const target = new Date(weekStart);
-  target.setDate(weekStart.getDate() + idx);
-  return formatLocalDateYYYYMMDD(target);
-}
-
-function formatLocalDateYYYYMMDD(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
