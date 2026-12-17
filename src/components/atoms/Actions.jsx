@@ -495,6 +495,7 @@ export function ActionButtons({
 	stagger = false,
 	size,
 }) {
+	const t = useTranslations("ActionButtons");
 	const [moreOpen, setMoreOpen] = useState(false);
 	const moreBtnRef = useRef(null);
 	const id = useId();

@@ -1361,6 +1361,7 @@ function LearningPathHome({
 	system = 'management',
 	path,
 	t,
+	locale = 'en',
 	today,
 	workspaceTab,
 	onTabChange,
@@ -2094,6 +2095,7 @@ export function LearningPathWorkspace({
 							system={system}
 							path={path}
 							t={t}
+							locale={locale}
 							today={today}
 							workspaceTab={workspaceTab}
 							onTabChange={onWorkspaceTabChange}

@@ -1,4 +1,5 @@
 const LOCAL_KEY_BUFFER = 'mw.sets.buffer.v1';
+const todayISO = () => new Date().toISOString().slice(0, 10);
 
  
  

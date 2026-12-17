@@ -726,7 +726,7 @@ function ItemFormContent({ t, isRTL, editingItem, itemForm, setItemForm, handleS
 // ─── Mobile Day Panel (bottom sheet) ─────────────────────────────────────────
 function MobileDayPanel({ selectedDate, completions, eventTypes, selectedType,
   onToggle, onEdit, onDelete, onAdd, getItemsForDate,
-  getTypeLabel, renderIcon, formatTime, t, dayNames, monthNames, onClose }) {
+  getTypeLabel, renderIcon, formatTime, t, dayNames, monthNames, onClose, isRTL }) {
 
   if (!selectedDate) return null;
   const dateStr  = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth()+1).padStart(2,"0")}-${String(selectedDate.getDate()).padStart(2,"0")}`;
@@ -1394,6 +1394,7 @@ export default function CalendarPage() {
 
       {/* ═══ MOBILE DAY SLIDE PANEL ═════════════════════════════ */}
       <MobileDayPanel
+        isRTL={isRTL}
         selectedDate={showDayPanel ? selectedDate : null}
         items={items} completions={completions}
         eventTypes={eventTypes} selectedType={selectedType}
