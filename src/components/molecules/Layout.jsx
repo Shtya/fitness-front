@@ -163,6 +163,9 @@ function ImpersonationBar({ onExit, collapsed, onCollapsedChange: toggleCollapse
 // ─────────────────────────────────────────────────────────────────────────────
 // Layout
 // ─────────────────────────────────────────────────────────────────────────────
+/** Privacy, account deletion and the old policy page: public pages app stores link to. */
+const isLegalPath = p => ['/privacy', '/delete-account', '/policy'].some(x => p === x || p.startsWith(x + '/'));
+
 export default function Layout({ children }) {
 	const [focusMode, setFocusMode] = useState(false);
 
@@ -312,6 +315,8 @@ export default function Layout({ children }) {
 		pathname.startsWith('/site') ||
 		pathname.startsWith('/open') ||
 		pathname.startsWith('/particle-playground') ||
+		// legal pages: public, no dashboard (its requests sent signed-out visitors to the login page)
+		isLegalPath(pathname) ||
 		pathname === '/';
 	const userPending = user === undefined;
 	const isClientShell = user?.role === 'client' && !isAuthRoute;
