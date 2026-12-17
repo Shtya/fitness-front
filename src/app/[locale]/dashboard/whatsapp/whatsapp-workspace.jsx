@@ -3877,10 +3877,18 @@ function WhatsAppWorkspaceContent() {
 			}),
 		[conversations, demo.data, demo.runtime, demo.settings.enabled, demo.settings.featureFlags],
 	);
-	const selectedConversation = useMemo(
-		() => effectiveConversations.find(item => item.id === conversationId) || null,
-		[effectiveConversations, conversationId],
-	);
+	// The open chat stays mounted even if a list reload briefly leaves it out (a search, a cache
+	// paint): losing it unmounted the whole thread, so the screen blinked away and came back.
+	const lastSelectedRef = useRef(null);
+	const selectedConversation = useMemo(() => {
+		const found = effectiveConversations.find(item => item.id === conversationId) || null;
+		if (found || !conversationId) return found;
+		const last = lastSelectedRef.current;
+		return last && last.id === conversationId ? last : null;
+	}, [effectiveConversations, conversationId]);
+	useEffect(() => {
+		if (selectedConversation) lastSelectedRef.current = selectedConversation;
+	}, [selectedConversation]);
 	// The "now playing" bar names the chat a voice note came from.
 	const selectedConversationTitle = selectedConversation ? conversationTitle(selectedConversation) : '';
 	useEffect(() => {
@@ -6115,7 +6123,8 @@ function WhatsAppWorkspaceContent() {
 			!chipBackfill &&
 			accountIdRef.current === id
 		) {
-			setConversations(sortConversationsByActivity(cachedItems));
+			// The chat on screen stays (one opened from search is often missing from the inbox cache).
+			setConversations(current => keepOpenConversation(sortConversationsByActivity(cachedItems), current, conversationIdRef.current));
 			const requestedConversationId = readWhatsAppDeepLink().conversationId;
 			if (requestedConversationId && cachedItems.some(item => item.id === requestedConversationId)) {
 				whatsAppDeepLink.conversationId = null;
@@ -6164,7 +6173,7 @@ function WhatsAppWorkspaceContent() {
 				if (conversationsCacheRef.current.get(id)?.items?.length || conversationsRef.current?.length) return;
 				if (chatSearchRef.current || assignmentFilterRef.current) return;
 				if (serverListFilter(conversationFilterRef.current) !== 'all') return;
-				setConversations(sortConversationsByActivity(inbox.items));
+				setConversations(current => keepOpenConversation(sortConversationsByActivity(inbox.items), current, conversationIdRef.current));
 				setConversationTotal(inbox.total || inbox.items.length);
 				setConversationScope(inbox.scope || 'all');
 				setInboxReady(true);
