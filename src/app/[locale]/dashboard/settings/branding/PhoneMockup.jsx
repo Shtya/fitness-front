@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import {
   Apple, ArrowLeft, ArrowRight, BarChart2, Bell, BookOpen, CalendarDays, Calculator, Check, ChefHat, ClipboardList, Dumbbell, Facebook, Globe,
-  Headphones, Instagram, Lock, Mail, Menu, MessageCircle, Phone, Send, Settings, Sparkles, StickyNote, UserCircle, Users, UtensilsCrossed, X, Youtube, Music2, Loader2,
+  Headphones, Instagram, Lock, Mail, Menu, MessageCircle, Phone, Send, Settings, Sparkles, StickyNote, UserCircle, Users, UtensilsCrossed, X, Youtube, Music2, Loader2, Wallet,
 } from 'lucide-react';
 import { BRAND_LOGO_SRC } from '@/lib/brand';
 import { DEFAULT_APP_NAME, buildTheme, contrastRatio, withAlpha } from '@/lib/tenant/brandTheme.mjs';
