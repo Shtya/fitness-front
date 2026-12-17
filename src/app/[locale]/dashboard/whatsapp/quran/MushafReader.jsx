@@ -10,7 +10,7 @@
  */
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, EyeOff, Headphones, Bookmark, Brain, Check, BookmarkPlus, BookOpenText, Clock3, Eye, Flame, Moon, Sun, MapPin, Plus, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, List, Pause, Play, Repeat, RotateCcw, RotateCw, Search, Settings2, SkipBack, SkipForward, TextSelect, Trash2, X } from 'lucide-react';
+import { ArrowRight, EyeOff, Headphones, Bookmark, Brain, Check, BookmarkPlus, BookOpenText, Clock3, Eye, Flame, Moon, Sun, MapPin, Palette, Plus, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, List, Pause, Play, Repeat, RotateCcw, RotateCw, Search, Settings2, SkipBack, SkipForward, TextSelect, Trash2, X } from 'lucide-react';
 import { playableAyahUrl, prefetchAyahAudio } from '../../quran-revision/ayah-audio-cache';
 import { SURAHS, BUILTIN_RECITERS, ayahAudioUrl } from '../../quran-revision/quran-data';
 import {
@@ -50,6 +50,9 @@ import './mushaf-recall.css';
 import './mushaf-repeat.css';
 import './mushaf-qcf.css';
 import './mushaf-pages-read.css';
+import './mushaf-tajweed.css';
+import { TJ_TEXT, TajweedBar, TajweedCardBody, TajweedSheet, TajweedWord } from './MushafTajweed';
+import { cachedTajweed, loadTajweed } from './tajweed-page';
 
 /** Quarters (rub' al-hizb) that begin inside each surah: { n (1…240), a, page, words }. */
 const RUBS_BY_SURAH = new Map();
@@ -69,6 +72,8 @@ const LS_PAGE = 'so7ba:quran-revision:mushaf-page:v1';
 const LS_RATIO = 'so7ba:quran-revision:mushaf-ratio:v1';
 const LS_STUDIO_PREFS = 'so7ba:quran-revision:prefs:v2';
 const LS_REVISE = 'so7ba:quran-revision:wa-revise:v1';
+/** Tajweed colours: { on, focus (a rule family or ''), seen (the guide opened once) }. */
+const LS_TAJWEED = 'so7ba:quran-revision:wa-tajweed:v1';
 const SURAH_BY_ID = new Map(SURAHS.map(s => [s.id, s]));
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const cx = (...p) => p.filter(Boolean).join(' ');
@@ -457,7 +462,7 @@ function inRange(w, range) {
 
 /* ───────── one page ───────── */
 
-const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt, ar, playingKey, marks, selectedKey, onMeasure, labelNumber, fsKey, range, veil, readToday = false, hideMarks = false, peek = '', flashKey = null }) {
+const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt, ar, playingKey, marks, selectedKey, onMeasure, labelNumber, fsKey, range, veil, readToday = false, hideMarks = false, peek = '', flashKey = null, tjOn = false, tjWords = null, tjFocus = '' }) {
 	const peeked = hideMarks ? new Set(peek.split(',').filter(Boolean)) : null;
 	const ref = useRef(null);
 	const [fit, setFit] = useState(null); // { short: 'n,n', squeeze: { n: scale } }
@@ -465,7 +470,8 @@ const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt
 	const hasGlyphs = Boolean(data?.lines?.some(l => l.words?.some(w => w.g)));
 	const [glyphLoaded, setGlyph] = useState(() => hasGlyphs && qcfReady(page));
 	// ready already (loaded for a neighbour, or earlier): use it from the very first paint
-	const glyph = hasGlyphs && (glyphLoaded || qcfReady(page));
+	// Tajweed colours need the letters themselves, so that view uses the text face instead.
+	const glyph = !tjOn && hasGlyphs && (glyphLoaded || qcfReady(page));
 	// While the page font downloads the page waits (skeleton) instead of flashing the plain face;
 	// after 3 s (slow network) or a failed load it shows the plain face rather than nothing.
 	const [fontLate, setFontLate] = useState(false);
@@ -487,7 +493,7 @@ const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt
 			window.clearTimeout(late);
 		};
 	}, [page, hasGlyphs]);
-	const fontWait = hasGlyphs && !glyph && !fontLate;
+	const fontWait = !tjOn && hasGlyphs && !glyph && !fontLate;
 
 	/*
 	 * Fit each line like a printed page: text is sized for a typical full line, the odd
@@ -592,7 +598,7 @@ const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt
 	return (
 		<div
 			ref={ref}
-			className={cx('mr-page', 'wa-quran-face', data.compact && 'is-compact', glyph && 'is-glyph', glyph && !fit?.qk && 'is-fitting')}
+			className={cx('mr-page', 'wa-quran-face', data.compact && 'is-compact', tjOn && 'is-tajweed', glyph && 'is-glyph', glyph && !fit?.qk && 'is-fitting')}
 			lang="ar"
 			dir="rtl"
 			style={glyph ? { '--qcf': `'${qcfFamily(page)}'`, '--qcf-k': fit?.qk || 1 } : undefined}
@@ -665,7 +671,7 @@ const MushafPage = memo(function MushafPage({ page, data, error, onRetry, t, fmt
 										data-a={w.a}
 										data-p={w.p}
 									>
-										{glyph && w.g ? w.g : w.t}
+										{glyph && w.g ? w.g : tjWords?.[wk] ? <TajweedWord runs={tjWords[wk]} focus={tjFocus} /> : w.t}
 									</span>
 								);
 							})}
@@ -710,7 +716,7 @@ function pageOfAyah(s, a) {
 	return ayahPageCache.get(key);
 }
 
-const PageStrip = memo(function PageStrip({ page, pages, errors, ready, t, fmt, ar, playing, marks, selectedKey, onMeasure, onRetry, fsKey, range, veil, readPages = '', hideMarks = false, peek = '', flashKey = null }) {
+const PageStrip = memo(function PageStrip({ page, pages, errors, ready, t, fmt, ar, playing, marks, selectedKey, onMeasure, onRetry, fsKey, range, veil, readPages = '', hideMarks = false, peek = '', flashKey = null, tjOn = false, tjPages = null, tjFocus = '' }) {
 	const read = new Set(readPages.split(',').filter(Boolean).map(Number));
 	const slots = [];
 	for (let i = 1; i <= PAGE_COUNT; i += 1) {
@@ -739,6 +745,9 @@ const PageStrip = memo(function PageStrip({ page, pages, errors, ready, t, fmt, 
 						hideMarks={hideMarks}
 						peek={hideMarks ? peek : ''}
 						flashKey={d && flashKey && d.keys.includes(flashKey) ? flashKey : null}
+						tjOn={tjOn}
+						tjWords={tjOn ? tjPages?.[i]?.words || null : null}
+						tjFocus={tjOn ? tjFocus : ''}
 					/>
 				) : null}
 			</section>,
@@ -973,6 +982,58 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 	}, []);
 
 	/* page data */
+	/* ── tajweed colours ── */
+	const tjTx = ar ? TJ_TEXT.ar : TJ_TEXT.en;
+	const [tj, setTj] = useState(() => ({ on: false, focus: '', seen: false, ...(typeof window !== 'undefined' ? readJson(LS_TAJWEED, {}) || {} : {}) }));
+	useEffect(() => writeJson(LS_TAJWEED, tj), [tj]);
+	const [tjPages, setTjPages] = useState(() => ({}));
+	const [tjErr, setTjErr] = useState(() => ({}));
+	const [tjSheet, setTjSheet] = useState(null); // { group } — the colour guide
+	const [tjCard, setTjCard] = useState(null); // { codes, rect } — a tapped coloured letter
+	const tjTimer = useRef(0);
+	const loadTj = useCallback((p, d) => {
+		if (!d) return;
+		const hit = cachedTajweed(p, d);
+		if (hit) {
+			setTjPages(prev => (prev[p] === hit ? prev : { ...prev, [p]: hit }));
+			return;
+		}
+		loadTajweed(p, d)
+			.then(v => {
+				setTjPages(prev => ({ ...prev, [p]: v }));
+				setTjErr(prev => (prev[p] ? { ...prev, [p]: false } : prev));
+			})
+			.catch(() => setTjErr(prev => ({ ...prev, [p]: true })));
+	}, []);
+	const toggleTj = () => {
+		setTjCard(null);
+		setTj(v => ({ ...v, on: !v.on, seen: true }));
+		// the first time: open the guide so the colours mean something from the start
+		if (!tj.on && !tj.seen) setTjSheet({ group: null });
+	};
+	const setTjFocus = focus => setTj(v => ({ ...v, focus }));
+	useEffect(() => {
+		if (!tj.on) return;
+		for (let d = -RENDER_SPAN; d <= RENDER_SPAN; d += 1) if (pages[page + d]) loadTj(page + d, pages[page + d]);
+		// far pages leave state (they stay cached in memory / IndexedDB)
+		setTjPages(prev => {
+			const keys = Object.keys(prev);
+			if (keys.length <= RENDER_SPAN * 2 + 4) return prev;
+			const next = {};
+			keys.forEach(k => {
+				if (Math.abs(Number(k) - page) <= RENDER_SPAN + 1) next[k] = prev[k];
+			});
+			return next;
+		});
+	}, [tj.on, page, pages, loadTj]);
+	const openTjCard = run => {
+		const word = run.closest('.mr-w');
+		const codes = [...new Set([...(word || run).querySelectorAll('.mr-tj:not(.is-dim)')].map(x => x.dataset.r))];
+		if (!codes.length) codes.push(run.dataset.r);
+		const r = (word || run).getBoundingClientRect();
+		setTjCard({ codes, rect: { top: r.top, bottom: r.bottom, left: r.left, width: r.width } });
+	};
+
 	const ensure = useCallback(p => {
 		if (p < 1 || p > PAGE_COUNT) return;
 		const cached = cachedPage(p);
@@ -1788,6 +1849,7 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 	const HOLD_MS = 320;
 	const onPointerDown = e => {
 		const word = e.target.closest?.('.mr-w, .mr-end');
+		window.clearTimeout(tjTimer.current);
 		press.current = { x: e.clientX, y: e.clientY, long: false, timer: 0, el: null };
 		if (word && !markMode && !range?.picking && !word.classList.contains('is-veiled') && !word.classList.contains('is-mistake-hidden')) {
 			// Instant feedback: a soft gold fill grows on the word while you hold.
@@ -1855,8 +1917,18 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 		const last = lastTap.current;
 		if (last && now - last.t < 340 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 44) {
 			lastTap.current = null;
-			setChrome(v => !v);
+			window.clearTimeout(tjTimer.current);
+			// a first tap on a coloured letter did not toggle the controls, so the second one doesn't either
+			if (!last.tj) setChrome(v => !v);
 			markPageRead(pageRef.current);
+			return;
+		}
+		// Tajweed: a tap on a word with coloured letters explains its rules (after the double-tap window).
+		const run = tj.on ? e.target.closest?.('.mr-w')?.querySelector('.mr-tj:not(.is-dim)') : null;
+		if (run) {
+			lastTap.current = { t: now, x: e.clientX, y: e.clientY, tj: true };
+			window.clearTimeout(tjTimer.current);
+			tjTimer.current = window.setTimeout(() => openTjCard(run), 300);
 			return;
 		}
 		lastTap.current = { t: now, x: e.clientX, y: e.clientY };
@@ -2001,6 +2073,9 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 					hideMarks={hideMistakes}
 					peek={[...peeked].join(',')}
 					flashKey={flashKey}
+					tjOn={tj.on}
+					tjPages={tjPages}
+					tjFocus={tj.focus}
 				/>
 			</div>
 
@@ -2069,6 +2144,9 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 						)}
 					</button>
 					<span className="mr-div" aria-hidden="true" />
+					<button type="button" className={cx('mr-ic', 'mr-tj-btn', tj.on && 'is-on')} onClick={toggleTj} aria-pressed={tj.on} aria-label={tjTx.toggle} title={tjTx.toggle} tabIndex={chrome ? 0 : -1}>
+						<Palette size={22} strokeWidth={2} />
+					</button>
 					<button
 						type="button"
 						className={cx('mr-ic', revising && 'is-on')}
@@ -2097,6 +2175,18 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 						<span>{prog.surahLeft ? t.surahLeft(prog.surahLeft, fmt) : t.surahLastPage}</span>
 						<b>{fmt(Math.round(prog.pct * 100))}٪</b>
 					</div>
+				) : null}
+				{tj.on ? (
+					<TajweedBar
+						ar={ar}
+						fmt={fmt}
+						chrome={chrome}
+						state={tjErr[page] && !tjPages[page] ? { error: true } : tjPages[page]}
+						focus={tj.focus}
+						onFocus={setTjFocus}
+						onGuide={() => setTjSheet({ group: null })}
+						onRetry={() => loadTj(page, pages[page])}
+					/>
 				) : null}
 			</header>
 
@@ -2318,6 +2408,26 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 					</div>
 				</div>
 			) : null}
+
+			{tjCard ? (
+				<Popover rect={tjCard.rect} ar={ar} label={tjTx.wordRules} onClose={() => setTjCard(null)}>
+					<TajweedCardBody
+						ar={ar}
+						fmt={fmt}
+						codes={tjCard.codes}
+						focus={tj.focus}
+						onFocus={f => {
+							setTjFocus(f);
+							setTjCard(null);
+						}}
+						onGuide={group => {
+							setTjCard(null);
+							setTjSheet({ group });
+						}}
+					/>
+				</Popover>
+			) : null}
+			{tjSheet ? <TajweedSheet ar={ar} fmt={fmt} counts={tjPages[page]?.counts} focus={tj.focus} onFocus={setTjFocus} onClose={() => setTjSheet(null)} openGroup={tjSheet.group} /> : null}
 
 			{menu ? (
 				<WordMenu

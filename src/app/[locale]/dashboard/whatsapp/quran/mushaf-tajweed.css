@@ -1,0 +1,355 @@
+/* Tajweed colours on the mushaf page (MushafTajweed.jsx). Colours are the common tajweed-mushaf
+   palette, tuned for paper; on dark paper they are lifted toward white so they stay readable. */
+
+.mr-tj {
+	color: var(--tj, inherit);
+	cursor: pointer;
+}
+.mr-tj.is-dim {
+	cursor: inherit;
+}
+html.dark .mr .mr-tj:not(.is-dim),
+.mr[data-eye-dark] .mr-tj:not(.is-dim) {
+	color: color-mix(in oklab, var(--tj) 62%, #fff);
+}
+/* the grey families (written, not read) would turn as light as the text on dark paper: fade them instead */
+html.dark .mr .mr-tj:not(.is-dim):is([data-g='silent'], [data-g='other']),
+.mr[data-eye-dark] .mr-tj:not(.is-dim):is([data-g='silent'], [data-g='other']) {
+	color: color-mix(in srgb, var(--mr-ink) 40%, transparent);
+}
+/* a word you mark as a mistake keeps its mark colour; hidden words stay hidden */
+.mr-w.is-marked .mr-tj,
+.mr-w.is-veiled .mr-tj,
+.mr-w.is-mistake-hidden .mr-tj {
+	color: inherit !important;
+}
+.mr-w.is-veiled .mr-tj,
+.mr-w.is-mistake-hidden .mr-tj {
+	color: transparent !important;
+}
+
+/* top-bar toggle */
+.mr-tj-btn.is-on {
+	background: var(--mr-green);
+	color: var(--mr-card);
+}
+
+/* ── the bar of rule families (under the top controls) ── */
+/* the header is a centred grid: keep its column to the screen so the long bar scrolls instead of widening it */
+.mr-top:has(.mr-tjbar) {
+	grid-template-columns: minmax(0, 1fr);
+}
+.mr-tjbar {
+	pointer-events: auto;
+	min-inline-size: 0;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	max-inline-size: 100%;
+	box-sizing: border-box;
+	margin-block-start: 6px;
+	padding: 3px;
+	border: 1px solid var(--mr-card-line);
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--mr-card) 94%, transparent);
+	box-shadow: var(--mr-shadow);
+	backdrop-filter: blur(10px);
+}
+.mr-tjbar-guide {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	inline-size: 32px;
+	block-size: 32px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--mr-green);
+	color: var(--mr-card);
+	cursor: pointer;
+}
+.mr-tjbar-scroll {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-inline-size: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+	overscroll-behavior-x: contain;
+	padding-inline-end: 4px;
+}
+.mr-tjbar-scroll::-webkit-scrollbar {
+	display: none;
+}
+.mr-tjbar-msg {
+	padding-inline: 6px;
+	font-size: 12px;
+	color: var(--mr-ink-2);
+	white-space: nowrap;
+}
+.mr-tjbar-msg button {
+	border: 0;
+	background: none;
+	padding: 0;
+	font: inherit;
+	font-weight: 800;
+	color: var(--mr-green);
+	text-decoration: underline;
+	cursor: pointer;
+}
+.mr-tjchip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	flex: none;
+	min-block-size: 32px;
+	padding: 0 10px;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--mr-ink) 5%, transparent);
+	color: var(--mr-ink);
+	font: inherit;
+	font-size: 12.5px;
+	font-weight: 700;
+	white-space: nowrap;
+	cursor: pointer;
+	touch-action: manipulation;
+	transition: background-color 0.15s, border-color 0.15s;
+}
+.mr-tjchip b {
+	min-inline-size: 18px;
+	padding: 1px 5px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--mr-ink) 9%, transparent);
+	font-size: 11px;
+	font-weight: 800;
+	text-align: center;
+}
+.mr-tjchip.is-on {
+	border-color: var(--mr-green);
+	background: color-mix(in srgb, var(--mr-green) 14%, var(--mr-card));
+	color: var(--mr-green);
+}
+.mr-tjdots {
+	display: inline-flex;
+	align-items: center;
+}
+.mr-tjdots i {
+	inline-size: 9px;
+	block-size: 9px;
+	border-radius: 999px;
+	box-shadow: 0 0 0 1.5px var(--mr-card);
+}
+.mr-tjdots i + i {
+	margin-inline-start: -3px;
+}
+
+/* ── one rule explained (guide + tap card) ── */
+.mr-tjrule {
+	display: grid;
+	gap: 8px;
+	padding: 12px;
+	border: 1px solid var(--mr-card-line);
+	border-inline-start: 4px solid var(--tj);
+	border-radius: 16px;
+	background: color-mix(in srgb, var(--tj) 5%, var(--mr-card));
+}
+.mr-tjrule header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.mr-tjrule header b {
+	font-size: 15px;
+	font-weight: 800;
+}
+.mr-tjrule header small {
+	margin-inline-start: auto;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--tj) 14%, transparent);
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--mr-ink);
+}
+.mr-tjrule header small.is-none {
+	background: color-mix(in srgb, var(--mr-ink) 6%, transparent);
+	color: var(--mr-ink-3);
+	font-weight: 600;
+}
+.mr-tjsw {
+	flex: none;
+	inline-size: 14px;
+	block-size: 14px;
+	border-radius: 5px;
+	background: var(--tj);
+}
+.mr-tjrule dl {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+}
+.mr-tjrule dl div {
+	display: grid;
+	gap: 1px;
+}
+.mr-tjrule dt {
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--mr-ink-3);
+}
+.mr-tjrule dd {
+	margin: 0;
+	font-size: 13.5px;
+	line-height: 1.65;
+	color: var(--mr-ink);
+}
+.mr-tjrule .is-tip dd {
+	padding: 6px 9px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--mr-gold) 12%, transparent);
+}
+.mr-tjex {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	margin: 0;
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--mr-ink-3);
+}
+.mr-tjex em {
+	font-family: 'WaQuranHafs', 'UthmanicHafs', serif;
+	font-style: normal;
+	font-size: 21px;
+	font-weight: 400;
+	line-height: 1.7;
+	color: var(--tj);
+}
+html.dark .mr-tjex em,
+.mr[data-eye-dark] .mr-tjex em {
+	color: color-mix(in oklab, var(--tj) 62%, #fff);
+}
+
+/* focus / guide buttons */
+.mr-tjfocus {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-block-size: 40px;
+	padding: 0 14px;
+	border: 1px solid var(--mr-card-line);
+	border-radius: 999px;
+	background: var(--mr-card);
+	color: var(--mr-green);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 800;
+	cursor: pointer;
+}
+.mr-tjfocus.is-on {
+	border-color: var(--mr-green);
+	background: var(--mr-green);
+	color: var(--mr-card);
+}
+
+/* ── tap card (inside the word popover) ── */
+.mr-tjcard {
+	display: grid;
+	gap: 8px;
+	max-block-size: min(62dvh, 460px);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.mr-tjcard .mr-tjrule {
+	padding: 10px;
+}
+.mr-tjcard-acts {
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+.mr-tjcard-acts .mr-tjfocus {
+	flex: 1;
+}
+
+/* ── guide sheet ── */
+.mr-tjsheet-body {
+	display: grid;
+	align-content: start;
+	gap: 10px;
+	min-block-size: 0;
+	padding: 4px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.mr-tjsheet-intro {
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.7;
+	color: var(--mr-ink-2);
+}
+.mr-tjsheet-how {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 10px 12px;
+	border-radius: 14px;
+	background: color-mix(in srgb, var(--mr-green) 9%, transparent);
+	font-size: 13px;
+	line-height: 1.65;
+}
+.mr-tjsheet-how b {
+	color: var(--mr-green);
+}
+.mr-tjgroup {
+	display: grid;
+	gap: 8px;
+	border: 1px solid var(--mr-card-line);
+	border-radius: 18px;
+	padding: 4px 10px;
+	background: color-mix(in srgb, var(--mr-paper) 55%, var(--mr-card));
+}
+.mr-tjgroup[open] {
+	padding-block-end: 10px;
+}
+.mr-tjgroup > * + * {
+	margin-block-start: 8px;
+}
+.mr-tjgroup summary {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-block-size: 44px;
+	cursor: pointer;
+	list-style: none;
+}
+.mr-tjgroup summary::-webkit-details-marker {
+	display: none;
+}
+.mr-tjgroup summary b {
+	font-size: 15px;
+	font-weight: 800;
+}
+.mr-tjgroup summary small {
+	margin-inline-start: auto;
+	font-size: 11.5px;
+	font-weight: 700;
+	color: var(--mr-ink-3);
+}
+.mr-tjgroup summary::after {
+	content: '';
+	inline-size: 8px;
+	block-size: 8px;
+	border-inline-end: 2px solid var(--mr-ink-3);
+	border-block-end: 2px solid var(--mr-ink-3);
+	transform: rotate(45deg) translateY(-2px);
+	transition: transform 0.2s;
+}
+.mr-tjgroup[open] summary::after {
+	transform: rotate(-135deg) translateY(-2px);
+}
+.mr-tjgroup .mr-tjfocus {
+	justify-self: start;
+}

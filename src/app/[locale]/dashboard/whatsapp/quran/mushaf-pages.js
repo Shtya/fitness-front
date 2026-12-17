@@ -152,6 +152,10 @@ async function idbPut(key, value) {
 	}
 }
 
+/** The same offline store, for other per-page data (the tajweed colours). */
+export const storeGet = idbGet;
+export const storePut = idbPut;
+
 export function cachedPage(page) {
 	return memory.get(page) || null;
 }
