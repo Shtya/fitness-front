@@ -231,55 +231,246 @@ html.dark .mr-tjex em,
 	color: color-mix(in oklab, var(--tj) 62%, #fff);
 }
 
-/* focus / guide buttons */
-.mr-tjfocus {
+/* ── buttons (card + lessons): one line, never wrapping ── */
+.mr-tjbtn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
-	min-block-size: 40px;
+	gap: 7px;
+	flex: 1 1 0;
+	min-inline-size: 0;
+	min-block-size: 44px;
 	padding: 0 14px;
 	border: 1px solid var(--mr-card-line);
-	border-radius: 999px;
-	background: var(--mr-card);
+	border-radius: 14px;
+	background: color-mix(in srgb, var(--mr-paper) 60%, var(--mr-card));
 	color: var(--mr-green);
 	font: inherit;
-	font-size: 13px;
+	font-size: 13.5px;
 	font-weight: 800;
+	white-space: nowrap;
 	cursor: pointer;
+	touch-action: manipulation;
+	transition: background-color 0.15s, transform 0.1s;
 }
-.mr-tjfocus.is-on {
+.mr-tjbtn span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.mr-tjbtn svg {
+	flex: none;
+}
+.mr-tjbtn:active {
+	transform: scale(0.97);
+}
+.mr-tjbtn.is-on {
 	border-color: var(--mr-green);
 	background: var(--mr-green);
 	color: var(--mr-card);
 }
+.mr-tjbtn.is-soft {
+	flex: none;
+	min-block-size: 38px;
+	border-radius: 999px;
+	font-size: 12.5px;
+}
+.mr-tjchip-check {
+	flex: none;
+}
 
-/* ── tap card (inside the word popover) ── */
+/* ── word card (bottom) ── */
+.mr-tjcard-wrap {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	padding: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+.mr-tjcard-scrim {
+	position: absolute;
+	inset: 0;
+	border: 0;
+	background: rgb(20 14 4 / 0.18);
+	cursor: default;
+	animation: mr-tj-fade 0.2s ease;
+}
+@keyframes mr-tj-fade {
+	from {
+		opacity: 0;
+	}
+}
 .mr-tjcard {
-	display: grid;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	inline-size: 100%;
+	max-inline-size: 460px;
+	max-block-size: min(66dvh, 560px);
+	border: 1px solid var(--mr-card-line);
+	border-radius: 24px;
+	background: var(--mr-card);
+	color: var(--mr-ink);
+	box-shadow: 0 24px 60px -20px rgb(40 25 5 / 0.5);
+	overflow: hidden;
+	animation: mr-tj-up 0.26s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+@keyframes mr-tj-up {
+	from {
+		transform: translateY(24px);
+		opacity: 0;
+	}
+}
+.mr-tjcard-head {
+	display: flex;
+	align-items: center;
 	gap: 8px;
-	max-block-size: min(62dvh, 460px);
+	padding: 12px 14px 4px;
+}
+.mr-tjcard-word {
+	flex: 1;
+	margin: 0;
+	font-family: 'WaQuranHafs', 'UthmanicHafs', serif !important;
+	font-size: 40px;
+	font-weight: 400;
+	line-height: 1.55;
+	text-align: center;
+	color: var(--mr-ink);
+}
+.mr-tjcard-x {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	inline-size: 36px;
+	block-size: 36px;
+	border: 0;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--mr-ink) 7%, transparent);
+	color: var(--mr-ink-2);
+	cursor: pointer;
+}
+.mr-tjcard-body {
+	display: grid;
+	gap: 10px;
+	padding: 4px 14px 12px;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 }
-.mr-tjcard .mr-tjrule {
-	padding: 10px;
+.mr-tjcard-rule {
+	display: grid;
+	gap: 6px;
+	padding: 12px 12px 12px 14px;
+	border-radius: 18px;
+	background: color-mix(in srgb, var(--tj) 7%, var(--mr-card));
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tj) 22%, transparent);
+}
+.mr-tjcard-rule header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.mr-tjcard-rule header b {
+	font-size: 16px;
+	font-weight: 800;
+}
+.mr-tjcard-rule header small {
+	margin-inline-start: auto;
+	padding: 2px 9px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--tj) 14%, transparent);
+	font-size: 11px;
+	font-weight: 800;
+	white-space: nowrap;
+}
+.mr-tjcard-here {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	font-size: 14.5px;
+	font-weight: 700;
+	line-height: 1.7;
+}
+.mr-tjcard-here span {
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--tj);
+}
+html.dark .mr-tjcard-here span,
+.mr[data-eye-dark] .mr-tjcard-here span {
+	color: color-mix(in oklab, var(--tj) 62%, #fff);
+}
+.mr-tjcard-meaning {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.7;
+	color: var(--mr-ink-2);
+}
+.mr-tjcard-tip {
+	margin: 0;
+	padding: 7px 10px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--mr-gold) 12%, transparent);
+	font-size: 13px;
+	line-height: 1.65;
 }
 .mr-tjcard-acts {
 	display: flex;
-	gap: 6px;
-	flex-wrap: wrap;
-}
-.mr-tjcard-acts .mr-tjfocus {
-	flex: 1;
+	gap: 8px;
+	padding: 10px 14px 14px;
+	border-block-start: 1px solid color-mix(in srgb, var(--mr-card-line) 60%, transparent);
 }
 
-/* ── guide sheet ── */
+/* ── lessons sheet ── */
+.mr-tjtabs {
+	display: flex;
+	gap: 6px;
+	padding: 2px 14px 10px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	overscroll-behavior-x: contain;
+	flex: none;
+}
+.mr-tjtabs::-webkit-scrollbar {
+	display: none;
+}
+.mr-tjtab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex: none;
+	min-block-size: 38px;
+	padding: 0 13px;
+	border: 1px solid var(--mr-card-line);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--mr-ink);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 700;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.mr-tjtab b {
+	padding: 0 6px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--mr-ink) 9%, transparent);
+	font-size: 11px;
+}
+.mr-tjtab.is-on {
+	border-color: var(--mr-green);
+	background: var(--mr-green);
+	color: var(--mr-card);
+}
+.mr-tjtab.is-on b {
+	background: color-mix(in srgb, var(--mr-card) 25%, transparent);
+}
 .mr-tjsheet-body {
 	display: grid;
 	align-content: start;
-	gap: 10px;
+	gap: 12px;
 	min-block-size: 0;
+	flex: 1;
 	padding: 4px 14px calc(18px + env(safe-area-inset-bottom, 0px));
 	overflow-y: auto;
 	overscroll-behavior: contain;
@@ -290,66 +481,134 @@ html.dark .mr-tjex em,
 	line-height: 1.7;
 	color: var(--mr-ink-2);
 }
-.mr-tjsheet-how {
+.mr-tjlegend {
 	display: grid;
-	gap: 2px;
-	margin: 0;
+	gap: 6px;
 	padding: 10px 12px;
-	border-radius: 14px;
-	background: color-mix(in srgb, var(--mr-green) 9%, transparent);
-	font-size: 13px;
-	line-height: 1.65;
-}
-.mr-tjsheet-how b {
-	color: var(--mr-green);
-}
-.mr-tjgroup {
-	display: grid;
-	gap: 8px;
 	border: 1px solid var(--mr-card-line);
 	border-radius: 18px;
-	padding: 4px 10px;
 	background: color-mix(in srgb, var(--mr-paper) 55%, var(--mr-card));
 }
-.mr-tjgroup[open] {
-	padding-block-end: 10px;
-}
-.mr-tjgroup > * + * {
-	margin-block-start: 8px;
-}
-.mr-tjgroup summary {
+.mr-tjlegend-head {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	min-block-size: 44px;
+	min-block-size: 36px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--mr-ink);
+	font: inherit;
+	text-align: start;
 	cursor: pointer;
-	list-style: none;
 }
-.mr-tjgroup summary::-webkit-details-marker {
-	display: none;
-}
-.mr-tjgroup summary b {
+.mr-tjlegend-head b {
 	font-size: 15px;
 	font-weight: 800;
 }
-.mr-tjgroup summary small {
+.mr-tjlegend-head small {
 	margin-inline-start: auto;
 	font-size: 11.5px;
 	font-weight: 700;
 	color: var(--mr-ink-3);
 }
-.mr-tjgroup summary::after {
-	content: '';
-	inline-size: 8px;
-	block-size: 8px;
-	border-inline-end: 2px solid var(--mr-ink-3);
-	border-block-end: 2px solid var(--mr-ink-3);
-	transform: rotate(45deg) translateY(-2px);
-	transition: transform 0.2s;
+.mr-tjlegend ul {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
-.mr-tjgroup[open] summary::after {
-	transform: rotate(-135deg) translateY(-2px);
+.mr-tjlegend li {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 7px 9px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--tj) 8%, transparent);
+	font-size: 13px;
+	font-weight: 700;
 }
-.mr-tjgroup .mr-tjfocus {
-	justify-self: start;
+.mr-tjlegend li b {
+	margin-inline-start: auto;
+	font-size: 11px;
+	color: var(--mr-ink-3);
+}
+.mr-tjlesson-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 4px 2px 2px;
+}
+.mr-tjlesson-head > div {
+	flex: 1;
+	min-inline-size: 0;
+}
+.mr-tjlesson-head h3 {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 800;
+	color: var(--mr-green);
+}
+.mr-tjlesson-head p {
+	margin: 4px 0 0;
+	font-size: 13.5px;
+	line-height: 1.7;
+	color: var(--mr-ink-2);
+}
+.mr-tjlesson-rule {
+	display: grid;
+	gap: 8px;
+}
+.mr-tjex-head {
+	margin: 0;
+	padding-inline: 4px;
+	font-size: 11.5px;
+	font-weight: 800;
+	color: var(--mr-ink-3);
+}
+.mr-tjex-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.mr-tjex-word {
+	min-block-size: 44px;
+	padding: 2px 12px;
+	border: 1px solid var(--mr-card-line);
+	border-radius: 14px;
+	background: var(--mr-card);
+	color: var(--mr-ink);
+	font-family: 'WaQuranHafs', 'UthmanicHafs', serif !important;
+	font-size: 25px;
+	font-weight: 400;
+	line-height: 1.6;
+	cursor: pointer;
+}
+.mr-tjex-word .mr-tj.is-dim {
+	color: inherit;
+}
+
+/* a lesson example shown on the page */
+.mr-w.is-tj-flash {
+	animation: mr-tj-flash 2.1s ease;
+}
+@keyframes mr-tj-flash {
+	0%,
+	100% {
+		background-color: transparent;
+	}
+	15%,
+	70% {
+		background-color: color-mix(in srgb, var(--mr-gold) 38%, transparent);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--mr-gold) 38%, transparent);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mr-tjcard,
+	.mr-tjcard-scrim {
+		animation: none;
+	}
 }

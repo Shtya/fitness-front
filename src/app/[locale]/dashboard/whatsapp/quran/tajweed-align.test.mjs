@@ -27,19 +27,19 @@ test('rules land on the page words, whose text never changes', () => {
 test('al-Fatihah 7: hamzat al-wasl, lam shamsiyyah and the madds', () => {
 	const out = show(colourVerseWords(V['1:7'].h, V['1:7'].w));
 	assert.equal(out[1], '[h:ٱ]' + V['1:7'].w[1].slice(1));
-	assert.match(out[8], /^\[h:ٱ\]\[l:ل\]ضّ\[m:/);
-	assert.match(out[8], /\[p:ِي\]نَ$/);
+	assert.match(out[8], /^\[h:ٱ\]\[l:ل\]ض\p{M}+\[m:ا\p{M}*\]/u);
+	assert.match(out[8], /\[p:ي\]نَ$/);
 	assert.equal(out[2], V['1:7'].w[2]); // nothing to colour
 });
 
 test('rules that cross into the next word colour both sides (idgham, ikhfa, iqlab)', () => {
 	const out = show(colourVerseWords(V['2:10'].h, V['2:10'].w));
-	assert.equal(out[1], 'قُلُوبِه[w:ِم]');
-	assert.match(out[2], /^\[w:م\]/);
+	assert.equal(out[1], 'قُلُوبِهِ[w:م]'); // the kasra stays with its letter
+	assert.match(out[2], /^\[w:م\p{M}+\]/u);
 	assert.match(out[2], /\[f:ضٞ\]$/); // the printed tanween form still lines up
-	assert.match(out[3], /^\[f:ف\]/);
+	assert.match(out[3], /^\[f:ف\p{M}+\]/u);
 	assert.match(out[8], /\[i:مُۢ\]$/);
-	assert.match(out[9], /^\[i:ب\]/);
+	assert.match(out[9], /^\[i:ب\p{M}+\]/u);
 	assert.equal(out[10], 'كَانُو[s:اْ]');
 });
 
@@ -60,4 +60,17 @@ test('rule counts: one per word that carries it', () => {
 	assert.equal(c.w, 2);
 	assert.equal(c.i, 2);
 	assert.equal(c.h, 1);
+});
+
+test('a coloured piece never starts with a mark (Safari would float it away from its letter)', () => {
+	for (const v of Object.values(V)) {
+		for (const word of colourVerseWords(v.h, v.w)) {
+			for (const run of word) assert.doesNotMatch(run.t, /^\p{M}/u, JSON.stringify(word));
+		}
+	}
+});
+
+test('a small madd mark colours the letter it sits on', () => {
+	const out = show(colourVerseWords(V['1:7'].h, V['1:7'].w));
+	assert.equal(out[0], 'صِ[n:رَٰ]طَ');
 });

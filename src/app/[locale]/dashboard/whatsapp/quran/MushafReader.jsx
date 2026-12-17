@@ -51,7 +51,7 @@ import './mushaf-repeat.css';
 import './mushaf-qcf.css';
 import './mushaf-pages-read.css';
 import './mushaf-tajweed.css';
-import { TJ_TEXT, TajweedBar, TajweedCardBody, TajweedSheet, TajweedWord } from './MushafTajweed';
+import { TJ_TEXT, TajweedBar, TajweedCard, TajweedLessons, TajweedWord } from './MushafTajweed';
 import { cachedTajweed, loadTajweed } from './tajweed-page';
 
 /** Quarters (rub' al-hizb) that begin inside each surah: { n (1…240), a, page, words }. */
@@ -984,12 +984,17 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 	/* page data */
 	/* ── tajweed colours ── */
 	const tjTx = ar ? TJ_TEXT.ar : TJ_TEXT.en;
-	const [tj, setTj] = useState(() => ({ on: false, focus: '', seen: false, ...(typeof window !== 'undefined' ? readJson(LS_TAJWEED, {}) || {} : {}) }));
+	const [tj, setTj] = useState(() => {
+		const saved = (typeof window !== 'undefined' && readJson(LS_TAJWEED, {})) || {};
+		// v1 kept one family in focus ('noon'); now any set of families ([] = every rule)
+		const families = Array.isArray(saved.families) ? saved.families : saved.focus ? [saved.focus] : [];
+		return { on: Boolean(saved.on), seen: Boolean(saved.seen), families };
+	});
 	useEffect(() => writeJson(LS_TAJWEED, tj), [tj]);
 	const [tjPages, setTjPages] = useState(() => ({}));
 	const [tjErr, setTjErr] = useState(() => ({}));
-	const [tjSheet, setTjSheet] = useState(null); // { group } — the colour guide
-	const [tjCard, setTjCard] = useState(null); // { codes, rect } — a tapped coloured letter
+	const [tjSheet, setTjSheet] = useState(null); // { group } — the lessons
+	const [tjCard, setTjCard] = useState(null); // { s, a, p } — a tapped coloured word
 	const tjTimer = useRef(0);
 	const loadTj = useCallback((p, d) => {
 		if (!d) return;
@@ -1011,7 +1016,8 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 		// the first time: open the guide so the colours mean something from the start
 		if (!tj.on && !tj.seen) setTjSheet({ group: null });
 	};
-	const setTjFocus = focus => setTj(v => ({ ...v, focus }));
+	const setTjFamilies = families => setTj(v => ({ ...v, families }));
+	const tjFocus = tj.families.join(',');
 	useEffect(() => {
 		if (!tj.on) return;
 		for (let d = -RENDER_SPAN; d <= RENDER_SPAN; d += 1) if (pages[page + d]) loadTj(page + d, pages[page + d]);
@@ -1028,10 +1034,41 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 	}, [tj.on, page, pages, loadTj]);
 	const openTjCard = run => {
 		const word = run.closest('.mr-w');
-		const codes = [...new Set([...(word || run).querySelectorAll('.mr-tj:not(.is-dim)')].map(x => x.dataset.r))];
-		if (!codes.length) codes.push(run.dataset.r);
-		const r = (word || run).getBoundingClientRect();
-		setTjCard({ codes, rect: { top: r.top, bottom: r.bottom, left: r.left, width: r.width } });
+		if (!word) return;
+		setTjCard({ s: Number(word.dataset.s), a: Number(word.dataset.a), p: Number(word.dataset.p) });
+	};
+	/** The tapped word with the words around it (the rule often reaches into the next word). */
+	const tjCardCtx = useMemo(() => {
+		if (!tjCard) return null;
+		const { s, a, p } = tjCard;
+		const runsAt = q => {
+			for (const v of Object.values(tjPages)) if (v?.words?.[`${s}:${a}:${q}`]) return v.words[`${s}:${a}:${q}`];
+			return null;
+		};
+		const runs = runsAt(p);
+		if (!runs) return null;
+		let nextText = '';
+		for (const d of Object.values(pages)) {
+			const w = d?.lines?.flatMap(l => l.words || []).find(x => !x.end && x.s === s && x.a === a && x.p === p + 1);
+			if (w) {
+				nextText = w.t;
+				break;
+			}
+		}
+		return { runs, prev: runsAt(p - 1), next: runsAt(p + 1), nextText };
+	}, [tjCard, tjPages, pages]);
+	// A lesson example: show that word on the page for a moment.
+	const flashTjWord = key => {
+		setTjSheet(null);
+		const [s, a, p] = key.split(':');
+		window.setTimeout(() => {
+			const el = pagerRef.current?.querySelector(`.mr-w[data-s="${s}"][data-a="${a}"][data-p="${p}"]`);
+			if (!el) return;
+			el.classList.remove('is-tj-flash');
+			void el.offsetWidth;
+			el.classList.add('is-tj-flash');
+			window.setTimeout(() => el.classList.remove('is-tj-flash'), 2200);
+		}, 280);
 	};
 
 	const ensure = useCallback(p => {
@@ -2075,7 +2112,7 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 					flashKey={flashKey}
 					tjOn={tj.on}
 					tjPages={tjPages}
-					tjFocus={tj.focus}
+					tjFocus={tjFocus}
 				/>
 			</div>
 
@@ -2182,9 +2219,9 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 						fmt={fmt}
 						chrome={chrome}
 						state={tjErr[page] && !tjPages[page] ? { error: true } : tjPages[page]}
-						focus={tj.focus}
-						onFocus={setTjFocus}
-						onGuide={() => setTjSheet({ group: null })}
+						families={tj.families}
+						onFamilies={setTjFamilies}
+						onLessons={group => setTjSheet({ group })}
 						onRetry={() => loadTj(page, pages[page])}
 					/>
 				) : null}
@@ -2409,25 +2446,35 @@ export default function MushafReader({ locale = 'ar', onExit, onOpen, due = 0, a
 				</div>
 			) : null}
 
-			{tjCard ? (
-				<Popover rect={tjCard.rect} ar={ar} label={tjTx.wordRules} onClose={() => setTjCard(null)}>
-					<TajweedCardBody
-						ar={ar}
-						fmt={fmt}
-						codes={tjCard.codes}
-						focus={tj.focus}
-						onFocus={f => {
-							setTjFocus(f);
-							setTjCard(null);
-						}}
-						onGuide={group => {
-							setTjCard(null);
-							setTjSheet({ group });
-						}}
-					/>
-				</Popover>
+			{tjCard && tjCardCtx ? (
+				<TajweedCard
+					ar={ar}
+					ctx={tjCardCtx}
+					families={tj.families}
+					onFamilies={f => {
+						setTjFamilies(f);
+						setTjCard(null);
+					}}
+					onLesson={group => {
+						setTjCard(null);
+						setTjSheet({ group });
+					}}
+					onClose={() => setTjCard(null)}
+				/>
 			) : null}
-			{tjSheet ? <TajweedSheet ar={ar} fmt={fmt} counts={tjPages[page]?.counts} focus={tj.focus} onFocus={setTjFocus} onClose={() => setTjSheet(null)} openGroup={tjSheet.group} /> : null}
+			{tjSheet ? (
+				<TajweedLessons
+					ar={ar}
+					fmt={fmt}
+					counts={tjPages[page]?.counts}
+					words={tjPages[page]?.words}
+					families={tj.families}
+					onFamilies={setTjFamilies}
+					onExample={flashTjWord}
+					onClose={() => setTjSheet(null)}
+					openGroup={tjSheet.group}
+				/>
+			) : null}
 
 			{menu ? (
 				<WordMenu

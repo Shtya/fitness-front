@@ -119,14 +119,32 @@ export function alignCodes(source, target) {
 	return codes;
 }
 
-/** One word as [{ t, r }] runs (r: rule code or null). */
+/** Small marks that stand for a letter of madd (dagger alef, small waw / yeh, maddah). */
+const LETTER_MARKS = new Set(['\u0670', '\u06E5', '\u06E6', '\u06E7', '\u0653']);
+
+/**
+ * One word as [{ t, r }] runs (r: rule code or null), cut only between whole letters: a letter
+ * keeps its own marks. Safari shapes every coloured piece on its own, so a vowel split from its
+ * letter showed as a floating mark. A letter takes its own rule, or the rule of a small madd mark
+ * on it (رَٰ: the dagger alef is the madd); a harakah's rule alone does not colour the letter.
+ */
 function runs(chars, codes) {
-	const out = [];
+	const clusters = [];
 	chars.forEach((ch, k) => {
-		const r = codes[k] || null;
+		const last = clusters[clusters.length - 1];
+		if (last && isMark(ch)) {
+			last.t += ch;
+			if (!last.base && codes[k] && LETTER_MARKS.has(ch)) last.mark = last.mark || codes[k];
+			return;
+		}
+		clusters.push({ t: ch, base: codes[k] || null, mark: null });
+	});
+	const out = [];
+	clusters.forEach(c => {
+		const r = c.base || c.mark || null;
 		const last = out[out.length - 1];
-		if (last && last.r === r) last.t += ch;
-		else out.push({ t: ch, r });
+		if (last && last.r === r) last.t += c.t;
+		else out.push({ t: c.t, r });
 	});
 	return out;
 }
