@@ -587,6 +587,7 @@ import { WaGroupsBrowser, WaInfoMemberList } from './workspace/WaGroupsBrowser';
 import { MobileAttachmentSheet } from './workspace/WaMobileAttachmentSheet';
 import { AccountSwitcherDropdown, ConversationFilterDropdown, statusMeta } from './workspace/WaChatListControls';
 import { MessageAttachments, MessageReactionPicker } from './workspace/WaMessageAttachments';
+import { withoutStickerSound } from './workspace/WaStickerSound';
 import { PhoneSyncGate } from './workspace/WaPhoneSyncGate';
 import { GroupMessageReceiptsPanel } from './workspace/WaGroupReceiptsPanel';
 import { MobileWhatsAppNav } from './workspace/WaMobileNav';
@@ -20300,7 +20301,8 @@ function WhatsAppWorkspaceContent() {
 														(Boolean(String(visibleText || '').trim()) ||
 															Boolean(attachments?.length));
 													const hideDeletedBody = isDeleted && !keepsDeletedContent;
-													const attachmentTypes = (attachments || []).map(attachment => String(attachment.type || '').toLowerCase());
+													// a sticker's sound is drawn on the sticker: the message is still a sticker, not a voice note
+													const attachmentTypes = withoutStickerSound(attachments || []).map(attachment => String(attachment.type || '').toLowerCase());
 													const hasOnlyVisualAttachments =
 														attachmentTypes.length > 0 &&
 														attachmentTypes.every(type =>

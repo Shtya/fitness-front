@@ -6,6 +6,8 @@ import { Plus, X } from 'lucide-react';
 import { mediaPreviewFromRaw, voiceDurationSecondsFromSource } from '../whatsapp-utils';
 import { MediaAttachment } from './WaMessageMedia';
 import { MORE_REACTIONS, QUICK_REACTIONS } from './WaMessageMenus';
+import { StickerSoundButton, stickerSoundOf, withoutStickerSound } from './WaStickerSound';
+import { useLocale } from 'next-intl';
 
 function computeReactionPickerPosition(anchorRect, options = {}) {
 	const gap = 8;
@@ -61,7 +63,10 @@ export function MessageAttachments({
 }) {
 	const rawPreview = mediaPreviewFromRaw(messageRaw);
 	const voiceDuration = voiceDurationSecondsFromSource(message || { raw: messageRaw, attachments });
-	const normalized = (Array.isArray(attachments) ? attachments : []).map(attachment => {
+	const locale = useLocale();
+	// a sticker with sound: the sound is a button on the sticker, not a voice note under it
+	const stickerSound = stickerSoundOf(attachments);
+	const normalized = withoutStickerSound(Array.isArray(attachments) ? attachments : []).map(attachment => {
 		const kind = String(attachment?.type || '').toLowerCase();
 		if (!['image', 'sticker', 'video'].includes(kind)) return attachment;
 		if (attachment?.previewDataUrl) return attachment;
@@ -111,6 +116,9 @@ export function MessageAttachments({
 								selectMode={selectMode}
 								className={visibleImages.length === 1 ? '' : 'rounded-none'}
 							/>
+							{stickerSound && String(attachment.type || '').toLowerCase() === 'sticker' ? (
+								<StickerSoundButton attachment={stickerSound} locale={locale} />
+							) : null}
 							{index === 3 && images.length > 4 && (
 								<div className="pointer-events-none absolute inset-0 z-[5] grid place-items-center bg-black/55 text-[2rem] font-semibold tracking-wide text-white">
 									+{images.length - 4}
