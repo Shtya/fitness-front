@@ -718,6 +718,7 @@
 			"withdrawalApprovals": "Withdrawal Approvals",
 			"allWallets": "All Wallets",
 			"feedback": "Feedback & Reviews",
+			"marketing": "Marketing Manager",
 			"siteInspector": "Website Inspector",
 			"pageAccess": "Page Access",
 			"documentEditor": "Document Editor"
@@ -773,6 +774,7 @@
 			"profile_admin": "Your account settings, preferences and security",
 			"profile_client": "Your profile and account settings",
 			"branding": "Customize app name, logos and brand colors",
+			"marketing": "From idea to running campaigns: plan, content, ads and results, step by step",
 			"siteInspector": "Reverse-engineer any public website: stack, design system, components and extractable code",
 			"documentEditor_super": "Smart full-screen workspace for reading and editing structured documents"
 		},
