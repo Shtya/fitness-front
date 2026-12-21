@@ -1,9 +1,11 @@
+import { L } from './i18n';
+
 /**
  * The code the owner puts on their website. It tells Meta's browser code and our server about the same
  * event with the same id, so it is counted once. Nothing identifying is sent before the visitor agrees.
  */
 export function trackingSnippet({ endpoint, pixelId }) {
-	return `<!-- قياس مدير التسويق -->
+	return `<!-- ${L('قياس مدير التسويق', 'Marketing manager tracking')} -->
 <script>
 (function () {
   var URL_ = ${JSON.stringify(endpoint)}, PIXEL = ${JSON.stringify(pixelId || '')};
@@ -26,10 +28,10 @@ export function trackingSnippet({ endpoint, pixelId }) {
     if (agreed) { body.fbp = cookie('_fbp'); body.fbc = cookie('_fbc'); if (data.email) body.email = data.email; if (data.phone) body.phone = data.phone; }
     navigator.sendBeacon(URL_, new URLSearchParams(body));
   };
-  // نادِ عليها لما الزائر يوافق أو يرفض في رسالة الموافقة بتاعة موقعك
+  // ${L('نادِ عليها لما الزائر يوافق أو يرفض في رسالة الموافقة بتاعة موقعك', 'Call this when the visitor accepts or declines in your consent banner')}
   window.mktConsent = function (yes) { localStorage.setItem('mkt_consent', yes ? 'yes' : 'no'); if (yes) window.mktTrack('PageView'); };
   window.mktTrack('PageView');
 })();
 </script>`;
 }
-export const purchaseSnippet = currency => `<script>mktTrack('Purchase', { id: 'رقم-الطلب', value: 1200, currency: '${currency}' });</script>`;
+export const purchaseSnippet = currency => `<script>mktTrack('Purchase', { id: '${L('رقم-الطلب', 'order-id')}', value: 1200, currency: '${currency}' });</script>`;
