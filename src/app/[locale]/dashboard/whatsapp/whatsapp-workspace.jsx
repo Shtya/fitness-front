@@ -1971,8 +1971,29 @@ function whatsAppNoticeLabel(message, locale) {
 	return ar ? 'إشعار من واتساب' : 'WhatsApp notice';
 }
 
-function UnsupportedMessageCard({ message, locale }) {
+function UnsupportedMessageCard({ message, locale, conversationId, onRepaired }) {
 	const ar = String(locale || '').toLowerCase().startsWith('ar');
+	const [retrying, setRetrying] = useState(false);
+	// Saved by an older server that could not read it: ask the phone for it again.
+	const retry = async () => {
+		if (!conversationId || !message?.id || retrying) return;
+		setRetrying(true);
+		try {
+			const { data } = await api.post(`/whatsapp/conversations/${conversationId}/messages/${message.id}/refetch`, null, { timeout: 30000 });
+			if (data?.repaired) {
+				onRepaired?.(message.id, { type: data.type, text: data.text });
+				toast.success(ar ? 'الرسالة اتقرت' : 'Message loaded');
+			} else if (data?.reason === 'phone_did_not_send') {
+				toast.error(ar ? 'الموبايل ما بعتهاش تاني. افتحها من الموبايل.' : 'The phone did not send it again. Open it on your phone.');
+			} else {
+				toast.error(ar ? 'لسه مش مدعومة. انسخ التفاصيل وابعتها.' : 'Still not supported. Copy the details and send them.');
+			}
+		} catch {
+			toast.error(ar ? 'ما قدرناش نجيبها دلوقتي' : 'Could not load it now');
+		} finally {
+			setRetrying(false);
+		}
+	};
 	const kinds = String(message?.text || '')
 		.split(',')
 		.map(item => item.trim())
@@ -1998,6 +2019,21 @@ function UnsupportedMessageCard({ message, locale }) {
 					<code dir="ltr">{kinds.join(', ') || '?'}</code>
 				</small>
 			</span>
+			{conversationId ? (
+				<button
+					type="button"
+					className="wa-unsupported__copy"
+					disabled={retrying}
+					onClick={event => {
+						event.stopPropagation();
+						void retry();
+					}}
+					title={ar ? 'هاتها تاني من الموبايل' : 'Get it again from the phone'}
+					aria-label={ar ? 'حاول تاني' : 'Try again'}
+				>
+					<RefreshCw size={13} className={retrying ? 'animate-spin' : ''} />
+				</button>
+			) : null}
 			<button
 				type="button"
 				className="wa-unsupported__copy"
@@ -20748,7 +20784,14 @@ function WhatsAppWorkspaceContent() {
 																				{whatsAppNoticeLabel(message, locale)}
 																			</span>
 																		) : !hideDeletedBody && String(message.type || '').toLowerCase() === 'unsupported' ? (
-																		<UnsupportedMessageCard message={message} locale={locale} />
+																		<UnsupportedMessageCard
+																			message={message}
+																			locale={locale}
+																			conversationId={selectedConversation?.id}
+																			onRepaired={(id, patch) =>
+																				setMessages(prev => prev.map(item => (item.id === id ? { ...item, ...patch } : item)))
+																			}
+																		/>
 																	) : !hideDeletedBody && isViewOnceMessage(message) ? (
 																		<ViewOncePlaceholder
 																			message={message}
