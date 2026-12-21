@@ -131,6 +131,7 @@ export const NAV_HREFS = {
 		'/dashboard/quran-revision',
 		'/dashboard/web-translator',
 		'/dashboard/site-inspector',
+		'/dashboard/marketing',
 		'/dashboard/recipes',
 		'/dashboard/foods',
 		'/dashboard/notifications',
@@ -188,7 +189,6 @@ export const DEFAULT_LOCKED_PAGE_IDS = [
 	'metaWhatsApp',
 	'facebookEngagement',
 	'money',
-	'marketing',
 ];
 
 /** Never lockable: every role must keep a home and an account page. */

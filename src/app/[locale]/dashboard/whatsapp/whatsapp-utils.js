@@ -1904,6 +1904,8 @@ export function whatsAppLocationHref(message, location = null) {
 }
 
 export function isRenderableWhatsAppMessage(message) {
+	// an album announcement stored before the server skipped them: its pictures are their own messages
+	if (String(message?.type || '').toLowerCase() === 'unsupported' && String(message?.text || '').trim() === 'albumMessage') return false;
 	if (!message) return false;
 	const deleted = isDeletedWhatsAppMessage(message);
 	if (deleted) return true;

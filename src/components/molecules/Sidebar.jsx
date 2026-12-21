@@ -258,7 +258,7 @@ export const ITEM_META = {
   quranRevision: { id: 'quranRevision', nameKey: 'quranRevision', href: '/dashboard/quran-revision', icon: BookMarked, descKey: 'descriptions.quranRevision', group: 'tools', defaultVisible: true, required: false },
   webTranslator: { id: 'webTranslator', nameKey: 'webTranslator', href: '/dashboard/web-translator', icon: Languages, descKey: 'descriptions.webTranslator', group: 'tools', defaultVisible: true, required: false, defaultLocked: true },
   siteInspector: { id: 'siteInspector', nameKey: 'siteInspector', href: '/dashboard/site-inspector', icon: ScanSearch, descKey: 'descriptions.siteInspector', group: 'tools', defaultVisible: true, required: false, defaultLocked: true },
-  marketing: { id: 'marketing', nameKey: 'marketing', href: '/dashboard/marketing', icon: Megaphone, descKey: 'descriptions.marketing', group: 'tools', defaultVisible: true, required: false, defaultLocked: true },
+  marketing: { id: 'marketing', nameKey: 'marketing', href: '/dashboard/marketing', icon: Megaphone, descKey: 'descriptions.marketing', group: 'tools', defaultVisible: true, required: false },
   phoneCheck: { id: 'phoneCheck', nameKey: 'phoneCheck', href: '/dashboard/phone-check', icon: ShieldAlert, descKey: 'descriptions.phoneCheck', group: 'outreach', defaultVisible: true, required: false, defaultLocked: true },
   fitnessLeads: { id: 'fitnessLeads', nameKey: 'fitnessLeads', href: '/dashboard/fitness-leads', icon: Radar, descKey: 'descriptions.fitnessLeads', group: 'outreach', defaultVisible: true, required: false, defaultLocked: true },
   metaWhatsApp: { id: 'metaWhatsApp', nameKey: 'metaWhatsApp', href: '/dashboard/meta-whatsapp', icon: MessageCircle, descKey: 'descriptions.metaWhatsApp', group: 'outreach', defaultVisible: true, required: false, defaultLocked: true },
@@ -314,6 +314,7 @@ export const NAV = [
       { ...ITEM_META.quranRevision },
       { ...ITEM_META.webTranslator },
       { ...ITEM_META.siteInspector },
+      { ...ITEM_META.marketing },
     ],
   },
   {
