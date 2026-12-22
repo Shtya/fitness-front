@@ -1171,6 +1171,8 @@ function releaseOptimisticMediaPreview(message) {
 
 function outgoingMediaType(file, forcedType) {
 	if (forcedType) return forcedType;
+	// WhatsApp has no SVG photos: they go as a document, like on the phone.
+	if (file?.type?.startsWith('image/svg')) return 'document';
 	if (file?.type?.startsWith('image/')) return 'image';
 	if (file?.type?.startsWith('video/')) return 'video';
 	if (file?.type?.startsWith('audio/')) return 'audio';
