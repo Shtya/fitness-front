@@ -18,6 +18,7 @@ import {
 	BarChart3,
 	Bell,
 	BellOff,
+	BellRing,
 	Bookmark,
 	BookmarkPlus,
 	BookOpen,
@@ -362,6 +363,7 @@ const WhatsAppBoardTab = lazy(() =>
 );
 const FakeChatStudio = lazy(() => import('./fake-chat/FakeChatStudio'));
 const AutoForwardPanel = lazy(() => import('./AutoForwardPanel'));
+const AssignmentAlertsPanel = lazy(() => import('./AssignmentAlertsPanel'));
 const GroupMemberPanel = lazy(() => import('./GroupMemberPanel'));
 const ConnectionCheckDialog = lazy(() => import('./ConnectionCheckDialog'));
 const WhatsAppWalletTab = lazy(() => import('./WhatsAppWalletTab'));
@@ -532,6 +534,7 @@ const QUICK_SWITCH_KEYWORDS = {
 	wallet: 'money mony فلوس موني مصاريف',
 	typing: 'typing تايبينج بيكتب',
 	hideNames: 'hide names blur هايد نيمز تغبيش',
+	assignAlerts: 'assign alerts notify group تنبيه تنبيهات اساين تعيين جروب نوتيفيكيشن',
 	autoForward: 'auto forward اوتو فوروورد فوروارد',
 	accounts: 'accounts اكاونت اكاونتس ارقام',
 	reports: 'reports ريبورت ريبورتس',
@@ -2984,6 +2987,7 @@ function WhatsAppWorkspaceContent() {
 	const [storyRepostText, setStoryRepostText] = useState('');
 	const [repostingStory, setRepostingStory] = useState(false);
 	const [autoForwardOpen, setAutoForwardOpen] = useState(false);
+	const [assignAlertsOpen, setAssignAlertsOpen] = useState(false);
 	/** Group member whose details are open in the side panel ({ waId, name, avatarUrl, color }). */
 	const [personCard, setPersonCard] = useState(null);
 	/** Chat whose "Check connection" dialog is open (conversation id). */
@@ -18538,6 +18542,13 @@ function WhatsAppWorkspaceContent() {
 														onClick: () => setAutoForwardOpen(true),
 													},
 													{
+														id: 'assignAlerts',
+														label: t.assignAlerts,
+														icon: BellRing,
+														hidden: showcaseOnly || !canUseWhatsApp || !(canAssignWhatsApp || canManageWhatsApp),
+														onClick: () => setAssignAlertsOpen(true),
+													},
+													{
 														id: 'hideNames',
 														label: t.hideNames,
 														icon: EyeOff,
@@ -19303,6 +19314,23 @@ function WhatsAppWorkspaceContent() {
 											</button>
 										</div>
 										<div className="flex items-center gap-1 min-[769px]:hidden">
+											{!demo.settings.enabled && conversationId && (canAssignWhatsApp || canManageWhatsApp) ? (
+												<WaAssignMenu
+													iconOnly
+													ariaLabel={t.assignedTo}
+													value={selectedConversation.assignedUserId || ''}
+													staff={assignableStaff}
+													onAssign={assignConversation}
+													onTogglePermission={toggleStaffPermission}
+													canManageAccess={Boolean(canManageWhatsApp || isAdmin)}
+													locale={locale}
+													unassignLabel={t.unassign}
+													loading={assignableStaffLoading}
+													onlineIds={new Set(staffOnline.map(member => String(member.userId)))}
+													onOpenAlerts={canUseWhatsApp ? () => setAssignAlertsOpen(true) : null}
+													buttonClassName="wa-header-icon-btn shadow-none"
+												/>
+											) : null}
 											{!demo.settings.enabled && conversationId ? (
 												<button
 													type="button"
@@ -19479,6 +19507,7 @@ function WhatsAppWorkspaceContent() {
 														unassignLabel={t.unassign}
 														loading={assignableStaffLoading}
 														onlineIds={new Set(staffOnline.map(member => String(member.userId)))}
+														onOpenAlerts={canUseWhatsApp ? () => setAssignAlertsOpen(true) : null}
 														className="wa-chat-assign-select w-auto max-w-[16rem]"
 														buttonClassName="wa-chat-assign-trigger"
 													/>
@@ -25281,6 +25310,15 @@ function WhatsAppWorkspaceContent() {
 													onSelect: () => setAutoForwardOpen(true),
 												}
 											: null,
+										canUseWhatsApp && (canAssignWhatsApp || canManageWhatsApp)
+											? {
+													id: 'assignAlerts',
+													label: t.assignAlerts,
+													keywords: words('assignAlerts'),
+													Icon: BellRing,
+													onSelect: () => setAssignAlertsOpen(true),
+												}
+											: null,
 										{
 											id: 'hideNames',
 											label: t.hideNames,
@@ -25305,6 +25343,32 @@ function WhatsAppWorkspaceContent() {
 						})()}
 					/>
 				</Suspense>
+			) : null}
+			{assignAlertsOpen ? (
+				<WaDialog
+					zIndex={110}
+					width={480}
+					height={640}
+					icon={<BellRing size={17} strokeWidth={2.1} />}
+					title={t.assignAlerts}
+					subtitle={
+						locale === 'ar'
+							? 'اختار الجروب اللي ينبّه كل موظف'
+							: 'Choose the group that alerts each teammate'
+					}
+					closeLabel={locale === 'ar' ? 'إغلاق' : 'Close'}
+					onClose={() => setAssignAlertsOpen(false)}
+				>
+					<Suspense fallback={<WaPaneLoading label={t.loading} />}>
+						<AssignmentAlertsPanel
+							accountId={accountId}
+							locale={locale}
+							staff={assignableStaff}
+							loading={assignableStaffLoading}
+							conversations={effectiveConversations}
+						/>
+					</Suspense>
+				</WaDialog>
 			) : null}
 			{autoForwardOpen ? (
 				<WaDialog

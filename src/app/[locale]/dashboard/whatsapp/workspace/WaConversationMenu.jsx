@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, Bell, BellOff, Check, CheckCheck, Columns2, HeartHandshake, MessageSquareDot, Pin, Trash2 } from 'lucide-react';
+import { Archive, Bell, BellOff, Check, CheckCheck, Columns2, HeartHandshake, MessageSquareDot, Pin, Trash2, UserCog } from 'lucide-react';
 import { conversationTitle, conversationAvatarUrl, conversationPreview, conversationUnreadCount } from '../whatsapp-utils';
 import { useMenuKeyboard } from '../wa-ui-menu';
 import { Avatar } from './WaAvatar';
@@ -50,8 +50,8 @@ export function ConversationActionMenu({
 	conversation,
 	anchorRect,
 	locale,
-	// assigning is done inside the chat now, so the menu no longer offers it
-	canAssign: _canAssign,
+	// phones only: on wide screens assigning is in the chat header
+	canAssign,
 	busy,
 	onClose,
 	onAction,
@@ -137,6 +137,12 @@ export function ConversationActionMenu({
 			icon: HeartHandshake,
 			local: true,
 		},
+		canAssign &&
+			!canOpenBeside && {
+				id: 'assign',
+				label: ar ? 'تعيين لموظف' : 'Assign to a teammate',
+				icon: UserCog,
+			},
 		{
 			id: 'archive',
 			label: conversation.isArchived

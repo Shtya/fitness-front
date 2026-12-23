@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
 	ArrowLeftRight,
+	BellRing,
 	Check,
 	ChevronDown,
 	Crown,
@@ -137,6 +138,10 @@ export function WaAssignMenu({
 	buttonClassName = '',
 	/** Ids of teammates with WhatsApp open right now (green dot, listed first). */
 	onlineIds = null,
+	/** Phone header: the trigger is just the assignee's photo (or the assign icon). */
+	iconOnly = false,
+	/** Opens the "tell a group when a client writes" settings; the row is hidden without it. */
+	onOpenAlerts = null,
 }) {
 	const ar = String(locale).toLowerCase().startsWith('ar');
 	const [open, setOpen] = useState(false);
@@ -242,7 +247,10 @@ export function WaAssignMenu({
 		document.addEventListener('touchmove', onTouchMoveCapture, { capture: true, passive: false });
 		window.addEventListener('resize', updatePosition);
 		window.addEventListener('scroll', updatePosition, true);
-		const focusTimer = window.setTimeout(() => searchRef.current?.focus(), 40);
+		// On phones the keyboard would cover the list you came to tap.
+		const focusTimer = window.setTimeout(() => {
+			if (window.innerWidth > 768) searchRef.current?.focus();
+		}, 40);
 		return () => {
 			window.clearTimeout(focusTimer);
 			document.removeEventListener('pointerdown', closeOnOutsideClick);
@@ -348,10 +356,18 @@ export function WaAssignMenu({
 					setOpen(current => !current);
 				}}
 				className={cn(
-					'wa-custom-select-trigger flex h-8 w-auto items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-[#111b21] outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#00a884]/50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+					!iconOnly && 'wa-custom-select-trigger flex h-8 w-auto items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-[#111b21] outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#00a884]/50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
 					buttonClassName,
 				)}
 			>
+				{iconOnly ? (
+					selected ? (
+						<StaffAvatar name={selected.name} src={selected.avatarUrl} size="h-7 w-7 text-[10px]" online={isOnline(selected)} />
+					) : (
+						<UserCog size={19} strokeWidth={2.05} aria-hidden="true" />
+					)
+				) : (
+				<>
 				<span className="flex min-w-0 items-center gap-1.5">
 					{selected ? (
 						<StaffAvatar name={selected.name} src={selected.avatarUrl} size="h-5 w-5 text-[9px]" online={isOnline(selected)} />
@@ -366,6 +382,8 @@ export function WaAssignMenu({
 					aria-hidden="true"
 					className={cn('shrink-0 text-[#54656f] transition-transform', open ? 'rotate-180' : '')}
 				/>
+				</>
+				)}
 			</button>
 			{open &&
 				position &&
@@ -524,6 +542,20 @@ export function WaAssignMenu({
 									</>
 								)}
 							</div>
+							{onOpenAlerts ? (
+								<button
+									type="button"
+									className="wa-ui-assign__group-toggle !mt-0 shrink-0 !text-[var(--wa-ui-text)]"
+									onClick={() => {
+										setOpen(false);
+										onOpenAlerts();
+									}}
+								>
+									<BellRing size={15} strokeWidth={2} aria-hidden="true" />
+									<span>{ar ? 'نبّه الموظف على جروب لما حد يبعت' : 'Alert teammates on a group when a client writes'}</span>
+									<ChevronDown size={14} strokeWidth={2} aria-hidden="true" className={cn('ms-auto', ar ? 'rotate-90' : '-rotate-90')} />
+								</button>
+							) : null}
 							<div className="wa-ui-modal__footer">
 								<p className="wa-ui-modal__footer-note">
 									<Info size={14} strokeWidth={2} aria-hidden="true" />
