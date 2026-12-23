@@ -1,5 +1,6 @@
 'use client';
 import { Toaster } from 'react-hot-toast';
+import PhoneToast from './PhoneToast';
 import { GlobalProvider } from '../../context/GlobalContext';
 import { usePathname } from '../../i18n/navigation';
 import ConfigAos from '@/config/Aos';
@@ -588,7 +589,13 @@ export default function Layout({ children }) {
 					)}
 
 					<ConfigAos />
-					<Toaster position="top-center" />
+					{/* WhatsApp on a phone gets small animated notices, clear of the notch. */}
+					<Toaster
+						position="top-center"
+						containerStyle={isWhatsAppRoute ? { top: 'max(16px, calc(env(safe-area-inset-top, 0px) + 6px))' } : undefined}
+					>
+						{isWhatsAppRoute ? item => <PhoneToast item={item} /> : undefined}
+					</Toaster>
 
 					{/* Fixed portals (Quran dock, etc.) — outside overflow:hidden shell */}
 					<div id="so7ba-portal-root" />

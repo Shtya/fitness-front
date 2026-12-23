@@ -13164,11 +13164,11 @@ function WhatsAppWorkspaceContent() {
 				toast.success(
 					locale === 'ar'
 						? sent > 1
-							? `تم إرسال ${sent} رسالة كأنها منك`
-							: 'تم الإرسال كرسالة جديدة منك'
+							? `اتبعتت ${sent} رسالة`
+							: 'اتبعتت'
 						: sent > 1
-							? `Sent ${sent} messages as yours`
-							: 'Sent as a new message from you',
+							? `${sent} messages sent`
+							: 'Sent',
 				);
 			}
 		} catch (error) {
@@ -14366,9 +14366,9 @@ function WhatsAppWorkspaceContent() {
 				userId: userId || null,
 			});
 			await loadConversations(accountId);
-			toast.success(userId ? 'Conversation assigned' : 'Conversation unassigned');
+			toast.success(locale === 'ar' ? (userId ? 'اتعيّن الشات' : 'اتشال التعيين') : userId ? 'Chat assigned' : 'Chat unassigned');
 		} catch (error) {
-			toast.error(error.response?.data?.message || 'Assignment failed');
+			toast.error(error.response?.data?.message || (locale === 'ar' ? 'تعذر التعيين' : 'Assignment failed'));
 		}
 	};
 	const assignConversation = userId => assignConversationTarget(conversationId, userId);

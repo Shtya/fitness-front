@@ -1,0 +1,146 @@
+/* The small status pill shown on phones in the WhatsApp workspace (see PhoneToast.jsx). */
+.ph-toast {
+	display: flex;
+	max-width: min(300px, calc(100vw - 72px));
+	min-height: 34px;
+	align-items: center;
+	gap: 7px;
+	padding: 6px 13px 6px 13px;
+	border: 1px solid rgba(11, 20, 26, 0.06);
+	border-radius: 18px;
+	background: rgba(255, 255, 255, 0.94);
+	box-shadow: 0 1px 2px rgba(11, 20, 26, 0.06), 0 8px 24px -8px rgba(11, 20, 26, 0.28);
+	color: #111b21;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 18px;
+	cursor: pointer;
+	-webkit-backdrop-filter: blur(14px) saturate(1.4);
+	backdrop-filter: blur(14px) saturate(1.4);
+	-webkit-tap-highlight-color: transparent;
+	transform-origin: 50% 0;
+	animation: ph-toast-in 460ms cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+.ph-toast:has(.ph-toast__badge, .ph-toast__spinner, .ph-toast__emoji) {
+	padding-inline-start: 7px;
+}
+
+html.dark .ph-toast,
+html[data-theme-mode='dark'] .ph-toast {
+	border-color: rgba(255, 255, 255, 0.08);
+	background: rgba(35, 45, 51, 0.94);
+	box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.65);
+	color: #e9edef;
+}
+
+.ph-toast[data-leaving] {
+	pointer-events: none;
+	animation: ph-toast-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.ph-toast__text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+	animation: ph-toast-text 260ms ease-out 110ms both;
+}
+
+.ph-toast__emoji {
+	flex: 0 0 auto;
+	font-size: 15px;
+	line-height: 20px;
+}
+
+.ph-toast__badge {
+	display: grid;
+	width: 20px;
+	height: 20px;
+	flex: 0 0 auto;
+	place-items: center;
+	border-radius: 999px;
+	color: #ffffff;
+	animation: ph-toast-badge 380ms cubic-bezier(0.3, 1.6, 0.5, 1) 90ms both;
+}
+
+.ph-toast__badge.is-success {
+	background: #1daa61;
+}
+
+.ph-toast__badge.is-error {
+	background: #e0314b;
+}
+
+.ph-toast__badge svg {
+	width: 16px;
+	height: 16px;
+}
+
+.ph-toast__badge path {
+	stroke-dasharray: 1;
+	animation: ph-toast-draw 280ms ease-out 260ms both;
+}
+
+.ph-toast__spinner {
+	width: 16px;
+	height: 16px;
+	flex: 0 0 auto;
+	margin: 2px;
+	border: 2px solid rgba(29, 170, 97, 0.25);
+	border-top-color: #1daa61;
+	border-radius: 999px;
+	animation: ph-toast-spin 700ms linear infinite;
+}
+
+@keyframes ph-toast-in {
+	from {
+		opacity: 0;
+		transform: translate3d(0, -130%, 0) scale(0.8);
+	}
+}
+
+@keyframes ph-toast-out {
+	to {
+		opacity: 0;
+		transform: translate3d(0, -90%, 0) scale(0.88);
+	}
+}
+
+@keyframes ph-toast-text {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes ph-toast-badge {
+	from {
+		transform: scale(0);
+	}
+}
+
+@keyframes ph-toast-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes ph-toast-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ph-toast,
+	.ph-toast__badge,
+	.ph-toast__badge path {
+		animation: ph-toast-text 160ms ease-out both;
+	}
+
+	.ph-toast[data-leaving] {
+		animation: ph-toast-text 160ms ease-in reverse both;
+	}
+}
