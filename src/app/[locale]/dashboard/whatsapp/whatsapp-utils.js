@@ -924,6 +924,15 @@ export function conversationReactionPreviewText(message, locale = 'en') {
 		: `Reacted ${peer.emoji} to «${target}»`;
 }
 
+/** A business message (buttons, list, template) an older server saved without its words: the server asks the phone for it. */
+export function isWaitingForPhone(message) {
+	return (
+		String(message?.type || '').toLowerCase() === 'unsupported' &&
+		!message?.raw?.unsupportedContent &&
+		/(template|buttons|list|interactive)Message/.test(String(message?.text || ''))
+	);
+}
+
 /** Inbox subtitle for a conversation row (reaction > deleted > text/media). */
 export function conversationPreview(conversation, locale = 'en') {
 	const message = conversation?.lastMessage;
@@ -956,6 +965,7 @@ export function conversationPreview(conversation, locale = 'en') {
 	if (type === 'notice' || (type === 'unsupported' && text.includes('messageHistoryNotice'))) {
 		return ar ? 'اتشارك سجل الرسايل' : 'Message history shared';
 	}
+	if (isWaitingForPhone(message)) return ar ? 'رسالة من نشاط تجاري' : 'Business message';
 	if (type === 'unsupported' && /placeholderMessage|richResponseMessage/.test(text)) return ar ? 'رسالة على الموبايل بس' : 'Message on your phone only';
 	if (type === 'unsupported') return ar ? '⚠ رسالة مش مدعومة' : '⚠ Unsupported message';
 	const mediaLabel = mediaTypes.has(type)

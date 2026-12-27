@@ -277,6 +277,7 @@ import {
 	deletedWhatsAppMessageLabel,
 	computeAnchoredMenuPosition,
 	shouldCompensateRowResize,
+	isWaitingForPhone,
 } from './whatsapp-utils';
 import {
 	installWaScrollSpy,
@@ -2015,8 +2016,12 @@ function UnsupportedMessageCard({ message, locale, conversationId, onRepaired })
 	// Nothing to read here: WhatsApp sends linked devices an empty placeholder for some messages, and
 	// some Meta AI replies hold only parts the phone can draw (or pictures that have expired).
 	const aiReply = kinds.includes('richResponseMessage');
-	if (aiReply || kinds.includes('placeholderMessage')) {
-		const note = aiReply
+	// Business messages we can read, saved before we could: their words are still to come from the phone.
+	const waiting = isWaitingForPhone(message);
+	if (aiReply || waiting || kinds.includes('placeholderMessage')) {
+		const note = waiting
+			? ar ? 'محتوى الرسالة دي لسه ما وصلش من موبايلك. خلي واتساب مفتوح عليه، أو اطلبها تاني.' : 'This message has not come from your phone yet. Keep WhatsApp open there, or ask for it again.'
+			: aiReply
 			? ar ? 'رد من Meta AI بيتعرض على الموبايل بس. افتحه من موبايلك.' : 'This Meta AI reply shows on your phone only. Open it there.'
 			: ar ? 'الرسالة دي واتساب بيعرضها على الموبايل الأساسي بس. افتحها من موبايلك.' : 'WhatsApp shows this message on your main phone only. Open it there.';
 		return (
@@ -9449,7 +9454,7 @@ function WhatsAppWorkspaceContent() {
 			if (
 				event.event === 'message_updated' &&
 				eventConversationId &&
-				(event.payload?.changes?.deletedMode || event.payload?.changes?.editHistory)
+				(event.payload?.changes?.deletedMode || event.payload?.changes?.editHistory || event.payload?.changes?.type)
 			) {
 				const { messageId, changes } = event.payload;
 				if (eventConversationId !== activeConversationId) {
