@@ -1986,12 +1986,12 @@ function UnsupportedMessageCard({ message, locale, conversationId, onRepaired })
 		try {
 			const { data } = await api.post(`/whatsapp/conversations/${conversationId}/messages/${message.id}/refetch`, null, { timeout: 30000 });
 			if (data?.repaired) {
-				onRepaired?.(message.id, { type: data.type, text: data.text });
+				onRepaired?.(message.id, { type: data.type, text: data.text, ...(data.attachments?.length ? { attachments: data.attachments } : {}) });
 				toast.success(ar ? 'الرسالة اتقرت' : 'Message loaded');
 			} else if (data?.reason === 'phone_did_not_send') {
 				toast.error(ar ? 'الموبايل ما بعتهاش تاني. افتحها من الموبايل.' : 'The phone did not send it again. Open it on your phone.');
 			} else {
-				toast.error(ar ? 'لسه مش مدعومة. انسخ التفاصيل وابعتها.' : 'Still not supported. Copy the details and send them.');
+				toast.error(ar ? 'واتساب بعتها من غير محتوى نقدر نعرضه. افتحها من الموبايل.' : 'WhatsApp sent it with nothing we can show. Open it on your phone.');
 			}
 		} catch {
 			toast.error(ar ? 'ما قدرناش نجيبها دلوقتي' : 'Could not load it now');
@@ -2012,6 +2012,34 @@ function UnsupportedMessageCard({ message, locale, conversationId, onRepaired })
 			/* clipboard blocked */
 		}
 	};
+	// Nothing to read here: WhatsApp sends linked devices an empty placeholder for some messages, and
+	// some Meta AI replies hold only parts the phone can draw (or pictures that have expired).
+	const aiReply = kinds.includes('richResponseMessage');
+	if (aiReply || kinds.includes('placeholderMessage')) {
+		const note = aiReply
+			? ar ? 'رد من Meta AI بيتعرض على الموبايل بس. افتحه من موبايلك.' : 'This Meta AI reply shows on your phone only. Open it there.'
+			: ar ? 'الرسالة دي واتساب بيعرضها على الموبايل الأساسي بس. افتحها من موبايلك.' : 'WhatsApp shows this message on your main phone only. Open it there.';
+		return (
+			<div className="wa-phone-only" role="note">
+				<Smartphone size={16} strokeWidth={2} aria-hidden="true" />
+				<span>{note}</span>
+				{conversationId ? (
+					<button
+						type="button"
+						disabled={retrying}
+						onClick={event => {
+							event.stopPropagation();
+							void retry();
+						}}
+						title={ar ? 'اطلبها تاني من الموبايل' : 'Ask the phone for it again'}
+						aria-label={ar ? 'اطلبها تاني من الموبايل' : 'Ask the phone for it again'}
+					>
+						<RefreshCw size={13} className={retrying ? 'animate-spin' : ''} />
+					</button>
+				) : null}
+			</div>
+		);
+	}
 	return (
 		<div className="wa-unsupported" role="note">
 			<span className="wa-unsupported__icon" aria-hidden="true">

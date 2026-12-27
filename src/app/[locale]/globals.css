@@ -11694,6 +11694,14 @@ text-align: end;
 	padding-inline-start: 1.35rem;
 }
 
+/* The base styles remove list marks; messages keep them. */
+.md-message ul.md-list {
+	list-style: disc;
+}
+.md-message ol.md-list {
+	list-style: decimal;
+}
+
 .md-message .md-list li {
 	margin: 0.25em 0;
 }

@@ -103,3 +103,29 @@ html.dark .wa-notice {
 	background: #182229;
 	color: #aebac1;
 }
+
+/* A message WhatsApp shows on the main phone only: a calm note, not an error. */
+.wa-phone-only {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 4px;
+	font-size: 13.5px;
+	line-height: 1.5;
+	opacity: 0.85;
+}
+.wa-phone-only > svg {
+	flex: none;
+}
+.wa-phone-only > button {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 8px;
+	color: inherit;
+}
+.wa-phone-only > button:hover {
+	background: rgb(127 127 127 / 0.16);
+}
