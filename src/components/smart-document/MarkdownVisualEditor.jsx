@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -15,6 +15,8 @@ import { useTableTools } from './TableTools';
 import { LineBookmarks, useLineBookmarks } from './LineBookmarks';
 import { findHeadingIndex } from './heading-links';
 import { flashElement } from './line-bookmarks';
+import { DocumentImage, ImageParagraph } from './image-extension';
+import { detachMedia, openMarkdown, resolveMedia, restoreMedia, saveMarkdown } from '@/lib/smart-document/embedded-media';
 
 /** A "#…" link (table of contents) scrolls to its heading; returns true when handled. */
 function followInDocumentLink(view, event) {
@@ -57,6 +59,8 @@ export default function MarkdownVisualEditor({
 	labels = {},
 }) {
 	const html = isHtmlSource(markdown);
+	// Embedded pictures are read as short keys (see embedded-media); like the content, once per mount.
+	const [media] = useState(() => (html ? detachMedia(markdown) : openMarkdown(markdown)));
 	const hostRef = useRef(null);
 	const bookmarksRef = useRef([]);
 	// Last source handed out; column widths are not part of Markdown, so resizing a column
@@ -75,16 +79,18 @@ export default function MarkdownVisualEditor({
 	const editor = useEditor({
 		immediatelyRender: false,
 		extensions: [
-			StarterKit.configure({ link: { openOnClick: false, autolink: true } }),
+			StarterKit.configure({ paragraph: false, link: { openOnClick: false, autolink: true } }),
 			TaskList,
 			TaskItem.configure({ nested: true }),
 			TableKit.configure({ table: { resizable: false } }),
+			DocumentImage.configure({ resolveSrc: src => resolveMedia(src, media) }),
+			ImageParagraph,
 			Placeholder.configure({ placeholder }),
 			Markdown,
 			BidiDirection.configure({ getDirection: () => modeRef.current, getRootDir: () => rootDirRef.current }),
 			LineBookmarks.configure({ getBookmarks: () => bookmarksRef.current }),
 		],
-		content: html ? htmlForEditor(markdown) : markdown || '',
+		content: html ? htmlForEditor(media.text) : media.text,
 		contentType: html ? 'html' : 'markdown',
 		editorProps: {
 			attributes: {
@@ -109,7 +115,7 @@ export default function MarkdownVisualEditor({
 			const source = html ? formatHtmlSource(ed.getHTML()) : ed.getMarkdown();
 			if (source === lastSourceRef.current) return;
 			lastSourceRef.current = source;
-			onChangeRef.current?.(source);
+			onChangeRef.current?.(html ? restoreMedia(source, media) : saveMarkdown(source, media));
 		},
 		onBlur: () => onBlurRef.current?.(),
 	});

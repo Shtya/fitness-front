@@ -32,6 +32,8 @@ import toast from 'react-hot-toast';
 import { useLocale } from 'next-intl';
 import api from '@/utils/axios';
 import { detectDominantDir } from '@/lib/smart-document/structure';
+import { withoutMedia } from '@/lib/smart-document/embedded-media';
+import { withoutFrame } from '@/lib/smart-document/markdown-frame';
 import MarkdownVisualEditor from './MarkdownVisualEditor';
 import TypographyPanel from './TypographyPanel';
 import WordLookup, { captureLookup } from './WordLookup';
@@ -59,7 +61,7 @@ function uid() {
 }
 
 function titleFromSource(raw) {
-	const source = isHtmlSource(raw) ? htmlToPlainText(raw) : String(raw || '');
+	const source = isHtmlSource(raw) ? htmlToPlainText(raw) : withoutFrame(raw || '');
 	const lines = source
 		.replace(/\r\n/g, '\n')
 		.split('\n')
@@ -278,7 +280,10 @@ export default function SmartDocumentEditor({
 	);
 	const canvasRef = useRef(null);
 
-	const countable = useMemo(() => (isHtmlSource(text) ? htmlToPlainText(text) : text), [text]);
+	const countable = useMemo(() => {
+		const words = withoutMedia(text);
+		return isHtmlSource(words) ? htmlToPlainText(words) : words;
+	}, [text]);
 	const wordCount = useMemo(() => {
 		const t = countable.trim();
 		return t ? t.split(/\s+/).length : 0;

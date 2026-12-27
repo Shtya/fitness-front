@@ -12,6 +12,14 @@ test('keeps Markdown when tags appear later', () => {
 	assert.equal(isHtmlSource('# Title'), false);
 });
 
+test('Markdown inside a direction box is Markdown; real HTML stays HTML', () => {
+	assert.equal(detectSourceFormat('<div dir="rtl">\n\n# خطة\n\n- نقطة\n\n</div>'), 'markdown');
+	assert.equal(detectSourceFormat('<div dir="rtl">\r\n\r\n# خطة\r\n\r\n</div>'), 'markdown');
+	assert.equal(detectSourceFormat('<div>\n\n<h1>Title</h1>\n\n- text\n\n</div>'), 'html');
+	assert.equal(detectSourceFormat('<div>\n\nplain words\n\n</div>'), 'html');
+	assert.equal(detectSourceFormat('<div># not markdown</div>'), 'html');
+});
+
 test('extracts body content for TipTap', () => {
 	const raw = '<!doctype html><html><head><title>x</title></head><body><h1>Hi</h1></body></html>';
 	assert.equal(htmlForEditor(raw), '<h1>Hi</h1>');

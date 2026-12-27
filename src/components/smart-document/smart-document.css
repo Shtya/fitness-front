@@ -318,18 +318,57 @@
 	flex: none;
 	gap: 1px;
 	padding-inline-end: 6px;
-	opacity: 0;
-	transition: opacity 0.15s ease;
 }
 
-.sd-history-item:hover .sd-history-actions,
-.sd-history-item:focus-within .sd-history-actions {
-	opacity: 1;
-}
+/* With a pointer the actions take no room: they show stacked at the row's end on hover, and the
+   text fades out under them instead of wrapping again. */
+@media (hover: hover) {
+	.sd-history-item {
+		min-height: 66px;
+	}
 
-@media (hover: none) {
+	.sd-history-item-open {
+		align-self: stretch;
+		justify-content: center;
+	}
+
+	.sd-shell .sd-history-item-open {
+		padding-inline-end: 12px;
+	}
+
 	.sd-history-actions {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: 6px;
+		flex-direction: column;
+		justify-content: center;
+		gap: 0;
+		padding: 0;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.15s ease;
+	}
+
+	.sd-history-actions .sd-history-act {
+		height: 21px;
+	}
+
+	.sd-history-item:hover .sd-history-actions,
+	.sd-history-item:has(:focus-visible) .sd-history-actions {
 		opacity: 1;
+		pointer-events: auto;
+	}
+
+	.sd-history-item:hover .sd-history-item-open,
+	.sd-history-item:has(.sd-history-act:focus-visible) .sd-history-item-open {
+		-webkit-mask-image: linear-gradient(to left, transparent 34px, #000 54px);
+		mask-image: linear-gradient(to left, transparent 34px, #000 54px);
+	}
+
+	[dir='rtl'] .sd-history-item:hover .sd-history-item-open,
+	[dir='rtl'] .sd-history-item:has(.sd-history-act:focus-visible) .sd-history-item-open {
+		-webkit-mask-image: linear-gradient(to right, transparent 34px, #000 54px);
+		mask-image: linear-gradient(to right, transparent 34px, #000 54px);
 	}
 }
 
@@ -1356,6 +1395,19 @@ html.dark .sd-visits-panel {
 
 .sd-md a:hover {
 	text-decoration-color: currentColor;
+}
+
+.sd-md img:not(.ProseMirror-separator) {
+	display: inline-block;
+	max-width: 100%;
+	height: auto;
+	border-radius: 10px;
+	vertical-align: middle;
+}
+
+.sd-md img.ProseMirror-selectednode {
+	outline: 2px solid var(--sd-accent, currentColor);
+	outline-offset: 2px;
 }
 
 .sd-md hr {

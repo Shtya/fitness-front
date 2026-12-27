@@ -5,13 +5,17 @@ import { TableKit } from '@tiptap/extension-table';
 import { MarkdownManager } from '@tiptap/markdown';
 import { normalizeDirection, textDirection } from './bidi';
 import { htmlForEditor, isHtmlSource } from './source-format';
+import { DocumentImage, ImageParagraph } from './image-extension';
+import { openMarkdown, restoreMedia } from '@/lib/smart-document/embedded-media';
 import { ARABIC_FONTS, ENGLISH_FONTS, normalizeTypography } from './typography';
 
 const EXPORT_EXTENSIONS = [
-	StarterKit,
+	StarterKit.configure({ paragraph: false }),
 	TaskList,
 	TaskItem.configure({ nested: true }),
 	TableKit,
+	DocumentImage,
+	ImageParagraph,
 ];
 
 let markdownManager = null;
@@ -43,8 +47,9 @@ export function sourceToExportHtml(raw) {
 	if (!src.trim()) return '';
 	if (isHtmlSource(src)) return htmlForEditor(src);
 	try {
-		const json = getMarkdownManager().parse(src);
-		return generateHTML(json, EXPORT_EXTENSIONS) || '';
+		const media = openMarkdown(src);
+		const json = getMarkdownManager().parse(media.text);
+		return restoreMedia(generateHTML(json, EXPORT_EXTENSIONS) || '', media);
 	} catch {
 		// Fallback: escape as paragraphs so export never hard-fails.
 		return src
@@ -131,6 +136,7 @@ function withBlockDirections(bodyHtml, rootDir) {
 	const { body } = new DOMParser().parseFromString(String(bodyHtml || ''), 'text/html');
 	// The preview's own layout helpers are not part of the document.
 	body.querySelectorAll('.sd-bidi-run, .sd-bidi-num, .sd-bidi-open, .sd-bidi-close').forEach(span => span.replaceWith(...span.childNodes));
+	body.querySelectorAll('img.ProseMirror-separator').forEach(img => img.remove());
 	const words = el => [...el.querySelectorAll('p, li, td, th')].map(item => item.textContent).join(' ') || el.textContent;
 	const boxes = 'ul, ol, table, blockquote';
 	// Outer boxes first: what is inside one lines up with it.

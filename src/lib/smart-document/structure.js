@@ -1,3 +1,5 @@
+import { withoutMedia } from './embedded-media.js';
+
 /**
  * Conservative plain-text → document structure detector.
  * Prefer normal paragraphs when uncertain — never force false headings.
@@ -287,9 +289,11 @@ export function plainTextToTiptapDoc(raw) {
 	return blocksToTiptapDoc(detectDocumentStructure(raw));
 }
 
-export function detectDominantDir(text) {
-	const ar = (String(text).match(/[\u0600-\u06FF]/g) || []).length;
-	const en = (String(text).match(/[A-Za-z]/g) || []).length;
+export function detectDominantDir(raw) {
+	// The letters of an embedded picture are not English text.
+	const text = withoutMedia(raw);
+	const ar = (text.match(/[\u0600-\u06FF]/g) || []).length;
+	const en = (text.match(/[A-Za-z]/g) || []).length;
 	if (ar === 0 && en === 0) return 'ltr';
 	return ar >= en ? 'rtl' : 'ltr';
 }

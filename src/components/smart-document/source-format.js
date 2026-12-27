@@ -1,3 +1,5 @@
+import { splitFrame } from '../../lib/smart-document/markdown-frame.js';
+
 /*
  * Source-format helpers for the smart document editor.
  * The Edit pane holds plain text that is either Markdown or HTML; these pure
@@ -20,7 +22,8 @@ export const SOURCE_FORMATS = Object.freeze({ markdown: 'markdown', html: 'html'
  * A document counts as HTML only when the source *starts* with a tag (after an
  * optional doctype or comments). Keeping the rule positional makes the format
  * predictable for the author: an inline `<br>` inside Markdown never flips the
- * whole document, and a pasted HTML block always renders as HTML.
+ * whole document, and a pasted HTML block always renders as HTML. The one exception is
+ * Markdown inside a `<div>` box (see markdown-frame), which stays Markdown.
  */
 export function detectSourceFormat(raw) {
 	let src = String(raw ?? '')
@@ -35,7 +38,7 @@ export function detectSourceFormat(raw) {
 		src = src.slice(end + 3).trimStart();
 	}
 
-	return FIRST_TAG_RE.test(src) ? SOURCE_FORMATS.html : SOURCE_FORMATS.markdown;
+	return FIRST_TAG_RE.test(src) && !splitFrame(src) ? SOURCE_FORMATS.html : SOURCE_FORMATS.markdown;
 }
 
 export function isHtmlSource(raw) {
