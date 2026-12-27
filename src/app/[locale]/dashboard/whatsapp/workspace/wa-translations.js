@@ -480,6 +480,7 @@ export const translations = {
 		phoneClosedDismiss: 'Close',
 		connectStarted: 'WhatsApp session started',
 		connectStillSyncing: 'Session started — still syncing',
+		qrNotReady: 'WhatsApp did not send a code. Try again in a minute.',
 		sessionLinkedHint: 'Your phone shows this device as linked. Restoring session…',
 		restartConnection: 'Restart connection',
 		restartConnectionHint:
@@ -1057,6 +1058,7 @@ export const translations = {
 		phoneClosedDismiss: 'إغلاق',
 		connectStarted: 'تم بدء جلسة واتساب',
 		connectStillSyncing: 'بدأت الجلسة — المزامنة ما زالت جارية',
+		qrNotReady: 'واتساب ما بعتش الكود. جرّب تاني بعد دقيقة.',
 		sessionLinkedHint: 'هاتفك يعرض الجهاز كمربوط. جارٍ استعادة الجلسة…',
 		restartConnection: 'إعادة تشغيل الاتصال',
 		restartConnectionHint:

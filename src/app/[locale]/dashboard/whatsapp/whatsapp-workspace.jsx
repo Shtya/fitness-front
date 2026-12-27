@@ -9968,7 +9968,10 @@ function WhatsAppWorkspaceContent() {
 				toast.success(t.pairingCodeReady || 'Enter this code on your phone');
 			} else if (data.qr) {
 				toast.success(t.qrPending || 'Scan the QR code');
-			} else if (willResetSession || switchingMode) {
+			} else if (switchingMode) {
+				// Asked for a code and none came: nothing was linked, so nothing is "syncing".
+				toast.error(t.qrNotReady);
+			} else if (willResetSession) {
 				toast.success(t.connectStillSyncing || t.syncingPhone);
 			}
 		} catch (error) {
