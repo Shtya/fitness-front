@@ -1,9 +1,9 @@
 'use client';
 
 /*
- * Habits: a 14-day tracker for the things you do every day (Quran, remembrance, English…).
+ * Habits: a week-by-week tracker for the things you do every day (Quran, remembrance, English…).
  * One row per habit, one box per day; today's column is lit up. Each habit keeps its streak
- * and how often you kept it. Motivation cards sit on top.
+ * and how often you kept it. The table shows one week (Saturday to Friday) and moves on by itself.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -27,7 +27,6 @@ import {
 	PinOff,
 	Play,
 	Plus,
-	Target,
 	SkipForward,
 	Sparkles,
 	Trash2,
@@ -35,14 +34,12 @@ import {
 	X,
 } from 'lucide-react';
 import {
-	CARD_TONES,
 	HABIT_COLORS,
 	HABIT_ICONS,
 	activeHabits,
 	adherence,
 	addDays,
 	bestStreak,
-	cardOfDay,
 	clearDay,
 	dayState,
 	habitFromTicket,
@@ -50,7 +47,6 @@ import {
 	newHabit,
 	parseDay,
 	pause,
-	planWindow,
 	progressOn,
 	resume,
 	skipDay,
@@ -59,6 +55,7 @@ import {
 	toggleDay,
 	toggleSub,
 	todaySummary,
+	weekOf,
 	hid,
 } from './habits-model';
 import { useHabits } from './use-habits';
@@ -66,10 +63,6 @@ import { langClass, useTicketFonts } from './tickets-ui';
 import { cardArabicFont, cardLatinFont } from './habit-card-fonts';
 import HabitTimer from './HabitTimer';
 
-/** Four motivation cards fill the row; replace one to add another. */
-const MAX_CARDS = 4;
-const isArabic = text => /[؀-ۿ]/.test(String(text || ''));
-const cardTextClass = text => `hb-card__text ${isArabic(text) ? 'is-ar' : 'is-en'}`;
 import './habits.css';
 import './habits-v2.css';
 import './habits-v3.css';
@@ -84,12 +77,13 @@ export const T = {
 		todayDone: (d, n) => `${d} of ${n} today`,
 		bestStreak: 'Best streak now',
 		days: n => (n === 1 ? '1 day' : `${n} days`),
-		thisPlan: 'These 14 days',
+		thisWeek: 'This week',
+		thatWeek: 'That week',
 		dayDone: 'Each day',
 		emptyTitle: 'Build habits that stick',
-		emptyPoints: ['A box for every day of the next 2 weeks', 'Streaks that grow as you keep going', 'Skip or pause without losing your chain'],
-		prev: 'Previous 2 weeks',
-		next: 'Next 2 weeks',
+		emptyPoints: ['A box for every day of the week', 'Streaks that grow as you keep going', 'Skip or pause without losing your chain'],
+		prev: 'Previous week',
+		next: 'Next week',
 		backToday: 'Today',
 		empty: 'Track the things you do every day — Quran, remembrance, 15 minutes of English…',
 		importTickets: n => `Start from your ${n} daily tickets`,
@@ -148,11 +142,6 @@ export const T = {
 		create: 'Add habit',
 		cancel: 'Cancel',
 		weekdaysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-		// cards
-		cards: 'Keep going',
-		addCard: 'Add a motivation card',
-		cardPh: 'Write something that keeps you going…',
-		cardOfDay: 'For today',
 	},
 	ar: {
 		habit: 'العادة',
@@ -162,12 +151,13 @@ export const T = {
 		todayDone: (d, n) => `${d} من ${n} النهارده`,
 		bestStreak: 'أطول سلسلة حالياً',
 		days: n => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`),
-		thisPlan: 'الـ ١٤ يوم دول',
+		thisWeek: 'الأسبوع ده',
+		thatWeek: 'الأسبوع المعروض',
 		dayDone: 'كل يوم',
 		emptyTitle: 'ابني عادات بتفضل معاك',
-		emptyPoints: ['مربع لكل يوم في الأسبوعين الجايين', 'سلسلة بتكبر كل ما تكمّل', 'تخطّى أو وقّف من غير ما سلسلتك تتقطع'],
-		prev: 'الأسبوعين اللي فاتوا',
-		next: 'الأسبوعين الجايين',
+		emptyPoints: ['مربع لكل يوم في الأسبوع', 'سلسلة بتكبر كل ما تكمّل', 'تخطّى أو وقّف من غير ما سلسلتك تتقطع'],
+		prev: 'الأسبوع اللي فات',
+		next: 'الأسبوع الجاي',
 		backToday: 'النهارده',
 		empty: 'تابع الحاجات اللي بتعملها كل يوم — القرآن، الأذكار، ١٥ دقيقة إنجليزي…',
 		importTickets: n => `ابدأ من تذاكرك اليومية (${n})`,
@@ -225,10 +215,6 @@ export const T = {
 		create: 'إضافة العادة',
 		cancel: 'إلغاء',
 		weekdaysShort: ['حد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت'],
-		cards: 'كمّل',
-		addCard: 'ضيف كارت تحفيز',
-		cardPh: 'اكتب جملة تشجعك تكمّل…',
-		cardOfDay: 'كارت النهارده',
 	},
 };
 
@@ -458,97 +444,6 @@ export function HabitDialog({ t, ar, habit, draft, today, onSave, onClose }) {
 	);
 }
 
-/* ───────── motivation cards ───────── */
-
-function Cards({ t, cards, today, onSave, onRemove }) {
-	const [editing, setEditing] = useState(null); // card id or 'new'
-	const [draft, setDraft] = useState('');
-	const daily = cardOfDay(cards, today);
-	const start = (id, text) => {
-		setEditing(id);
-		setDraft(text);
-	};
-	const commit = card => {
-		const text = draft.trim();
-		if (text) onSave({ ...(card || {}), text, tone: card?.tone || CARD_TONES[cards.length % CARD_TONES.length] });
-		else if (card) onRemove(card.id);
-		setEditing(null);
-	};
-	return (
-		<div className="hb-cards" aria-label={t.cards}>
-			{cards.slice(0, MAX_CARDS).map((card, i) => (
-				<article key={card.id} className={`hb-card tone-${card.tone}${i === daily ? ' is-daily' : ''}`}>
-					{i === daily ? (
-						<span className="hb-card__tag">
-							<Target size={13} strokeWidth={2.4} aria-hidden />
-							{t.cardOfDay}
-						</span>
-					) : null}
-					<span className="hb-card__q" aria-hidden>
-						”
-					</span>
-					{editing === card.id ? (
-						<textarea
-							autoFocus
-							dir="auto"
-							className={cardTextClass(draft)}
-							value={draft}
-							maxLength={280}
-							onChange={e => setDraft(e.target.value)}
-							onBlur={() => commit(card)}
-							onKeyDown={e => {
-								if (e.key === 'Enter' && !e.shiftKey) {
-									e.preventDefault();
-									commit(card);
-								}
-								if (e.key === 'Escape') setEditing(null);
-							}}
-						/>
-					) : (
-						<p dir="auto" className={cardTextClass(card.text)} onDoubleClick={() => start(card.id, card.text)}>
-							{card.text}
-						</p>
-					)}
-					<div className="hb-card__tools">
-						<button type="button" className="hb-iconbtn" onClick={() => start(card.id, card.text)} aria-label={t.edit}>
-							<Pencil size={13} />
-						</button>
-						<button type="button" className="hb-iconbtn" onClick={() => onRemove(card.id)} aria-label={t.delete}>
-							<Trash2 size={13} />
-						</button>
-					</div>
-				</article>
-			))}
-			{cards.length >= MAX_CARDS ? null : editing === 'new' ? (
-				<article className={`hb-card tone-${CARD_TONES[cards.length % CARD_TONES.length]}`}>
-					<textarea
-						autoFocus
-						dir="auto"
-						className={cardTextClass(draft)}
-						value={draft}
-						maxLength={280}
-						placeholder={t.cardPh}
-						onChange={e => setDraft(e.target.value)}
-						onBlur={() => commit(null)}
-						onKeyDown={e => {
-							if (e.key === 'Enter' && !e.shiftKey) {
-								e.preventDefault();
-								commit(null);
-							}
-							if (e.key === 'Escape') setEditing(null);
-						}}
-					/>
-				</article>
-			) : (
-				<button type="button" className="hb-card hb-card--add" onClick={() => start('new', '')}>
-					<Plus size={18} aria-hidden />
-					<span>{t.addCard}</span>
-				</button>
-			)}
-		</div>
-	);
-}
-
 /* ───────── one day box ───────── */
 
 function DayBox({ h, day, today, t, onToggle, onOpen }) {
@@ -612,7 +507,8 @@ export default function HabitsTracker({ ar, tickets = [] }) {
 	const store = useHabits();
 	useTicketFonts();
 	const { today } = store;
-	const [focusDay, setFocusDay] = useState(today);
+	const [pickedDay, setFocusDay] = useState(null); // a day in another week; null follows today, so a new week opens by itself
+	const focusDay = pickedDay || today;
 	const [dialog, setDialog] = useState(null); // { habit? }
 	const [menu, setMenu] = useState(null); // { id, anchor }
 	const [rangeOpen, setRangeOpen] = useState(null); // anchor of the calendar button
@@ -627,7 +523,7 @@ export default function HabitsTracker({ ar, tickets = [] }) {
 	const [fresh, setFresh] = useState(null); // "id|day" just checked
 	const bodyRef = useRef(null);
 
-	const days = useMemo(() => planWindow(store.planStart, focusDay), [store.planStart, focusDay]);
+	const days = useMemo(() => weekOf(focusDay), [focusDay]);
 	const list = useMemo(() => activeHabits(store.habits), [store.habits]);
 	const archived = useMemo(() => store.habits.filter(h => h.archived && !h.deletedAt), [store.habits]);
 	const shown = drag ? drag.order.map(id => list.find(h => h.id === id)).filter(Boolean) : list;
@@ -744,10 +640,6 @@ export default function HabitsTracker({ ar, tickets = [] }) {
 
 	return (
 		<div className={`hb ${cardArabicFont.variable} ${cardLatinFont.variable}`} dir={ar ? 'rtl' : 'ltr'}>
-			<div className="hb-top">
-				<Cards t={t} cards={store.cards} today={today} onSave={store.saveCard} onRemove={store.removeCard} />
-			</div>
-
 			{/* calendar + new habit: up next to the Habits / Wall switch when that corner exists */}
 			{toolsSlot ? createPortal(tools, toolsSlot) : <div className="hb-bar">{tools}</div>}
 			{rangeOpen ? (
@@ -761,7 +653,7 @@ export default function HabitsTracker({ ar, tickets = [] }) {
 							<ChevronRight size={18} className="hb-flip" />
 						</button>
 					</div>
-					<button type="button" className="hb-btn is-small" disabled={days.includes(today)} onClick={() => setFocusDay(today)}>
+					<button type="button" className="hb-btn is-small" disabled={days.includes(today)} onClick={() => setFocusDay(null)}>
 						<CalendarDays size={14} aria-hidden />
 						{t.backToday}
 					</button>
@@ -819,7 +711,7 @@ export default function HabitsTracker({ ar, tickets = [] }) {
 										<span className="hb-corner__txt">
 											<b>{t.todayDone(sum.done, sum.planned)}</b>
 											<small>
-												{t.thisPlan}: {windowPct == null ? '—' : `${windowPct}%`}
+												{days.includes(today) ? t.thisWeek : t.thatWeek}: {windowPct == null ? '—' : `${windowPct}%`}
 											</small>
 										</span>
 									</div>

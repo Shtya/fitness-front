@@ -10,7 +10,6 @@ import {
 	mergeById,
 	newHabit,
 	pause,
-	planWindow,
 	resume,
 	skipDay,
 	snooze,
@@ -18,17 +17,19 @@ import {
 	toggleDay,
 	toggleSub,
 	todaySummary,
+	weekOf,
 } from './habits-model.js';
 
 const T = '2026-11-24'; // Tuesday
 
-test('plan window: 14 days from the plan start, moving in blocks', () => {
-	const w = planWindow('2026-11-24', '2026-11-24');
-	assert.equal(w.length, 14);
-	assert.equal(w[0], '2026-11-24');
-	assert.equal(w[13], '2026-12-07');
-	assert.equal(planWindow('2026-11-24', '2026-12-09')[0], '2026-12-08');
-	assert.equal(planWindow('2026-11-24', '2026-11-20')[0], '2026-11-10');
+test('week: Saturday to Friday, then the next one', () => {
+	const w = weekOf('2026-12-27'); // Sunday
+	assert.equal(w.length, 7);
+	assert.equal(w[0], '2026-12-26');
+	assert.equal(w[6], '2027-01-01');
+	assert.deepEqual(weekOf('2026-12-26'), w);
+	assert.deepEqual(weekOf('2027-01-01'), w);
+	assert.equal(weekOf('2027-01-02')[0], '2027-01-02');
 });
 
 test('schedules: daily, weekdays, every N days, start and end', () => {

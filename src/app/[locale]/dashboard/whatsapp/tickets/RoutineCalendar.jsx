@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, CalendarDays, Check, ChevronRight, X } from 'lucide-react';
-import { activeHabits, addDays, dayState, fmtTime, normalizeRemind, parseDay, weekday } from './habits-model';
+import { activeHabits, addDays, dayState, fmtTime, normalizeRemind, parseDay, weekStartOf } from './habits-model';
 import { useEscape } from './RoutineOptions';
 
 const SPAN = 35; // days shown from today
@@ -53,9 +53,6 @@ export function dueOn(items, day, today) {
 		.filter(x => x.s !== 'off' && x.s !== 'rest')
 		.sort((a, b) => (timeOf(a.h) || '99').localeCompare(timeOf(b.h) || '99'));
 }
-
-/** Weeks start on Saturday (in both languages). */
-export const weekStartOf = day => addDays(day, -((weekday(day) - 6 + 7) % 7));
 
 export function RoutineCalendar({ ar, items, today, initialDay, onEdit, onClose }) {
 	const t = C[ar ? 'ar' : 'en'];

@@ -18,7 +18,6 @@
 
 export const HABIT_COLORS = ['green', 'teal', 'blue', 'violet', 'rose', 'amber', 'slate'];
 export const HABIT_ICONS = ['📖', '🤲', '🕌', '🧠', '🇬🇧', '🎧', '💻', '🏃', '💧', '🥗', '😴', '✍️', '📚', '🧘', '💪', '🎯', '⭐', '🌱'];
-export const PLAN_DAYS = 14;
 
 /* ───── days ───── */
 
@@ -36,11 +35,13 @@ export const addDays = (key, n) => {
 export const daysBetween = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 86_400_000);
 export const weekday = key => parseDay(key).getDay();
 
-/** The 14 days of the plan window that contains `day` (windows run from `planStart`). */
-export function planWindow(planStart, day, size = PLAN_DAYS) {
-	const offset = Math.floor(daysBetween(planStart, day) / size) * size;
-	const first = addDays(planStart, offset);
-	return Array.from({ length: size }, (_, i) => addDays(first, i));
+/** Weeks start on Saturday (in both languages). */
+export const weekStartOf = day => addDays(day, -((weekday(day) - 6 + 7) % 7));
+
+/** The 7 days of the week that contains `day`, Saturday to Friday. */
+export function weekOf(day) {
+	const first = weekStartOf(day);
+	return Array.from({ length: 7 }, (_, i) => addDays(first, i));
 }
 
 export const hid = (p = 'h') => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;

@@ -2120,3 +2120,20 @@ html body .tk-board.is-habits .hb-box:not(#hb-a) svg {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
+
+/* ═══════════════ One week, centred ═══════════════
+   Seven day columns need less room than the board has: the names take more of it, and the table
+   stops growing and stays in the middle. */
+.tk-board.is-habits .hb-grid:not(#hb-a) {
+	--hb-name-w: clamp(250px, 42cqw, 380px);
+}
+html body .tk-board.is-habits .hb-gridwrap:not(#hb-a):not(#hb-b) {
+	inline-size: 100%;
+	max-inline-size: 900px;
+	margin-inline: auto;
+}
+@container hb (max-width: 640px) {
+	.tk-board.is-habits .hb-grid:not(#hb-a) {
+		--hb-name-w: clamp(150px, 42cqw, 250px);
+	}
+}

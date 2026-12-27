@@ -29,6 +29,10 @@ import { EmptyState, useRoomLang } from '@/components/ai-reading/room/RoomUI';
 
 const GLOBAL_FOLDER_ID = '__global__';
 
+/** A folder row's small action; two of them stack inside one row. */
+const FOLDER_ACTION =
+	'grid h-[19px] w-7 place-items-center rounded-md text-[var(--rr-ink-3)] transition-colors hover:bg-[var(--rr-sunken)] hover:text-[var(--rr-ink)] [@media(hover:none)]:h-9 [@media(hover:none)]:w-9';
+
 function blankForm(folderId = null) {
 	return { id: '', title: '', body: '', folderId };
 }
@@ -348,7 +352,7 @@ export default function PromptsPanel({ compactHeader = false } = {}) {
 										</form>
 									) : (
 										<div
-											className={`flex items-center gap-1 rounded-xl px-1 py-0.5 ${
+											className={`relative flex items-center gap-1 rounded-xl px-1 py-0.5 ${
 												active ? 'bg-[color-mix(in_srgb,var(--rr-accent)_12%,transparent)]' : ''
 											}`}
 										>
@@ -360,15 +364,17 @@ export default function PromptsPanel({ compactHeader = false } = {}) {
 											>
 												<span className="min-w-0 flex-1 truncate">{folder.name}</span>
 												<span
-													className="rounded-full px-2 text-[11px] leading-5"
+													className="rounded-full px-2 text-[11px] leading-5 transition-opacity group-hover:opacity-0 group-has-[:focus-visible]:opacity-0"
 													style={{ background: 'var(--rr-sunken)', color: 'var(--rr-ink-3)' }}
 												>
 													{folderCounts[folder.id] || 0}
 												</span>
 											</button>
+											{/* rename over delete, in the count's place, only on the hovered row; touch keeps them beside the name */}
+											<div className="absolute inset-y-0 end-1.5 flex flex-col justify-center opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:flex-row [@media(hover:none)]:opacity-100">
 											<button
 												type="button"
-												className="rr-icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
+												className={FOLDER_ACTION}
 												onClick={() => startRenameFolder(folder)}
 												aria-label={L('إعادة تسمية', 'Rename')}
 												title={L('إعادة تسمية', 'Rename')}
@@ -377,13 +383,14 @@ export default function PromptsPanel({ compactHeader = false } = {}) {
 											</button>
 											<button
 												type="button"
-												className="rr-icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
+												className={`${FOLDER_ACTION} hover:!text-red-600`}
 												onClick={() => removeFolder(folder)}
 												aria-label={L('حذف المجلد', 'Delete folder')}
 												title={L('حذف المجلد', 'Delete folder')}
 											>
 												<Trash2 size={13} />
 											</button>
+											</div>
 										</div>
 									)}
 								</li>
