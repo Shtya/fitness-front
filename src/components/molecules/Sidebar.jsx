@@ -22,6 +22,7 @@ import {
 	WHATSAPP_UNREAD_EVENT,
 	META_WHATSAPP_UNREAD_EVENT,
 } from '@/lib/outreach-unread';
+import { announceMetaWhatsAppMessage, unlockMetaWhatsAppSound } from '@/lib/meta-whatsapp-sound';
 import { createVisiblePoller } from '@/lib/visible-poll';
 import { syncAppBadge } from '@/lib/app-badge';
 import { applyPageAccessToSections, hasPersonalWorkouts } from '@/lib/nav-access';
@@ -688,6 +689,8 @@ export function useUnreadWhatsApp(pollMs = 120000) {
 
 export function useUnreadMetaWhatsApp(pollMs = 120000) {
   const [total, setTotal] = useState(0);
+  const seenRef = useRef({ at: 0, unread: 0 });
+  useEffect(() => unlockMetaWhatsAppSound(), []);
   const load = useCallback(async () => {
     try {
       const res = await api.get('/meta-whatsapp/conversations/counts', {
@@ -698,6 +701,9 @@ export function useUnreadMetaWhatsApp(pollMs = 120000) {
       const next =
         Number.isFinite(messages) && messages > 0 ? messages : Number(data.unread || 0) || 0;
       setTotal(prev => (prev === next ? prev : next));
+      const seen = seenRef.current;
+      seenRef.current = { at: Date.now(), unread: next };
+      if (seen.at && next > seen.unread) void announceMetaWhatsAppMessage(seen.at);
     } catch {
       /* keep last known count */
     }
