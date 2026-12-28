@@ -279,7 +279,7 @@ function AvatarButton({ user, onOpen, onSignOut }) {
 
 const SECTIONS = [
 	["video", "video"],
-	["week", "week-section"],
+	["week", "steps-section"],
 	["app", "app-section"],
 	["pricing", "pricing-section"],
 	["faqs", "faqs-section"],

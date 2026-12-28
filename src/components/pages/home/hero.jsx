@@ -138,7 +138,7 @@ export default function Hero() {
 						<a href="#contact-section" className="hm-btn">
 							{t("cta")}
 						</a>
-						<a href="#week-section" className="hm-textlink">
+						<a href="#steps-section" className="hm-textlink">
 							{t("hero.more")}
 						</a>
 					</div>

@@ -1,9 +1,8 @@
 /**
  * So7baFit landing page: "Fridays are off".
  *
- * The page is a coach's week. The hero clears Friday, the middle walks Saturday to
- * Thursday (one job each), Friday is left empty, then the client app, prices and the
- * demo form. One call to action everywhere: book a demo (#contact-section).
+ * The hero clears Friday, the middle follows one client through the system on its real
+ * screens, Friday is left empty, then the client app, prices and the demo form. One call to action everywhere: book a demo (#contact-section).
  * Copy lives in messages/{ar,en}.json under home.page.
  */
 import { useLocale } from "next-intl";
@@ -12,7 +11,7 @@ import Navbar from "@/components/pages/home/Navbar";
 import Hero from "@/components/pages/home/hero";
 import Film from "@/components/pages/home/Film";
 import Where from "@/components/pages/home/Where";
-import Week from "@/components/pages/home/Week";
+import Steps from "@/components/pages/home/Steps";
 import YourApp from "@/components/pages/home/YourApp";
 import Pricing from "@/components/pages/home/Pricing";
 import Faqs from "@/components/pages/home/Faqs";
@@ -41,7 +40,7 @@ export default function Page() {
 				<Hero />
 				<Film />
 				<Where />
-				<Week />
+				<Steps />
 				<YourApp />
 				<Pricing />
 				<Faqs />

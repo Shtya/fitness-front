@@ -47,7 +47,7 @@ const EXERCISES = [
 ].map(([file, kg, reps, sets]) => ({ src: `/uploads/exercises/${file}.png`, kg, reps, sets }));
 const TABS = [Dumbbell, MessageCircle, Menu, CalendarDays, UtensilsCrossed];
 
-function Frame({ className = "", light = false, children }) {
+export function Frame({ className = "", light = false, children }) {
 	return (
 		<div className={`hm-phone ${readex.variable}`}>
 			<div className={`hm-phone__screen ${className}`}>
