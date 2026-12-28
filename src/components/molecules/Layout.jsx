@@ -332,7 +332,7 @@ export default function Layout({ children }) {
 		pathname.startsWith('/d/');
 	const isWhatsAppRoute = pathname.includes('/dashboard/whatsapp');
 	/** Workspaces that fill the content area and bring their own margins */
-	const isWorkspaceRoute = pathname.includes('/dashboard/meta-whatsapp') || pathname.includes('/dashboard/fitness-leads');
+	const isWorkspaceRoute = pathname.includes('/dashboard/meta-whatsapp') || pathname.includes('/dashboard/fitness-leads') || pathname.includes('/super-admin/places');
 	const isChatRoute = pathname.includes('/dashboard/chat');
 	const isAiFreeRoute = pathname.includes('/dashboard/ai-free');
 	const isAiContentStudioRoute = pathname.includes('/dashboard/ai-content-studio');

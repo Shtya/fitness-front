@@ -515,7 +515,8 @@
 			"contentStudio": "Content Studio",
 			"siteInspector": "Website Inspector",
 			"pageAccess": "Page Access",
-			"documentEditor": "Document Editor"
+			"documentEditor": "Document Editor",
+			"places": "My Map"
 		},
 		"descriptions": {
 			"aiStudio": "AI-powered tools and smart automation to accelerate your workflow",
@@ -571,7 +572,8 @@
 			"marketing": "From idea to running campaigns: plan, content, ads and results, step by step",
 			"contentStudio": "From idea to published video: sources, scripts, voice, video and posting",
 			"siteInspector": "Reverse-engineer any public website: stack, design system, components and extractable code",
-			"documentEditor_super": "Smart full-screen workspace for reading and editing structured documents"
+			"documentEditor_super": "Smart full-screen workspace for reading and editing structured documents",
+			"places_super": "Your saved places, today’s trip and how far is left"
 		},
 		"groups": {
 			"ai": "AI Tools",
