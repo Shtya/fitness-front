@@ -33,7 +33,8 @@ function Was({ amount, label }) {
 export default function Pricing() {
 	const t = useTranslations("home.page.price");
 	const page = useTranslations("home.page");
-	const [count, setCount] = useState(22);
+	/* Opens on a full Starter plan: the lowest price, and the lowest cost per client. */
+	const [count, setCount] = useState(PLANS[0].clients);
 	const [cycle, setCycle] = useState("month");
 
 	const now = plan => (plan.offer || plan.price)[cycle];
@@ -77,7 +78,7 @@ export default function Pricing() {
 						<p className="hm-price__sum">
 							<b>{money(shownPrice)}</b> {fit.offer ? <Was amount={usual(fit)} label={t("insteadOf")} /> : null} {t("currency")} {t("perMonth")}
 						</p>
-						<p>{t("perClient", { amount: money(monthly(fit) / count) })}</p>
+						<p className="hm-price__each">{t("perClient", { amount: money(monthly(fit) / count) })}</p>
 						<p className="hm-small">
 							{fit.offer
 								? t(`offerBilled.${cycle}`, { total: money(total), after: money(fit.price[cycle]) })
@@ -103,11 +104,12 @@ export default function Pricing() {
 				<div className="hm-plans" style={{ "--fit": PLANS.indexOf(fit) }}>
 					{PLANS.map(plan => (
 						<article key={plan.id} className={plan === fit ? "is-fit" : undefined}>
-							<h3>{plan.name}</h3>
+							<h3>
+								{plan.name} {plan.offer ? <span className="hm-offer">{t(`offer.${cycle}`)}</span> : null}
+							</h3>
 							<p className="hm-plans__cap">{t("upTo", { count: plan.clients })}</p>
 							<p className="hm-plans__price">
 								<b>{money(monthly(plan))}</b> {plan.offer ? <Was amount={usual(plan)} label={t("insteadOf")} /> : null} {t("currency")} {t("perMonth")}
-								{plan.offer ? <span className="hm-offer">{t(`offer.${cycle}`)}</span> : null}
 							</p>
 							<ul>
 								{t.raw(`plans.${plan.id}`).map(feature => (
