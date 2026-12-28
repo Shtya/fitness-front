@@ -250,4 +250,7 @@
 	}
 }
 @media (orientation: landscape) and (max-height: 500px) {
-	.hm-player 
+	.hm-player ol {
+		display: none;
+	}
+}

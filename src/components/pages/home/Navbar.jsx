@@ -327,6 +327,29 @@ export default function Navbar() {
 		};
 	}, []);
 
+	// A shared link (/ar#video): fonts and the hero change the page's height after the browser
+	// has picked its spot, so keep the section in place until things settle or the visitor moves.
+	useEffect(() => {
+		const target = SECTIONS.some(([, id]) => `#${id}` === window.location.hash) && document.getElementById(window.location.hash.slice(1));
+		if (!target) return undefined;
+		const align = () => target.scrollIntoView({ behavior: "instant", block: "start" });
+		const observer = new ResizeObserver(align);
+		const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
+		const stop = () => {
+			observer.disconnect();
+			clearTimeout(timer);
+			inputs.forEach(name => window.removeEventListener(name, stop));
+		};
+		const timer = setTimeout(() => {
+			align();
+			stop();
+		}, 3000);
+		align();
+		observer.observe(document.body);
+		inputs.forEach(name => window.addEventListener(name, stop, { passive: true }));
+		return stop;
+	}, []);
+
 	// The open phone menu covers the page: hold the scroll and keep focus out of what is under it.
 	useEffect(() => {
 		if (!menuOpen) return undefined;
