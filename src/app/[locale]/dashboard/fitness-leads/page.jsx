@@ -279,7 +279,9 @@ export default function FitnessLeadsPage() {
 		setStarting(true);
 		setNotice(null);
 		try {
-			const started = await fitnessLeadsApi.startJob(form);
+			// A server that has not been updated yet refuses fields it does not know.
+			const { allCities, ...search } = form;
+			const started = await fitnessLeadsApi.startJob(allCities ? form : search);
 			showJob(started);
 			setSideOpen(false);
 			void loadHistory();
