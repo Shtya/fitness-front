@@ -338,17 +338,20 @@
 /* Pinned while the laptop becomes the phone. Keep in step with SCROLLS in Film.jsx. */
 @media (min-height: 600px) and (prefers-reduced-motion: no-preference) {
 	.hm-film__track {
-		height: calc(270svh - 68px);
+		height: 270svh;
+		margin-top: -40px;
+		scroll-margin-top: 0;
 	}
 	.hm-film__stage {
 		position: sticky;
-		top: 68px;
-		height: calc(100svh - 68px);
+		top: 0;
+		height: 100svh;
+		padding-top: 76px;
 	}
 }
 @media (max-width: 959px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
 	.hm-film__stage {
-		padding-block: 8px 20px;
+		padding-block: 76px 20px;
 	}
 	.hm-film__grid {
 		grid-template-rows: auto minmax(0, 1fr);

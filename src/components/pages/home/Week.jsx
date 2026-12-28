@@ -247,7 +247,7 @@ export default function Week() {
 				gsap.to(panel.firstElementChild, {
 					scale: 0.92,
 					ease: "none",
-					scrollTrigger: { trigger: panels[i + 1], start: "top bottom", end: "top top+=68", scrub: true },
+					scrollTrigger: { trigger: panels[i + 1], start: "top bottom", end: "top top", scrub: true },
 				});
 			});
 		});

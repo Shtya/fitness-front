@@ -94,9 +94,6 @@ div:has(> div > main > #body > .hm) {
 	background: var(--hm-lime);
 	color: #15181e;
 }
-.hm section[id] {
-	scroll-margin-top: 68px;
-}
 .hm :is(a, button, input, select, summary, label):focus-visible,
 .hm label:has(input:focus-visible) > span {
 	outline: 3px solid var(--hm-ink);
@@ -722,12 +719,12 @@ html.hm-wipe::view-transition-new(root) {
 }
 @media (min-width: 960px) {
 	.hm-day__in > .hm-wrap {
-		min-height: max(600px, calc(100svh - 68px));
+		min-height: max(668px, 100svh);
 		grid-template-rows: auto 1fr;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		align-items: center;
 		gap: 0 80px;
-		padding-block: 20px 72px;
+		padding-block: 72px;
 	}
 	.hm-day__tabs {
 		grid-column: 1 / -1;
@@ -746,7 +743,7 @@ html.hm-wipe::view-transition-new(root) {
 @media (min-width: 960px) and (min-height: 680px) {
 	.hm-day {
 		position: sticky;
-		top: 68px;
+		top: 0;
 	}
 	.hm-day__in {
 		border: 0;
@@ -1664,7 +1661,12 @@ html.hm-wipe::view-transition-new(root) {
 	z-index: 50;
 	background: var(--hm-bg);
 	color: var(--nav-ink);
-	transition: background-color 250ms var(--hm-ease);
+	transition: background-color 250ms var(--hm-ease), translate 350ms var(--hm-ease);
+}
+/* Out of the way while scrolling down (Navbar.jsx). It covers what is under it and never moves
+   it, so anything pinned starts at the very top and keeps 68px free for the bar. */
+.hm-nav.is-away:not(:has(:focus-visible, .hm-um-trigger.is-open)) {
+	translate: 0 -101%;
 }
 .hm-nav:is(.is-top, .is-open) {
 	--nav-ink: #fff;

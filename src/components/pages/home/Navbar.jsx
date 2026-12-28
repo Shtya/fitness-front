@@ -292,6 +292,7 @@ export default function Navbar() {
 
 	const headerRef = useRef(null);
 	const [atTop, setAtTop] = useState(true);
+	const [away, setAway] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [activeId, setActiveId] = useState("hero");
 	const [hoverId, setHoverId] = useState(null);
@@ -305,13 +306,27 @@ export default function Navbar() {
 		} catch (_) {}
 	}, []);
 
-	// Blue over the hero's top; --week (0 to 7) fills the day marks under the bar.
+	// Blue over the hero's top; --week (0 to 7) fills the day marks under the bar. The bar steps
+	// away while the visitor scrolls down and is back as soon as they turn up again.
 	useEffect(() => {
 		let frame = 0;
+		let last = window.scrollY;
+		let turn = last;
+		let down = false;
 		const read = () => {
 			frame = 0;
 			const room = document.documentElement.scrollHeight - window.innerHeight;
-			setAtTop(window.scrollY < 24);
+			// Clamped: iPhones report a turn while the page bounces at either end.
+			const y = Math.min(Math.max(window.scrollY, 0), Math.max(room, 0));
+			if (y !== last && y > last !== down) {
+				down = y > last;
+				turn = last;
+			}
+			// A leap in one frame is a shared link or a reload, not scrolling: keep the bar in sight.
+			if (y < 160 || Math.abs(y - last) > window.innerHeight) setAway(false);
+			else if (Math.abs(y - turn) > 10) setAway(down);
+			last = y;
+			setAtTop(y < 24);
 			headerRef.current?.style.setProperty("--week", room > 0 ? ((window.scrollY / room) * 7).toFixed(3) : "0");
 		};
 		const onScroll = () => {
@@ -403,7 +418,7 @@ export default function Navbar() {
 		<MotionConfig reducedMotion="user">
 			<header
 				ref={headerRef}
-				className={`hm-nav${atTop ? " is-top" : ""}${menuOpen ? " is-open" : ""}`}
+				className={`hm-nav${atTop ? " is-top" : ""}${menuOpen ? " is-open" : away ? " is-away" : ""}`}
 				dir={locale === "ar" ? "rtl" : "ltr"}
 			>
 				<a href="#hero-title" className="hm-skip">

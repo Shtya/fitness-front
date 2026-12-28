@@ -5,11 +5,22 @@
  */
 
 .au {
-	--au-night: color-mix(in oklab, var(--color-primary-900, #1e3a8a) 32%, #03040a);
-	--au-night-ink: #f4f6fb;
-	--au-night-muted: rgba(226, 232, 244, 0.68);
-	--au-night-line: rgba(255, 255, 255, 0.1);
-	--au-glow: var(--color-primary-500, #3b82f6);
+	/* The landing page's blue, charcoal and lime. */
+	--au-lit: color-mix(in oklab, var(--color-primary-600, #2563eb) 94%, #000);
+	--au-night: color-mix(in oklab, var(--color-primary-800, #1e40af) 80%, #05070f);
+	--au-knurl: rgb(255 255 255 / 0.035);
+	--au-night-ink: #ffffff;
+	--au-night-muted: rgb(255 255 255 / 0.86);
+	--au-night-line: rgb(255 255 255 / 0.28);
+	--au-lime: #cfe52a;
+	--au-lime-press: #bdd31a;
+	--au-plate-big: #15181e;
+	/* Deeper than the lime on screen: the 3D lighting washes it back up. */
+	--au-plate-small: #a3bd00;
+	/* The plate: where its centre is, and its size. */
+	--au-px: 50%;
+	--au-py: 25%;
+	--au-plate: 620px;
 	--au-paper: #fbfbfd;
 	--au-ink: #12151b;
 	--au-ink-2: #3d4450;
@@ -40,7 +51,32 @@
 	-webkit-font-smoothing: antialiased;
 }
 
+/* A coach's own page keeps to their colour. */
+.au.is-coach {
+	--au-lime: #ffffff;
+	--au-lime-press: #e8ebf0;
+	--au-plate-small: #ffffff;
+}
+
+@media (min-width: 1024px) {
+	.au {
+		--au-px: calc(50% - 248px);
+		--au-py: 58%;
+		--au-plate: clamp(760px, 118vh, 1180px);
+	}
+
+	.au[dir="rtl"] {
+		--au-px: calc(50% + 248px);
+	}
+}
+
 html.dark .au {
+	--au-lit: color-mix(in oklab, var(--color-primary-700, #1d4ed8) 34%, #12151b);
+	--au-night: #0c0e12;
+	--au-knurl: rgb(255 255 255 / 0.022);
+	--au-night-muted: rgb(255 255 255 / 0.74);
+	--au-night-line: rgb(255 255 255 / 0.16);
+	--au-plate-big: var(--color-primary-800, #1e40af);
 	--au-paper: #10141a;
 	--au-ink: #eceef1;
 	--au-ink-2: #c3c8d0;
@@ -54,8 +90,9 @@ html.dark .au {
 }
 
 .au[dir="rtl"] {
-	--au-display: var(--font-arabic), "Tajawal", system-ui, sans-serif;
-	--au-body: var(--font-arabic), "Tajawal", system-ui, sans-serif;
+	/* By name, not by variable: the variable brings a fallback that has Arabic letters of its own. */
+	--au-display: Archivo, var(--font-messiri), system-ui, sans-serif;
+	--au-body: Archivo, var(--font-messiri), system-ui, sans-serif;
 }
 
 /* globals.css sets the font on '[dir] body *'; one :root level keeps ours. */
@@ -68,97 +105,125 @@ html.dark .au {
 	font-family: var(--au-display);
 }
 
+:root .au[dir="rtl"] .au-title {
+	font-family: var(--font-ruqaa), var(--font-messiri), system-ui, sans-serif;
+}
+
 .au *,
 .au *::before,
 .au *::after {
 	box-sizing: border-box;
 }
 
-/* ---------- Atmosphere ---------- */
+/* ---------- The field and the plate ---------- */
 
-.au-mesh,
-.au-grain,
-.au-floor {
+.au-field-bg {
 	position: fixed;
-	inset: 0;
 	z-index: -1;
+	overflow: hidden;
+	background:
+		repeating-linear-gradient(32deg, var(--au-knurl) 0 1px, transparent 1px 9px),
+		repeating-linear-gradient(-32deg, var(--au-knurl) 0 1px, transparent 1px 9px),
+		radial-gradient(circle at var(--au-px) var(--au-py), var(--au-lit), var(--au-night) min(78vmax, 1100px));
+	inset: 0;
 	pointer-events: none;
 }
 
-.au-mesh {
-	overflow: hidden;
-}
-
-.au-mesh span {
+/* Centred on the barbell, whichever side it is on. */
+.au-plate {
 	position: absolute;
-	width: 72vmax;
-	height: 72vmax;
-	border-radius: 50%;
-	will-change: transform;
+	top: var(--au-py);
+	left: var(--au-px);
+	width: var(--au-plate);
+	translate: -50% -50%;
+	animation: au-plate-in 1200ms var(--au-ease) both;
 }
 
-.au-mesh span:nth-child(1) {
-	top: -36vmax;
-	inset-inline-start: -10vmax;
-	opacity: 0.55;
-	background: radial-gradient(closest-side, var(--au-glow), transparent);
-	animation: au-drift-a 24s ease-in-out infinite alternate;
-}
-
-.au-mesh span:nth-child(2) {
-	bottom: -44vmax;
-	inset-inline-end: -24vmax;
-	opacity: 0.32;
-	background: radial-gradient(closest-side, var(--color-secondary-400, #22d3ee), transparent);
-	animation: au-drift-b 29s ease-in-out infinite alternate;
-}
-
-.au-mesh span:nth-child(3) {
-	top: 30%;
-	inset-inline-start: 18%;
-	width: 36vmax;
-	height: 36vmax;
-	opacity: 0.18;
-	background: radial-gradient(closest-side, var(--color-primary-300, #93c5fd), transparent);
-	animation: au-drift-c 21s ease-in-out infinite alternate;
-}
-
-@keyframes au-drift-a {
-	to {
-		transform: translate3d(10vmax, 8vmax, 0) scale(1.1);
+@keyframes au-plate-in {
+	from {
+		opacity: 0;
+		transform: rotate(-50deg) scale(0.8);
 	}
 }
 
-@keyframes au-drift-b {
+.au-plate svg {
+	display: block;
+	overflow: visible;
+	width: 100%;
+	fill: none;
+	stroke: rgb(255 255 255 / 0.2);
+	stroke-linecap: round;
+	transition: transform 900ms var(--au-ease), opacity 700ms var(--au-ease);
+}
+
+.au-plate__turn {
+	transform-origin: 500px 500px;
+	animation: au-turn 140s linear infinite;
+}
+
+.au-plate.is-loading .au-plate__turn {
+	animation-duration: 9s;
+}
+
+@keyframes au-turn {
 	to {
-		transform: translate3d(-12vmax, -8vmax, 0) scale(1.12);
+		transform: rotate(360deg);
 	}
 }
 
-@keyframes au-drift-c {
-	to {
-		transform: translate3d(8vmax, -6vmax, 0) scale(0.9);
+.au-plate .is-face,
+.au-plate .is-dish {
+	fill: rgb(255 255 255 / 0.045);
+	stroke: none;
+}
+
+.au-plate .is-dish {
+	fill: rgb(0 0 0 / 0.1);
+}
+
+.au-plate text {
+	fill: rgb(255 255 255 / 0.13);
+	font-size: 58px;
+	font-stretch: 125%;
+	font-weight: 900;
+	letter-spacing: 0.14em;
+	stroke: none;
+	text-anchor: middle;
+}
+
+.au-plate__track {
+	stroke: rgb(255 255 255 / 0.1);
+	stroke-width: 14;
+}
+
+.au-plate__fill {
+	stroke: var(--au-lime);
+	stroke-dasharray: 100;
+	stroke-width: 14;
+	transform: rotate(-90deg);
+	transform-origin: 500px 500px;
+	transition: stroke-dashoffset 900ms var(--au-ease), stroke 300ms;
+}
+
+/* Fills in the reading direction. */
+.au[dir="rtl"] .au-plate__fill {
+	transform: rotate(-90deg) scaleY(-1);
+}
+
+/* Narrow screens crop the plate, and the readout counts there. */
+@media (max-width: 1023.98px) {
+	:is(.au-plate__track, .au-plate__fill) {
+		display: none;
 	}
 }
 
-.au-grain {
-	opacity: 0.12;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
-	mix-blend-mode: overlay;
+.au-plate.is-error .au-plate__fill {
+	stroke: #ff8a75;
 }
 
-/* Lifting platform: a perspective grid that fades into the night. */
-.au-floor {
-	top: auto;
-	height: 46vh;
-	background-image:
-		linear-gradient(to right, color-mix(in srgb, var(--au-glow) 30%, transparent) 1px, transparent 1px),
-		linear-gradient(to bottom, color-mix(in srgb, var(--au-glow) 30%, transparent) 1px, transparent 1px);
-	background-size: 64px 64px;
-	-webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent 85%);
-	mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent 85%);
-	transform: perspective(520px) rotateX(58deg) scale(2.2);
-	transform-origin: center bottom;
+.au-plate.is-success svg {
+	opacity: 0;
+	transform: scale(1.5);
 }
 
 /* ---------- Frame ---------- */
@@ -312,11 +377,11 @@ html.dark .au {
 }
 
 .au[dir="rtl"] .au-title {
-	font-size: clamp(2.6rem, 7vw, 6rem);
+	font-size: clamp(3.5rem, 8.6vw, 8rem);
 	font-stretch: normal;
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: 0;
-	line-height: 1.15;
+	line-height: 1.3;
 }
 
 @keyframes au-title-in {
@@ -328,7 +393,7 @@ html.dark .au {
 
 	to {
 		opacity: 1;
-		clip-path: inset(-10% -10% -20% -10%);
+		clip-path: inset(-40% -10%);
 		transform: none;
 	}
 }
@@ -375,26 +440,23 @@ html.dark .au {
 	align-items: baseline;
 	gap: 6px;
 	padding: 6px 14px 8px;
-	border: 1px solid var(--au-night-line);
 	border-radius: 14px;
-	background: rgba(0, 0, 0, 0.28);
-	box-shadow: inset 0 0 24px color-mix(in srgb, var(--au-glow) 20%, transparent);
+	background: #15181e;
 }
 
 .au-readout__num {
 	min-width: 2ch;
-	color: color-mix(in srgb, var(--color-primary-300, #93c5fd) 85%, white);
+	color: var(--au-lime);
 	font-size: clamp(2.5rem, 5vw, 3.5rem);
 	font-stretch: 62%;
 	font-weight: 900;
 	font-variant-numeric: tabular-nums;
 	line-height: 1;
 	text-align: end;
-	text-shadow: 0 0 22px color-mix(in srgb, var(--au-glow) 70%, transparent);
 }
 
 .au-readout__unit {
-	color: var(--au-night-muted);
+	color: rgb(255 255 255 / 0.74);
 	font-size: 1rem;
 	font-stretch: 80%;
 	font-weight: 700;
@@ -424,13 +486,12 @@ html.dark .au {
 	width: 22px;
 	height: 6px;
 	border-radius: 3px;
-	background: rgba(255, 255, 255, 0.14);
-	transition: background-color 300ms var(--au-ease), box-shadow 300ms var(--au-ease);
+	background: rgba(255, 255, 255, 0.24);
+	transition: background-color 300ms var(--au-ease);
 }
 
 .au-readout__ticks i.is-on {
-	background: var(--color-primary-400, #60a5fa);
-	box-shadow: 0 0 10px color-mix(in srgb, var(--au-glow) 70%, transparent);
+	background: var(--au-lime);
 }
 
 .au-readout__status {
@@ -442,7 +503,7 @@ html.dark .au {
 }
 
 .au-readout.is-error .au-readout__status {
-	color: #fda29b;
+	color: #ffd9d2;
 }
 
 .au-readout.is-success .au-readout__num {
@@ -476,10 +537,8 @@ html.dark .au {
 	border-radius: 28px;
 	background: var(--au-paper);
 	box-shadow:
-		0 2px 6px rgba(0, 0, 0, 0.18),
-		0 50px 100px -40px rgba(0, 0, 0, 0.85),
 		0 0 0 1px rgba(255, 255, 255, 0.06),
-		0 40px 120px -50px color-mix(in srgb, var(--au-glow) 80%, transparent);
+		0 40px 80px -32px rgba(5, 8, 20, 0.6);
 	color: var(--au-ink);
 }
 
@@ -770,8 +829,12 @@ html.dark .au {
 
 /* Once the bar is loaded, the button takes the accent and invites the lift. */
 .au-submit.is-ready {
+	background: var(--au-lime);
+	color: #15181e;
+}
+
+.au.is-coach .au-submit.is-ready {
 	background: var(--au-accent);
-	box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--au-glow) 90%, transparent);
 	color: #ffffff;
 }
 
@@ -793,9 +856,16 @@ html.dark .au {
 	}
 }
 
-.au-submit:hover:not(:disabled) {
+.au-submit:hover:not(:disabled, .is-ready) {
+	background: color-mix(in srgb, var(--au-ink) 86%, var(--au-paper));
+}
+
+.au-submit.is-ready:hover:not(:disabled) {
+	background: var(--au-lime-press);
+}
+
+.au.is-coach .au-submit.is-ready:hover:not(:disabled) {
 	background: var(--au-accent-strong);
-	color: #ffffff;
 }
 
 .au-submit:active:not(:disabled) {
@@ -821,8 +891,8 @@ html.dark .au {
 .au-spinner {
 	width: 18px;
 	height: 18px;
-	border: 2px solid rgba(255, 255, 255, 0.35);
-	border-top-color: #ffffff;
+	border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+	border-top-color: currentColor;
 	border-radius: 999px;
 	animation: au-spin 700ms linear infinite;
 }
@@ -856,12 +926,17 @@ html.dark .au {
 
 /* Focus rings: light on the night, accent on the card. */
 .au :focus-visible {
-	outline: 2px solid var(--color-primary-300, #93c5fd);
+	outline: 2px solid #ffffff;
 	outline-offset: 3px;
 }
 
 .au-card :focus-visible {
 	outline-color: var(--au-accent);
+}
+
+/* The field around it already shows the ring. */
+.au-card .au-input input:focus-visible {
+	outline: none;
 }
 
 @keyframes au-fade {
@@ -903,7 +978,7 @@ html.dark .au {
 
 	.au-readout {
 		gap: 12px;
-		margin-top: -14px;
+		margin-top: 0;
 	}
 
 	.au-readout__weight {
@@ -916,11 +991,6 @@ html.dark .au {
 
 	.au-readout__status {
 		font-size: 0.875rem;
-	}
-
-	/* The perspective floor shows its edges at phone aspect ratios. */
-	.au-floor {
-		display: none;
 	}
 }
 
@@ -986,6 +1056,7 @@ html.dark .au {
 		min-height: 0;
 		flex: 1 1 auto;
 		flex-direction: column;
+		align-items: stretch;
 		gap: 12px;
 		padding-top: 10px;
 	}
@@ -1012,7 +1083,10 @@ html.dark .au {
 	}
 
 	.au-side {
+		width: 100%;
+		max-width: 480px;
 		flex: none;
+		align-self: center;
 		gap: 6px;
 	}
 
@@ -1098,6 +1172,32 @@ html.dark .au {
 	.au-title,
 	.au[dir="rtl"] .au-title {
 		font-size: 1.75rem;
+	}
+}
+
+/* Phones on their side cannot hold the form: the page scrolls. */
+@media (max-width: 1023.98px) and (max-height: 480px) {
+	.au-frame {
+		height: auto;
+	}
+
+	.au-main,
+	.au-scene {
+		flex: none;
+	}
+}
+
+@media (min-width: 1024px) and (max-height: 740px) {
+	.au-frame {
+		padding-block: 20px 16px;
+	}
+
+	.au-card {
+		padding-block: 28px 24px;
+	}
+
+	.au-card__head {
+		margin-bottom: 18px;
 	}
 }
 

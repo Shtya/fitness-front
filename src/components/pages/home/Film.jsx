@@ -32,7 +32,6 @@ const FILMS = [
 		starts: [0, 14.8, 45.9, 88.6, 114.8, 140.1, 172.7],
 	},
 ];
-const NAV = 68;
 // Keep in step with the same query in film.css: elsewhere the names are plain buttons.
 const SCROLLS = "(min-height: 600px) and (prefers-reduced-motion: no-preference)";
 
@@ -132,7 +131,7 @@ export default function Film() {
 		const now = { p: 0, e: 1 };
 		let frame = 0;
 		const target = () => {
-			const top = track.current.getBoundingClientRect().top - NAV;
+			const top = track.current.getBoundingClientRect().top;
 			const travel = track.current.offsetHeight - stage.current.offsetHeight;
 			const q = clamp((-top / travel - 0.25) / 0.5);
 			return { p: q * q * (3 - 2 * q), e: clamp(1.1 - top / (window.innerHeight * 0.7)) };
@@ -199,7 +198,7 @@ export default function Film() {
 			setSide(i);
 			return;
 		}
-		const top = track.current.getBoundingClientRect().top + window.scrollY - NAV;
+		const top = track.current.getBoundingClientRect().top + window.scrollY;
 		const travel = track.current.offsetHeight - stage.current.offsetHeight;
 		window.scrollTo({ top: top + travel * (i ? 0.85 : 0), behavior: "smooth" });
 	};
