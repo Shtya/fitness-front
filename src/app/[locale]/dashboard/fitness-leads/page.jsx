@@ -16,6 +16,7 @@ import {
 	LayoutTemplate,
 	LoaderCircle,
 	MessageCircle,
+	Play,
 	Radar,
 	Search,
 	X,
@@ -62,6 +63,7 @@ export default function FitnessLeadsPage() {
 	const [starting, setStarting] = useState(false);
 	const [finalizing, setFinalizing] = useState(false);
 	const [stopping, setStopping] = useState(false);
+	const [resuming, setResuming] = useState(false);
 	const [offline, setOffline] = useState(false);
 	const [notice, setNotice] = useState(null); // { text, bad }
 
@@ -309,6 +311,26 @@ export default function FitnessLeadsPage() {
 		}
 	}
 
+	async function resumeSearch() {
+		if (keyMissing) {
+			setKeysOpen(true);
+			return;
+		}
+		const id = job.jobId;
+		setResuming(true);
+		try {
+			const next = await fitnessLeadsApi.resumeJob(id);
+			// Another search may have been opened meanwhile.
+			if (jobIdRef.current === id) setJob(next);
+			setNotice({ text: t.resumed });
+			void loadHistory();
+		} catch (err) {
+			fail(err);
+		} finally {
+			setResuming(false);
+		}
+	}
+
 	async function finalizePartial() {
 		setFinalizing(true);
 		try {
@@ -394,8 +416,11 @@ export default function FitnessLeadsPage() {
 	const csvName = `lead-scout-${job?.countryKey || form.countryKey}.csv`;
 	const jobTitle = (job?.categories || []).slice(0, 3).join(t.comma);
 	const jobMore = (job?.categories?.length || 0) - 3;
-	const problem = offline ? t.offline : job?.status === 'failed' ? job.errorMessage || t.error : '';
-	const partial = job?.status === 'done' && job.errorMessage;
+	// The server writes this one itself, in English, when a search went silent.
+	const why = /interrupt/i.test(job?.errorMessage || '') ? t.interrupted : job?.errorMessage;
+	const problem = offline ? t.offline : job?.status === 'failed' ? why || t.error : '';
+	const canResume = Boolean(job?.canResume) && !offline;
+	const partial = job?.status === 'done' && (why || (canResume && t.pausedByUser));
 	const failedWithLeads = job?.status === 'failed' && (leads.length || job.leadsCount) > 0;
 
 	return (
@@ -544,6 +569,7 @@ export default function FitnessLeadsPage() {
 							<div className={`ls-alert ${problem ? 'is-bad' : ''}`} role={problem ? 'alert' : undefined}>
 								<CircleAlert />
 								<span dir="auto">{problem || partial}</span>
+								{canResume ? <button type="button" className="ls-btn is-small is-primary" disabled={resuming} onClick={() => void resumeSearch()}>{resuming ? <LoaderCircle className="animate-spin" /> : <Play />}{t.resume}</button> : null}
 								{failedWithLeads && !offline ? <button type="button" className="ls-btn is-small" disabled={finalizing} onClick={() => void finalizePartial()}>{t.finalizePartial}</button> : null}
 							</div>
 						) : null}
