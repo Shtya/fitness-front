@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowRight, Download, OctagonX, PlugZap, Smartphone } from 'lucide-react';
+import { ArrowRight, Download, OctagonX, Smartphone } from 'lucide-react';
 import { saveFile, useAct, useCs } from '../_lib/api';
 import { CATEGORIES, dateTime, PLATFORMS, usd } from '../_lib/constants';
 import { Area, Btn, Confirm, Demo, Field, IconBtn, Input, Load, Note, Panel, Segment, Select, Tag } from '../_components/ui';
+import Keys from '../_flow/Keys';
 import MediaPicker, { Thumb } from '../_components/MediaPicker';
 
 const MORE = [['ideas', 'كل الأفكار والأرشيف'], ['calendar', 'التقويم'], ['results', 'الأداء'], ['sources', 'كل المصادر'], ['media', 'الوسائط'], ['series', 'السلاسل'], ['bank', 'بدايات وأسئلة'], ['launch', 'براند الزيت']];
@@ -54,16 +55,6 @@ function Prompt({ p }) {
 	);
 }
 
-function Services({ list }) {
-	const act = useAct();
-	const [result, setResult] = useState({});
-	return (
-		<Panel title="الخدمات" hint="المفاتيح على السيرفر بس، وعمرها ما بتظهر هنا.">
-			<ul className="divide-y divide-[var(--cs-line)]">{list.map(s => <li key={s.name} className="py-3"><div className="flex flex-wrap items-center gap-2"><b className="min-w-0 flex-1 basis-40 text-sm">{s.label}</b><Tag tone={s.live ? 'ok' : 'gold'}>{s.live ? 'متصلة' : 'تجريبي'}</Tag><Btn small icon={PlugZap} busy={act.isPending && act.variables?.path === `services/${s.name}/test`} onClick={() => act.mutate({ path: `services/${s.name}/test` }, { onSuccess: r => setResult(x => ({ ...x, [s.name]: r })) })}>اختبر</Btn></div><p className="mt-1 text-[13px] leading-6 text-[var(--cs-soft)]">{s.note}{!s.live && s.keyName && <span className="block">المفتاح: {s.keyName.split(" + ").map(k => <code key={k} dir="ltr" className="block text-start text-[12px]">{k}</code>)}</span>}</p>{result[s.name] && <Note tone={result[s.name].ok ? 'ok' : 'warn'} className="mt-2">{result[s.name].message}</Note>}</li>)}</ul>
-		</Panel>
-	);
-}
-
 function Channels({ s }) {
 	const q = useCs('channels', { staleTime: 300_000 });
 	return <Card title="حسابات النشر" hint="أنهي حساب في Buffer لكل منصة." k="publish" value={s.publish}>{(v, set) => <Load q={q} lines={1}>{c => <>{!c.live && <Note tone="gold">Buffer مش متوصل، فدي حسابات تجريبية.</Note>}{Object.entries(PLATFORMS).map(([k, t]) => <Field key={k} label={t}>{id => <Select id={id} value={v.channels[k] || ''} onChange={e => set({ ...v, channels: { ...v.channels, [k]: e.target.value || null } })} options={[['', 'أول حساب متاح'], ...c.channels.filter(x => x.service === k).map(x => [x.id, x.name])]} />}</Field>)}</>}</Load>}</Card>;
@@ -71,7 +62,7 @@ function Channels({ s }) {
 
 const ACTION = {
 	'approval.revoked': 'اتلغت موافقة على', 'backup.json': 'نزّل نسخة البيانات', 'backup.zip': 'نزّل نسخة كاملة', 'emergency.off': 'قفل إيقاف الطوارئ', 'emergency.on': 'شغّل إيقاف الطوارئ',
-	'idea.bulk': 'ضاف قائمة أفكار', 'idea.create': 'ضاف فكرة', 'idea.move': 'نقل مرحلة', 'idea.suggest': 'طلب اقتراحات', 'idea.update': 'عدّل فكرة', 'idea.part2': 'عمل جزء تاني', 'idea.new_hook': 'عمل نسخة ببداية مختلفة', 'job.cancel': 'وقّف مهمة', 'job.retry': 'جرّب تاني',
+	'idea.bulk': 'ضاف قائمة أفكار', 'idea.create': 'ضاف فكرة', 'idea.move': 'نقل مرحلة', 'idea.suggest': 'طلب اقتراحات', 'idea.update': 'عدّل فكرة', 'idea.part2': 'عمل جزء تاني', 'idea.new_hook': 'عمل نسخة ببداية مختلفة', 'idea.own': 'ضاف محتوى من عنده', 'job.cancel': 'وقّف مهمة', 'key.save': 'وصّل خدمة', 'key.remove': 'شال مفتاح', 'post.direct': 'نشر على الحساب', 'queue.order': 'رتّب دور النشر', 'video.replace': 'بدّل الفيديو', 'job.retry': 'جرّب تاني',
 	'media.archive': 'شال ملف من المكتبة', 'media.take': 'حفظ لقطة', 'media.upload': 'رفع ملف', 'metrics.csv': 'رفع أرقام CSV', 'metrics.manual': 'سجّل أرقام', 'occasion.add': 'ضاف مناسبة',
 	'post.cancel': 'لغى ميعاد نشر', 'post.confirmed_missing': 'أكد إن البوست مانزلش', 'post.demo': 'نشر تجريبي', 'post.move': 'غيّر ميعاد', 'post.published_by_hand': 'سجّل إنه نشر بإيده', 'post.pulled_back': 'سحب بوست من Buffer', 'post.schedule': 'جدول نشر', 'post.sent_to_buffer': 'بعت بوست لـBuffer',
 	'prompt.reset': 'رجّع تعليمات الـAI للافتراضي', 'prompt.save': 'عدّل تعليمات الـAI', 'pronunciation.save': 'حفظ نطق كلمة', 'question.add': 'سجّل سؤال', 'question.status': 'غيّر حالة سؤال', 'question.to_idea': 'حوّل سؤال لفكرة', 'report.week': 'عمل تقرير الأسبوع',
@@ -84,9 +75,11 @@ function Log({ open }) {
 	return <Panel title="السجل" hint="مين عمل إيه وإمتى. آخر 100 حركة."><Load q={q}>{l => <ol className="max-h-[32rem] divide-y divide-[var(--cs-line)] overflow-auto">{l.map(a => <li key={a.id} className="flex flex-wrap gap-x-3 py-2 text-[13px] leading-6"><time className="w-32 text-[var(--cs-soft)]">{dateTime(a.created_at)}</time><span className="min-w-0 flex-1 basis-48"><b>{a.actor}</b> {ACTION[a.action] || <span dir="ltr">{a.action}</span>}{a.title && <> <button type="button" className="underline underline-offset-2" onClick={() => open(a.target)}>{a.title}</button></>}</span></li>)}</ol>}</Load></Panel>;
 }
 
+const Stop = ({ s, act, setAsk }) => <Panel title={s.emergency ? 'إيقاف الطوارئ شغال' : 'إيقاف الطوارئ'} hint="بيوقف كل التوليد والنشر الآلي فورًا، وبيسحب من Buffer اللي لسه مانزلش." actions={<Btn kind={s.emergency ? 'main' : 'danger'} icon={OctagonX} busy={act.isPending && act.variables?.path === 'emergency'} onClick={() => (s.emergency ? setAsk({ title: 'ترجّع الشغل؟', text: 'البوستات المعتمدة اللي ميعادها لسه قريب هتكمل نشر.', yes: 'رجّع الشغل', kind: 'main', run: () => act.mutate({ path: 'emergency', body: { on: false }, ok: 'الشغل رجع' }) }) : act.mutate({ path: 'emergency', body: { on: true }, ok: 'كل حاجة وقفت' }))}>{s.emergency ? 'رجّع الشغل' : 'وقّف كل حاجة'}</Btn>} />;
+
 export default function Settings({ open, go, back }) {
 	const q = useCs('settings');
-	const [tab, setTab] = useState('services');
+	const [tab, setTab] = useState('keys');
 	const [ask, setAsk] = useState(null);
 	const act = useAct();
 	const install = () => { const e = window.__so7baInstallPrompt; if (e) e.prompt(); else setAsk({ title: 'ثبّت الاستوديو على الموبايل', text: 'على iPhone: من Safari دوس مشاركة، وبعدها "إضافة إلى الشاشة الرئيسية". على Android: من قايمة Chrome اختار "تثبيت التطبيق". لو ماظهرتش، حدّث الصفحة وانت فاتح الاستوديو.', yes: 'تمام', kind: 'main', run: () => {} }); };
@@ -96,10 +89,10 @@ export default function Settings({ open, go, back }) {
 				const s = d.settings;
 				return (
 					<>
-						<header className="flex items-center gap-1"><IconBtn label="رجوع" icon={ArrowRight} onClick={back} className="-ms-2" /><h2 className="text-xl font-extrabold">الإعدادات</h2></header>
-						<Panel title={s.emergency ? 'إيقاف الطوارئ شغال' : 'إيقاف الطوارئ'} hint="بيوقف كل التوليد والنشر الآلي فورًا، وبيسحب من Buffer اللي لسه مانزلش." actions={<Btn kind={s.emergency ? 'main' : 'danger'} icon={OctagonX} busy={act.isPending && act.variables?.path === 'emergency'} onClick={() => (s.emergency ? setAsk({ title: 'ترجّع الشغل؟', text: 'البوستات المعتمدة اللي ميعادها لسه قريب هتكمل نشر.', yes: 'رجّع الشغل', kind: 'main', run: () => act.mutate({ path: 'emergency', body: { on: false }, ok: 'الشغل رجع' }) }) : act.mutate({ path: 'emergency', body: { on: true }, ok: 'كل حاجة وقفت' }))}>{s.emergency ? 'رجّع الشغل' : 'وقّف كل حاجة'}</Btn>} />
-						<Segment label="قسم الإعدادات" value={tab} onChange={setTab} options={[['services', 'الخدمات'], ['spend', 'الصرف والخطة'], ['brand', 'البراند'], ['prompts', 'تعليمات الـAI'], ['backup', 'النسخ والسجل'], ['more', 'أقسام تانية']]} />
-						{tab === 'services' && <div className="grid items-start gap-4 lg:grid-cols-2"><Services list={d.services} /><Channels s={s} /></div>}
+						<header className="flex items-center gap-1"><IconBtn label="رجوع" icon={ArrowRight} onClick={back} className="-ms-2 lg:hidden" /><h2 className="text-xl font-extrabold">الإعدادات</h2></header>
+						{s.emergency && <Stop s={s} act={act} setAsk={setAsk} />}
+						<Segment label="قسم الإعدادات" value={tab} onChange={setTab} options={[['keys', 'المفاتيح والحسابات'], ['spend', 'الصرف والخطة'], ['brand', 'البراند'], ['prompts', 'تعليمات الـAI'], ['backup', 'النسخ والسجل'], ['more', 'أقسام تانية']]} />
+						{tab === 'keys' && <><Panel title="المفاتيح والحسابات" hint="كل خطوة محتاجة خدمة واحدة. اللي مش متوصل بيشتغل تجريبي، أو بتعمله بإيدك."><Keys /></Panel>{d.services.some(x => x.name === 'publish' && x.live) && <Channels s={s} />}</>}
 						{tab === 'spend' && (
 							<div className="grid items-start gap-4 lg:grid-cols-2">
 								<div className="space-y-4"><Card title="حد الصرف" hint="لما أي حد يخلص، الخدمات المدفوعة بتقف." k="spend" value={s.spend} body={v => ({ dailyUsd: Number(v.dailyUsd), monthlyUsd: Number(v.monthlyUsd) })}>{(v, set) => <div className="grid grid-cols-2 gap-3"><Field label="في اليوم ($)">{id => <Input id={id} type="number" min={0} step="0.5" required value={v.dailyUsd} onChange={e => set({ ...v, dailyUsd: e.target.value })} />}</Field><Field label="في الشهر ($)">{id => <Input id={id} type="number" min={0} step="1" required value={v.monthlyUsd} onChange={e => set({ ...v, monthlyUsd: e.target.value })} />}</Field></div>}</Card>
@@ -118,6 +111,7 @@ export default function Settings({ open, go, back }) {
 						{tab === 'backup' && <>
 							<Panel title="نسخة من بياناتك" hint="السيرفر كمان بيحفظ نسخة لوحده كل يوم."><div className="flex flex-wrap gap-2"><Btn icon={Download} onClick={() => saveFile('export/zip', 'content-studio.zip')}>كل البيانات والملفات (ZIP)</Btn><Btn icon={Download} onClick={() => saveFile('export/json', 'content-studio.json')}>البيانات (JSON)</Btn><Btn icon={Download} onClick={() => saveFile('export/ideas', 'content-studio-ideas.csv')}>الأفكار (CSV)</Btn></div>{d.backups.length > 0 && <p className="mt-3 text-[13px] text-[var(--cs-soft)]">آخر نسخة على السيرفر: {typeof d.backups[0] === 'string' ? d.backups[0] : d.backups[0].name}</p>}</Panel>
 							<Panel title="على الموبايل" actions={<Btn icon={Smartphone} onClick={install}>ثبّت الاستوديو</Btn>} hint="أيقونة بتفتح الاستوديو على طول." />
+							<Stop s={s} act={act} setAsk={setAsk} />
 							<Log open={open} />
 						</>}
 						<Confirm ask={ask} onClose={() => setAsk(null)} />
