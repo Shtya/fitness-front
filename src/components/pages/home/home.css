@@ -2043,6 +2043,11 @@ html.hm-wipe::view-transition-new(root) {
 		display: none;
 	}
 }
+@media (min-width: 1024px) and (max-width: 1199px) {
+	.hm-nav__link {
+		padding-inline: 11px;
+	}
+}
 @media (max-width: 767px) {
 	.hm-nav .hm-nav__login,
 	.hm-nav__cta.is-account {
