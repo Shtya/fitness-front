@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import {
@@ -26,13 +27,15 @@ import FitnessKeysModal from './FitnessKeysModal';
 import LeadDetails from './LeadDetails';
 import LeadHistoryPanel from './LeadHistoryPanel';
 import LeadList, { RunStatus } from './LeadList';
-import LeadMetaBulkModal from './LeadMetaBulkModal';
 import LeadWhatsAppCompose, { buildInstagramUrl, buildMessengerUrl } from './LeadWhatsAppCompose';
 import SearchPanel from './SearchPanel';
 import { COPY } from './lead-copy';
 import { DEFAULT_KEYWORDS, DEFAULT_MAX_PLACES, CHANNELS, EMPTY_FILTERS, apiMessage, canContact, countBy, downloadLeadsCsv, filterLeads, hasPhone, isFiltered, isLiveJob, leadsCursor, mergeLeads, placesText, toCsv } from './lead-utils';
 import { getLeadSendCount, incrementWaSend, loadWaSendCounts, resetWaSend, saveWaSendCounts, sendLevel } from './wa-send-store';
 import './lead-scout.css';
+
+// Brings the WhatsApp message preview with it, so it is only loaded when it is opened.
+const LeadMetaBulkModal = dynamic(() => import('./LeadMetaBulkModal'), { ssr: false });
 
 const POLL_MS = 1600;
 const LEVELS = [0, 1, 2, 3];
@@ -72,6 +75,7 @@ export default function FitnessLeadsPage() {
 	const [keysOpen, setKeysOpen] = useState(false);
 	const [compose, setCompose] = useState(null); // { channel, lead } — no lead means the ticked ones
 	const [bulkScope, setBulkScope] = useState(null); // selected | sheet
+	const closeBulk = useCallback(() => setBulkScope(null), []);
 	const [metaOpening, setMetaOpening] = useState(false);
 
 	const intentRef = useRef(null);
@@ -629,15 +633,16 @@ export default function FitnessLeadsPage() {
 				channel={compose?.channel || 'whatsapp'}
 				onOpenedLead={lead => updateMarks(prev => incrementWaSend(prev, lead))}
 			/>
-			<LeadMetaBulkModal
-				open={Boolean(bulkScope)}
-				onClose={() => setBulkScope(null)}
-				leads={bulkScope === 'sheet' ? leads : checkedLeads}
-				jobId={job?.jobId || null}
-				scope={bulkScope || 'selected'}
-				t={t}
-				isAr={isAr}
-			/>
+			{bulkScope ? (
+				<LeadMetaBulkModal
+					onClose={closeBulk}
+					leads={bulkScope === 'sheet' ? leads : checkedLeads}
+					jobId={job?.jobId || null}
+					scope={bulkScope}
+					t={t}
+					isAr={isAr}
+				/>
+			) : null}
 			<FitnessKeysModal
 				open={keysOpen}
 				onClose={() => setKeysOpen(false)}
