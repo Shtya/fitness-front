@@ -145,7 +145,7 @@ export default function Hero() {
 				</div>
 				<div className="hm-hero__stage" aria-hidden="true" inert>
 					<div ref={tilt} className="hm-tilt">
-						<Phone name={t("app.nameDefault")} />
+						<Phone />
 					</div>
 					<p className="hm-hero__card">
 						<b>{t.raw("hero.card")[1]}</b>

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
 import { COLOR_PALETTES, useTheme } from "@/app/[locale]/theme";
 import Heading from "./Heading";
-import Phone from "./Phone";
+import Phone, { SignInPhone } from "./Phone";
 import { reducedMotion, useTilt } from "./motion";
 
 /** White-label demo: the name and colour picked here re-skin the phone, and the colour the whole page. */
@@ -14,7 +14,8 @@ export default function YourApp() {
 	const t = useTranslations("home.page.app");
 	const { theme, setTheme } = useTheme();
 	const [name, setName] = useState(t("nameDefault"));
-	const tilt = useTilt(12);
+	const shown = name.trim() || t("nameDefault");
+	const tilt = useTilt(7);
 	const palettes = Object.entries(COLOR_PALETTES);
 	const anyOn = Boolean(COLOR_PALETTES[theme]);
 
@@ -81,7 +82,8 @@ export default function YourApp() {
 				</div>
 				<div className="hm-app__stage">
 					<div ref={tilt} className="hm-tilt">
-						<Phone name={name.trim() || t("nameDefault")} />
+						<SignInPhone name={shown} />
+						<Phone name={shown} />
 					</div>
 				</div>
 			</div>

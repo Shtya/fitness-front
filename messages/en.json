@@ -7601,25 +7601,58 @@
 				"text": "Add your name, logo and colours, and the app changes for your clients. Try it: type your name and pick a colour.",
 				"nameLabel": "The name your clients will see",
 				"nameDefault": "Coach Karim",
-				"colorLabel": "Colour",
-				"today": "Today's workout",
-				"exercise": "Back squat",
-				"detail": "4 sets, 90 seconds rest",
-				"head": [
-					"Set",
-					"kg",
-					"Reps"
+				"colorLabel": "Colour"
+			},
+			"phone": {
+				"title": "My Workouts",
+				"subtitle": "Follow your daily plan and log progress easily",
+				"days": [
+					"Sat",
+					"Sun",
+					"Mon",
+					"Tue",
+					"Wed"
 				],
-				"noteFrom": "Note from",
-				"note": "Slow on the way down, back straight.",
+				"exercises": [
+					"Barbell squat",
+					"Leg press",
+					"Leg extension",
+					"Lying leg curl",
+					"Plank"
+				],
+				"set": "Set",
+				"weight": "Weight",
+				"kg": "kg",
+				"reps": "Reps",
+				"done": "Done",
+				"sec": "SEC",
+				"start": "Start",
+				"pause": "Pause",
+				"resume": "Resume",
+				"stop": "Stop the rest timer",
+				"rest": "rest",
+				"tick": "Set {n} done",
+				"less": "Less {what}",
+				"more": "More {what}",
 				"tabs": [
-					"Training",
-					"Food",
+					"Workouts",
 					"Chat",
-					"Report"
+					"Workspace",
+					"Nutrition"
 				],
-				"rest": "Rest",
-				"set": "Mark set {n}"
+				"signIn": {
+					"tagline": "Your personal coach",
+					"step": "Step 2 of 2",
+					"title": "Enter your password",
+					"lead": "One step away from your plan.",
+					"change": "Change",
+					"password": "Password",
+					"forgot": "Forgot password?",
+					"enter": "Log in",
+					"none": "No account yet?",
+					"contact": "Contact your coach",
+					"legal": "Privacy Policy  ·  Terms of Service"
+				}
 			},
 			"price": {
 				"title": "How many clients do you have?",

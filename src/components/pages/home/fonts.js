@@ -1,4 +1,4 @@
-import { Archivo, Aref_Ruqaa, El_Messiri } from "next/font/google";
+import { Archivo, Aref_Ruqaa, El_Messiri, Readex_Pro } from "next/font/google";
 
 // Archivo's width axis covers both the wide headlines and the normal-width body.
 export const archivo = Archivo({
@@ -21,4 +21,12 @@ export const elMessiri = El_Messiri({
 	subsets: ["arabic"],
 	variable: "--font-messiri",
 	display: "swap",
+});
+
+// The face of the client's app, for the phones that show it.
+export const readex = Readex_Pro({
+	subsets: ["arabic", "latin"],
+	variable: "--font-readex",
+	display: "swap",
+	preload: false,
 });
