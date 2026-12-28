@@ -81,3 +81,10 @@ export function getLeadSendCount(map, lead) {
 	if (!key) return 0;
 	return Number(map[key]) || 0;
 }
+
+/** Forgets that a business was contacted. */
+export function resetWaSend(map, lead) {
+	const next = { ...map };
+	delete next[contactKey(lead)];
+	return next;
+}

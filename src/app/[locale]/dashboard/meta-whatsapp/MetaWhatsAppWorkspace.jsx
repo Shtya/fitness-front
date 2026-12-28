@@ -9,6 +9,7 @@ import {
 	Bell,
 	BellOff,
 	BookOpen,
+	EllipsisVertical,
 	History,
 	LayoutTemplate,
 	ListFilter,
@@ -22,6 +23,7 @@ import {
 	SendHorizontal,
 	Settings,
 	Star,
+	Tags,
 	Trash2,
 	X,
 } from 'lucide-react';
@@ -30,6 +32,7 @@ import {
 	isMetaWhatsAppSoundMuted,
 	playMetaWhatsAppChime,
 	setMetaWhatsAppSoundMuted,
+	skipMetaWhatsAppChime,
 	unlockMetaWhatsAppSound,
 } from '@/lib/meta-whatsapp-sound';
 import { notifyMetaWhatsAppUnreadChanged } from '@/lib/outreach-unread';
@@ -48,7 +51,6 @@ import {
 	extractTemplatePlaceholders,
 	formFromMetaTemplate,
 	formFromServerStatus,
-	formatListStamp,
 	formatWindowLeft,
 	getMessageTranslateText,
 	hasOpenCustomerCareWindow,
@@ -72,6 +74,9 @@ import {
 import { MediaLightbox } from './mw-media';
 import { Avatar, Btn, Dialog, Empty, IconBtn, Spinner, TemplateBubble, TemplateVars, Toast } from './mw-ui';
 import ActivityPane from './ActivityPane';
+import LabelsDialog from './LabelsDialog';
+import ChatMenu from './ChatMenu';
+import ChatRow from './ChatRow';
 import Composer from './Composer';
 import SettingsPane from './SettingsPane';
 import TemplateEditor from './TemplateEditor';
@@ -107,6 +112,7 @@ export default function MetaWhatsAppWorkspace() {
 	const [view, setView] = useState('chats'); // chats | templates | usage | activity | settings
 	const [soundOn, setSoundOn] = useState(true);
 	const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+	const [chatMenu, setChatMenu] = useState(null); // { chat, x, y }
 	const [threadLoading, setThreadLoading] = useState(false);
 	const [dragging, setDragging] = useState(false);
 	/** conversationId -> { draft, attachments }, so nothing written for one customer reaches another */
@@ -135,6 +141,8 @@ export default function MetaWhatsAppWorkspace() {
 		unreplied: 0,
 		window24h: 0,
 	});
+	const [labels, setLabels] = useState(null); // null: this server has no categories yet
+	const [labelsOpen, setLabelsOpen] = useState(null); // { chat } — no chat means all categories
 	const [listLoading, setListLoading] = useState(false);
 	const [conversations, setConversations] = useState([]);
 	const [activeId, setActiveId] = useState(null);
@@ -264,6 +272,7 @@ export default function MetaWhatsAppWorkspace() {
 		)
 			? filterValue
 			: undefined;
+		const labelId = filterValue.startsWith('label:') ? filterValue.slice(6) : undefined;
 		if (!silent) setListLoading(true);
 		try {
 			const [rows, counts] = await Promise.all([
@@ -272,10 +281,12 @@ export default function MetaWhatsAppWorkspace() {
 					limit:
 						filterValue === 'replied' ||
 						filterValue === 'window24h' ||
-						filterValue === 'unreplied'
+						filterValue === 'unreplied' ||
+						labelId
 							? 5000
 							: 500,
 					...(serverFilter ? { filter: serverFilter } : {}),
+					...(labelId ? { label: labelId } : {}),
 				}),
 				metaWhatsAppApi.conversationFilterCounts().catch(() => null),
 			]);
@@ -283,6 +294,7 @@ export default function MetaWhatsAppWorkspace() {
 			setConversations(list);
 			announceNewMessages(list, counts);
 			if (counts && typeof counts === 'object') {
+				setLabels(Array.isArray(counts.labels) ? counts.labels : null);
 				setFilterCounts({
 					all: Number(counts.all) || 0,
 					unread: Number(counts.unread) || 0,
@@ -719,6 +731,58 @@ export default function MetaWhatsAppWorkspace() {
 			setFlash(apiErrorMessage(err, t.favoriteFailed));
 		}
 	}
+
+	const openChatMenu = useCallback((chat, x, y) => setChatMenu({ chat, x, y }), []);
+	const closeChatMenu = useCallback(() => setChatMenu(null), []);
+
+	async function setChatUnread(chat, unread) {
+		const paint = count =>
+			setConversations(list => list.map(item => (item.id === chat.id ? { ...item, unreadCount: count } : item)));
+		paint(unread ? 1 : 0);
+		// Left open, the chat would be read again at the next message.
+		if (unread && activeIdRef.current === chat.id) closeActiveChat();
+		try {
+			if (unread) {
+				await metaWhatsAppApi.markUnread(chat.id);
+				skipMetaWhatsAppChime();
+			} else {
+				await metaWhatsAppApi.markRead(chat.id);
+			}
+			notifyMetaWhatsAppUnreadChanged();
+			await loadConversations();
+		} catch (err) {
+			paint(chat.unreadCount || 0);
+			setFlash(apiErrorMessage(err, t.markFailed));
+		}
+	}
+
+	async function setChatLabels(chat, labelIds) {
+		await metaWhatsAppApi.setConversationLabels(chat.id, labelIds);
+		setConversations(list => list.map(item => (item.id === chat.id ? { ...item, labelIds } : item)));
+		setActive(current => (current?.id === chat.id ? { ...current, labelIds } : current));
+		await loadConversations().catch(() => {});
+	}
+
+	/** What the entries in chat-actions.js can call. */
+	const chatMenuDoes = {
+		setUnread: setChatUnread,
+		toggleFavorite,
+		editLabels: chat => setLabelsOpen({ chat }),
+		close: closeActiveChat,
+		openInNewTab: chat => window.open(`/${locale}/dashboard/meta-whatsapp?conversation=${chat.id}`, '_blank', 'noopener'),
+		sendTemplate: async chat => {
+			await selectConversation(chat.id);
+			if (activeIdRef.current === chat.id) openSendTemplate();
+		},
+		copy: async text => {
+			try {
+				await navigator.clipboard.writeText(text);
+				setFlash(t.copied);
+			} catch {
+				setError(t.copyFailed);
+			}
+		},
+	};
 
 	async function onOpenPhone(e) {
 		e.preventDefault();
@@ -1545,6 +1609,7 @@ export default function MetaWhatsAppWorkspace() {
 		cleanupRecordingMeters();
 		setRecording(false);
 	}	const closeDialogs = {
+		labels: useCallback(() => setLabelsOpen(null), []),
 		library: useCallback(() => setLibraryOpen(false), []),
 		template: useCallback(() => setSendTemplateOpen(false), []),
 		verify: useCallback(() => {
@@ -1620,13 +1685,13 @@ export default function MetaWhatsAppWorkspace() {
 			) : null}
 
 			<header className="mw-bar">
-				<button type="button" className="mw-ident" onClick={() => setView('settings')} title={t.configTitle}>
+				<div className="mw-ident" title={status?.enabled ? connectionLabel : t.disabled}>
 					<span className={`mw-ident__dot ${live ? '' : 'is-off'}`} />
 					<span className="mw-ident__text">
 						<span className="mw-ident__num"><bdi dir="ltr">{status?.displayPhoneNumber || 'Meta WhatsApp'}</bdi></span>
 						<span className="mw-ident__state">{status?.enabled ? connectionLabel : t.disabled}</span>
 					</span>
-				</button>
+				</div>
 				<nav className="mw-tabs" role="tablist" aria-label="Meta WhatsApp">
 					{tabs.map(({ id, label, icon: Icon, count, alert }) => (
 						<button key={id} type="button" role="tab" aria-selected={view === id} aria-label={label} title={label} className="mw-tab" onClick={() => setView(id)}>
@@ -1718,45 +1783,51 @@ export default function MetaWhatsAppWorkspace() {
 									) : null}
 								</div>
 							</div>
+							{labels ? (
+								<div className="mw-labelbar">
+									<div className="mw-labelbar__list">
+										{labels.map(l => (
+											<button
+												key={l.id}
+												type="button"
+												className="mw-label is-filter"
+												aria-pressed={filter === `label:${l.id}`}
+												onClick={() => onFilterChange(filter === `label:${l.id}` ? 'all' : `label:${l.id}`)}
+											>
+												<i className="mw-dot" data-color={l.color} />
+												<bdi>{l.name}</bdi>
+												{l.count ? <b>{l.count}</b> : null}
+											</button>
+										))}
+									</div>
+									<button type="button" className="mw-label is-filter is-add" title={t.labels} aria-label={t.labels} onClick={() => setLabelsOpen({})}>
+										<Tags />
+										{labels.length ? null : t.labelNew}
+									</button>
+								</div>
+							) : null}
 						</div>
 						<div className="mw-list mw-scroll">
 							{listLoading ? (
 								<div className="mw-empty"><Spinner /></div>
 							) : !conversations.length ? (
 								<Empty title={t.noConversations}>
-									{{ replied: t.noRepliedHint, unreplied: t.noUnrepliedHint, window24h: t.noWindowHint }[filter] || t.noConversationsHint}
+									{{ replied: t.noRepliedHint, unreplied: t.noUnrepliedHint, window24h: t.noWindowHint }[filter] || (filter.startsWith('label:') ? t.noLabelHint : t.noConversationsHint)}
 								</Empty>
 							) : (
-								conversations.map(c => {
-									const name = c.displayName || c.businessName || c.waId;
-									const preview = String(c.lastMessagePreview || '')
-										.replace(/^\[template:(.*)\]$/, '$1')
-										.replace(/^Template:\s*/i, '');
-									return (
-										<button
-											key={c.id}
-											type="button"
-											className={`mw-row ${activeId === c.id ? 'is-active' : ''} ${c.unreadCount > 0 ? 'is-unread' : ''}`}
-											aria-current={activeId === c.id || undefined}
-											onClick={() => void selectConversation(c.id)}
-										>
-											<Avatar name={name} size={50} leftMs={careWindowLeftMs(c.lastInboundAt)} />
-											<span className="mw-row__body">
-												<span className="mw-row__line">
-													<bdi className="mw-row__name">{name}</bdi>
-													<span className="mw-row__time">{formatListStamp(c.lastMessageAt, locale, t)}</span>
-												</span>
-												<span className="mw-row__line">
-													<bdi className="mw-row__sub">{preview || c.waId}</bdi>
-													<span className="flex flex-none items-center gap-1.5">
-														{c.isFavorite ? <Star className="h-3.5 w-3.5 fill-current" style={{ color: '#e0a100' }} /> : null}
-														{c.unreadCount > 0 ? <span className="mw-count">{c.unreadCount}</span> : null}
-													</span>
-												</span>
-											</span>
-										</button>
-									);
-								})
+								conversations.map(c => (
+									<ChatRow
+										key={c.id}
+										chat={c}
+										labels={labels || undefined}
+										isActive={activeId === c.id}
+										menuOpen={chatMenu?.chat.id === c.id}
+										onOpen={id => void selectConversation(id)}
+										onMenu={openChatMenu}
+										locale={locale}
+										t={t}
+									/>
+								))
 							)}
 						</div>
 					</section>
@@ -1802,6 +1873,18 @@ export default function MetaWhatsAppWorkspace() {
 									>
 										<Star />
 									</IconBtn>
+									<IconBtn
+										label={t.chatOptions}
+										aria-haspopup="menu"
+										aria-expanded={chatMenu?.chat.id === active.id}
+										onClick={e => {
+											const box = e.currentTarget.getBoundingClientRect();
+											const listed = conversations.find(c => c.id === active.id);
+											openChatMenu({ ...listed, ...active, unreadCount: listed?.unreadCount || 0 }, isAr ? box.right : box.left, box.bottom + 4);
+										}}
+									>
+										<EllipsisVertical />
+									</IconBtn>
 									<IconBtn label={t.closeChat} className="mw-hide-sm" onClick={closeActiveChat}><X /></IconBtn>
 								</header>
 								<div
@@ -1835,6 +1918,7 @@ export default function MetaWhatsAppWorkspace() {
 										canWrite={canSendFreeform}
 										draft={draft}
 										onDraft={text => updateComposer(activeId, { draft: text })}
+										onTyping={() => metaWhatsAppApi.typing(activeId)}
 										attachments={attachments}
 										onAttach={attachFiles}
 										onRemoveAttachment={id => removeAttachment(activeId, id)}
@@ -1854,6 +1938,22 @@ export default function MetaWhatsAppWorkspace() {
 						)}
 					</section>
 				</div>
+			) : null}
+
+			{labelsOpen && labels ? (
+				<LabelsDialog
+					chat={labelsOpen.chat}
+					labels={labels}
+					onAssign={setChatLabels}
+					onChanged={() => loadConversations()}
+					onDeleted={id => filterRef.current === `label:${id}` && onFilterChange('all')}
+					onClose={closeDialogs.labels}
+					t={t}
+				/>
+			) : null}
+
+			{chatMenu ? (
+				<ChatMenu {...chatMenu} isActive={chatMenu.chat.id === activeId} does={chatMenuDoes} onClose={closeChatMenu} t={t} />
 			) : null}
 
 			{view === 'templates' && templatesMode === 'create' ? (

@@ -105,7 +105,7 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 	return (
 		<AnimatePresence>
 			<motion.div
-				className="fixed inset-0 z-[1000] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center"
+				className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/45 p-3 sm:items-center"
 				initial={{ opacity: 0 }}
 				animate={{ opacity: 1 }}
 				exit={{ opacity: 0 }}
@@ -119,26 +119,26 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 					initial={{ y: 24, opacity: 0 }}
 					animate={{ y: 0, opacity: 1 }}
 					exit={{ y: 16, opacity: 0 }}
-					className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+					className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)] shadow-[var(--ui-shadow-pop)]"
 					onMouseDown={e => e.stopPropagation()}
 				>
-					<div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+					<div className="flex items-start justify-between gap-3 border-b border-[var(--ui-line)] px-5 py-4">
 						<div>
-							<h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-								<KeyRound className="h-5 w-5 text-emerald-600" />
+							<h2 className="flex items-center gap-2 text-lg font-bold text-[var(--ui-ink)]">
+								<KeyRound className="h-5 w-5 text-[var(--ui-ok)]" />
 								{copy.title}
 							</h2>
-							<p className="mt-1 text-sm text-slate-500">{copy.subtitle}</p>
+							<p className="mt-1 text-sm text-[var(--ui-ink-3)]">{copy.subtitle}</p>
 						</div>
-						<button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100">
+						<button type="button" onClick={onClose} className="rounded-lg p-2 text-[var(--ui-ink-3)] hover:bg-[var(--ui-hover)]">
 							<X className="h-5 w-5" />
 						</button>
 					</div>
 
 					<div className="grid min-h-0 flex-1 md:grid-cols-[220px_1fr]">
-						<aside className="overflow-y-auto border-b border-slate-100 bg-slate-50/80 p-3 md:border-b-0 md:border-e">
+						<aside className="overflow-y-auto border-b border-[var(--ui-line)] bg-[var(--ui-surface-2)] p-3 md:border-b-0 md:border-e">
 							{loading && (
-								<div className="flex items-center gap-2 px-2 py-3 text-sm text-slate-500">
+								<div className="flex items-center gap-2 px-2 py-3 text-sm text-[var(--ui-ink-3)]">
 									<LoaderCircle className="h-4 w-4 animate-spin" />
 									{copy.loading}
 								</div>
@@ -152,14 +152,14 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 										type="button"
 										onClick={() => setActiveId(item.id)}
 										className={`mb-1 flex w-full flex-col rounded-xl px-3 py-2.5 text-start ${
-											active?.id === item.id ? 'bg-white shadow-sm ring-1 ring-emerald-200' : 'hover:bg-white/80'
+											active?.id === item.id ? 'bg-[var(--ui-surface)] shadow-sm ring-1 ring-[var(--ui-accent)]' : 'hover:bg-[var(--ui-surface)]'
 										}`}
 									>
-										<span className="text-sm font-semibold text-slate-900">
+										<span className="text-sm font-semibold text-[var(--ui-ink)]">
 											{item.name}
 											{item.required ? ' *' : ''}
 										</span>
-										<span className={`mt-1 text-[11px] font-medium ${on ? 'text-emerald-700' : 'text-slate-400'}`}>
+										<span className={`mt-1 text-[12px] font-medium ${on ? 'text-[var(--ui-ok)]' : 'text-[var(--ui-ink-3)]'}`}>
 											{on
 												? `${copy.configured}${st?.lastFour ? ` · ••••${st.lastFour}` : ''}`
 												: copy.missing}
@@ -172,12 +172,12 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 						<div className="overflow-y-auto p-5">
 							{active && (
 								<>
-									<h3 className="text-base font-bold text-slate-900">{active.name}</h3>
-									<p className="mt-1 text-sm text-slate-600">
+									<h3 className="text-base font-bold text-[var(--ui-ink)]">{active.name}</h3>
+									<p className="mt-1 text-sm text-[var(--ui-ink-2)]">
 										{isAr ? active.purposeAr : active.purposeEn}
 									</p>
 
-									<div className="my-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
+									<div className="my-4 rounded-xl border border-[color-mix(in_srgb,var(--ui-warn)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-warn)_9%,transparent)] p-4 text-[var(--ui-ink-2)]">
 										<p className="text-sm font-bold">{copy.stepsTitle}</p>
 										<ol className="mt-2 list-decimal space-y-1 ps-5 text-xs leading-5">
 											{(isAr ? active.stepsAr : active.stepsEn).map((step, i) => (
@@ -189,7 +189,7 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 												href={active.signupUrl}
 												target="_blank"
 												rel="noreferrer"
-												className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold"
+												className="inline-flex items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--ui-warn)_30%,transparent)] bg-[var(--ui-surface)] px-3 py-1.5 text-xs font-bold"
 											>
 												<ExternalLink className="h-3.5 w-3.5" />
 												{copy.getKey}
@@ -198,7 +198,7 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 												href={active.docsUrl}
 												target="_blank"
 												rel="noreferrer"
-												className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold"
+												className="inline-flex items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--ui-warn)_30%,transparent)] bg-[var(--ui-surface)] px-3 py-1.5 text-xs font-bold"
 											>
 												<ExternalLink className="h-3.5 w-3.5" />
 												{copy.docs}
@@ -208,7 +208,7 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 
 									{(active.fields || []).map(field => (
 										<div key={field.key} className="mb-3">
-											<label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+											<label className="block text-xs font-semibold text-[var(--ui-ink-3)]">
 												{isAr ? field.labelAr : field.labelEn}
 											</label>
 											<input
@@ -223,18 +223,18 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 														? `••••••••${activeStatus.lastFour || ''}`
 														: field.placeholder
 												}
-												className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-emerald-400 focus:bg-white"
+												className="mt-1 h-11 w-full rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface-2)] px-3 text-sm outline-none focus:border-[var(--ui-accent)] focus:bg-[var(--ui-surface)]"
 											/>
 										</div>
 									))}
 
 									{error && (
-										<p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+										<p className="mb-3 rounded-lg border border-[color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-danger)_9%,transparent)] px-3 py-2 text-sm text-[var(--ui-danger)]">
 											{error}
 										</p>
 									)}
 									{success && (
-										<p className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+										<p className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--ui-ok)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-ok)_9%,transparent)] px-3 py-2 text-sm text-[var(--ui-ok)]">
 											<Check className="h-4 w-4" />
 											{success}
 										</p>
@@ -248,7 +248,7 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 												!(active.fields || []).every(f => String(fields[f.key] || '').trim())
 											}
 											onClick={onSave}
-											className="inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50"
+											className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--ui-accent)] px-4 text-sm font-semibold text-[var(--ls-on-accent)] disabled:opacity-50"
 										>
 											{saving && <LoaderCircle className="h-4 w-4 animate-spin" />}
 											{copy.save}
@@ -258,7 +258,7 @@ export default function FitnessKeysModal({ open, onClose, isAr, copy, onSaved })
 												type="button"
 												disabled={removing}
 												onClick={onRemove}
-												className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-200 px-4 text-sm font-semibold text-rose-700"
+												className="inline-flex h-10 items-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--ui-danger)_30%,transparent)] px-4 text-sm font-semibold text-[var(--ui-danger)]"
 											>
 												{removing ? (
 													<LoaderCircle className="h-4 w-4 animate-spin" />

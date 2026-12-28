@@ -331,7 +331,8 @@ export default function Layout({ children }) {
 		pathname.startsWith('/particle-playground') ||
 		pathname.startsWith('/d/');
 	const isWhatsAppRoute = pathname.includes('/dashboard/whatsapp');
-	const isMetaWhatsAppRoute = pathname.includes('/dashboard/meta-whatsapp');
+	/** Workspaces that fill the content area and bring their own margins */
+	const isWorkspaceRoute = pathname.includes('/dashboard/meta-whatsapp') || pathname.includes('/dashboard/fitness-leads');
 	const isChatRoute = pathname.includes('/dashboard/chat');
 	const isAiFreeRoute = pathname.includes('/dashboard/ai-free');
 	const isAiContentStudioRoute = pathname.includes('/dashboard/ai-content-studio');
@@ -339,7 +340,7 @@ export default function Layout({ children }) {
 	const isAiStudioRoute = pathname.startsWith('/ai-studio');
 	const isImmersiveRoute =
 		isWhatsAppRoute ||
-		isMetaWhatsAppRoute ||
+		isWorkspaceRoute ||
 		isChatRoute ||
 		isAiFreeRoute ||
 		isAiContentStudioRoute ||
@@ -505,7 +506,7 @@ export default function Layout({ children }) {
 								<div
 									className={`duration-300 ${sidebarOpen ? 'relative z-[120000]' : 'relative z-[100]'} ${focusMode ? 'w-0 overflow-visible' : ''}`}
 									// These pages fill the screen edge to edge, so the sidebar keeps its own gap from them.
-									data-sidebar-flush-next={isWhatsAppRoute || isMetaWhatsAppRoute || isAiStudioRoute ? '' : undefined}
+									data-sidebar-flush-next={isWhatsAppRoute || isWorkspaceRoute || isAiStudioRoute ? '' : undefined}
 								>
 									<Sidebar
 										open={sidebarOpen}
@@ -564,7 +565,7 @@ export default function Layout({ children }) {
 												isAppShell
 													? [
 														'min-h-0 flex-1 overflow-x-hidden overscroll-y-contain overscroll-x-none',
-														isWhatsAppRoute || isMetaWhatsAppRoute || isAiStudioRoute
+														isWhatsAppRoute || isWorkspaceRoute || isAiStudioRoute
 															? 'overflow-hidden p-0'
 															: isChatRoute
 																? 'flex flex-col overflow-hidden max-[768px]:p-0 min-[769px]:p-4'

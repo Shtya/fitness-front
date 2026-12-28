@@ -333,33 +333,33 @@ export default function LeadWhatsAppCompose({
 
 	return (
 		<div
-			className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-[2px] sm:items-center"
+			className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center"
 			onClick={onClose}
 		>
 			<div
 				dir={isAr ? 'rtl' : 'ltr'}
-				className="flex max-h-[min(92vh,720px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+				className="flex max-h-[min(92vh,720px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)] shadow-[var(--ui-shadow-pop)]"
 				onClick={e => e.stopPropagation()}
 			>
-				<header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+				<header className="flex items-start justify-between gap-3 border-b border-[var(--ui-line)] px-5 py-4">
 					<div>
-						<div className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800">
+						<div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ui-ok)]">
 							<MessageCircle className="h-4 w-4" />
 							{title}
 						</div>
-						<p className="mt-1 text-xs text-slate-500">
+						<p className="mt-1 text-xs text-[var(--ui-ink-3)]">
 							{subtitle
 								.replace('{n}', String(eligible.length))
 								.replace('{skipped}', String(skipped))}
 						</p>
 						{needsPaste && (
-							<p className="mt-1 text-[11px] text-amber-700">{t.socialPasteHint}</p>
+							<p className="mt-1 text-[12px] text-[var(--ui-warn)]">{t.socialPasteHint}</p>
 						)}
 					</div>
 					<button
 						type="button"
 						onClick={onClose}
-						className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"
+						className="rounded-lg border border-[var(--ui-line)] p-2 text-[var(--ui-ink-3)] hover:bg-[var(--ui-surface-2)]"
 						aria-label={t.close}
 					>
 						<X className="h-4 w-4" />
@@ -368,14 +368,14 @@ export default function LeadWhatsAppCompose({
 
 				<div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
 					<div className="flex flex-wrap items-center justify-between gap-2">
-						<div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+						<div className="inline-flex rounded-lg border border-[var(--ui-line)] bg-[var(--ui-surface-2)] p-0.5">
 							{['en', 'ar'].map(code => (
 								<button
 									key={code}
 									type="button"
 									onClick={() => setLang(code)}
 									className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-										lang === code ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+										lang === code ? 'bg-[var(--ui-surface)] text-[var(--ui-ink)] shadow-sm' : 'text-[var(--ui-ink-3)]'
 									}`}
 								>
 									{code === 'en' ? t.waLangEn : t.waLangAr}
@@ -385,26 +385,26 @@ export default function LeadWhatsAppCompose({
 						<button
 							type="button"
 							onClick={resetDefaults}
-							className="text-[11px] font-medium text-slate-500 hover:text-slate-800"
+							className="text-[12px] font-medium text-[var(--ui-ink-3)] hover:text-[var(--ui-ink-2)]"
 						>
 							{t.waResetMsg}
 						</button>
 					</div>
 
 					<div>
-						<div className="mb-1.5 text-xs font-medium text-slate-600">{t.waMessage}</div>
+						<div className="mb-1.5 text-xs font-medium text-[var(--ui-ink-2)]">{t.waMessage}</div>
 						<textarea
 							ref={textareaRef}
 							dir={lang === 'ar' ? 'rtl' : 'ltr'}
 							value={template}
 							onChange={e => setTemplate(e.target.value)}
 							rows={12}
-							className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm leading-relaxed text-slate-800 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+							className="w-full resize-y rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface-2)] px-3 py-2 text-sm leading-relaxed text-[var(--ui-ink-2)] outline-none focus:border-[var(--ui-accent)] focus:ring-2 focus:ring-[var(--ui-accent-soft)]"
 						/>
 					</div>
 
 					<div>
-						<div className="mb-1.5 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
+						<div className="mb-1.5 text-[12px] font-semibold text-[var(--ui-ink-3)]">
 							{t.waVariables}
 						</div>
 						<div className="flex flex-wrap gap-1.5">
@@ -413,7 +413,7 @@ export default function LeadWhatsAppCompose({
 									key={key}
 									type="button"
 									onClick={() => insertVar(key)}
-									className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-emerald-300 hover:bg-emerald-50"
+									className="rounded-md border border-[var(--ui-line)] bg-[var(--ui-surface)] px-2 py-1 text-[12px] font-medium text-[var(--ui-ink-2)] hover:border-[color-mix(in_srgb,var(--ui-ok)_30%,transparent)] hover:bg-[color-mix(in_srgb,var(--ui-ok)_9%,transparent)]"
 								>
 									{`{{${key}}}`}
 								</button>
@@ -422,12 +422,12 @@ export default function LeadWhatsAppCompose({
 					</div>
 
 					{previewLead && (
-						<div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-							<div className="mb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
+						<div className="rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface-2)] p-3">
+							<div className="mb-1 text-[12px] font-semibold text-[var(--ui-ink-3)]">
 								{t.waPreview} · {previewLead.businessName || previewLead.phone}
 							</div>
 							<p
-								className="whitespace-pre-wrap text-sm text-slate-700"
+								className="whitespace-pre-wrap text-sm text-[var(--ui-ink-2)]"
 								dir={lang === 'ar' ? 'rtl' : 'ltr'}
 							>
 								{previewText || '—'}
@@ -436,7 +436,7 @@ export default function LeadWhatsAppCompose({
 					)}
 
 					{queueIndex >= 0 && eligible.length > 0 && (
-						<div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-900">
+						<div className="rounded-xl border border-[color-mix(in_srgb,var(--ui-ok)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-ok)_9%,transparent)] px-3 py-2 text-xs text-[var(--ui-ok)]">
 							{done
 								? t.waQueueDone.replace('{n}', String(eligible.length))
 								: t.waQueueProgress
@@ -451,21 +451,21 @@ export default function LeadWhatsAppCompose({
 						</div>
 					)}
 					{channel === 'whatsapp' && eligible.length > 0 && (
-						<p className="text-[11px] text-slate-400">{t.waReuseHint}</p>
+						<p className="text-[12px] text-[var(--ui-ink-3)]">{t.waReuseHint}</p>
 					)}
 					{channel !== 'whatsapp' && eligible.length > 1 && (
-						<p className="text-[11px] text-slate-400">{t.waPopupHint}</p>
+						<p className="text-[12px] text-[var(--ui-ink-3)]">{t.waPopupHint}</p>
 					)}
 				</div>
 
-				<footer className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-5 py-3">
+				<footer className="flex flex-wrap items-center gap-2 border-t border-[var(--ui-line)] px-5 py-3">
 					<button
 						type="button"
 						disabled={!eligible.length}
 						onClick={copyCurrentLink}
-						className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40"
+						className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-line)] px-3 py-2 text-xs font-semibold text-[var(--ui-ink-2)] disabled:opacity-40"
 					>
-						{copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+						{copiedLink ? <Check className="h-3.5 w-3.5 text-[var(--ui-ok)]" /> : <Copy className="h-3.5 w-3.5" />}
 						{copiedLink ? t.copied : t.waCopyLink}
 					</button>
 					{needsPaste && (
@@ -477,9 +477,9 @@ export default function LeadWhatsAppCompose({
 									applyVars(template, eligible[Math.max(queueIndex, 0)] || eligible[0]),
 								)
 							}
-							className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40"
+							className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-line)] px-3 py-2 text-xs font-semibold text-[var(--ui-ink-2)] disabled:opacity-40"
 						>
-							{copiedMsg ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+							{copiedMsg ? <Check className="h-3.5 w-3.5 text-[var(--ui-ok)]" /> : <Copy className="h-3.5 w-3.5" />}
 							{copiedMsg ? t.copied : t.socialCopyMsg}
 						</button>
 					)}
@@ -491,7 +491,7 @@ export default function LeadWhatsAppCompose({
 										type="button"
 										disabled={!eligible.length}
 										onClick={startWhatsAppQueue}
-										className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"
+										className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ui-accent)] px-3 py-2 text-xs font-semibold text-[var(--ls-on-accent)] disabled:opacity-40"
 									>
 										<ExternalLink className="h-3.5 w-3.5" />
 										{t.waStartChat}
@@ -501,7 +501,7 @@ export default function LeadWhatsAppCompose({
 									<button
 										type="button"
 										onClick={nextWhatsAppChat}
-										className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white"
+										className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ui-accent)] px-3 py-2 text-xs font-semibold text-[var(--ls-on-accent)]"
 									>
 										<ExternalLink className="h-3.5 w-3.5" />
 										{t.waNextChat
@@ -513,7 +513,7 @@ export default function LeadWhatsAppCompose({
 									<button
 										type="button"
 										onClick={onClose}
-										className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
+										className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ui-accent)] px-3 py-2 text-xs font-semibold text-[var(--ls-on-accent)]"
 									>
 										{t.close}
 									</button>
@@ -527,7 +527,7 @@ export default function LeadWhatsAppCompose({
 										onClick={async () => {
 											await openAt(queueIndex + 1);
 										}}
-										className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700"
+										className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-line)] px-3 py-2 text-xs font-semibold text-[var(--ui-ink-2)]"
 									>
 										{t.waNextOne}
 									</button>
@@ -537,7 +537,7 @@ export default function LeadWhatsAppCompose({
 										type="button"
 										disabled={!eligible.length}
 										onClick={() => openAllTabs(queueIndex < 0 ? 0 : queueIndex + 1)}
-										className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40"
+										className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ui-accent)] px-3 py-2 text-xs font-semibold text-[var(--ls-on-accent)] disabled:opacity-40"
 									>
 										<ExternalLink className="h-3.5 w-3.5" />
 										{queueIndex < 0
@@ -549,7 +549,7 @@ export default function LeadWhatsAppCompose({
 									<button
 										type="button"
 										onClick={onClose}
-										className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
+										className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ui-accent)] px-3 py-2 text-xs font-semibold text-[var(--ls-on-accent)]"
 									>
 										{t.close}
 									</button>

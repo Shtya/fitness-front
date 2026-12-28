@@ -103,6 +103,15 @@ export const metaWhatsAppApi = {
 			.post(`/meta-whatsapp/conversations/${id}/read`, {}, { signal })
 			.then(r => r.data);
 	},
+	/** Shows "typing…" on the customer's phone for up to 25 seconds. */
+	typing(id, signal) {
+		return api.post(`/meta-whatsapp/conversations/${id}/typing`, {}, { signal }).then(r => r.data);
+	},
+	markUnread(id, signal) {
+		return api
+			.post(`/meta-whatsapp/conversations/${id}/unread`, {}, { signal })
+			.then(r => r.data);
+	},
 	syncConversation(id, signal) {
 		return api
 			.post(`/meta-whatsapp/conversations/${id}/sync`, {}, { signal })
@@ -152,6 +161,21 @@ export const metaWhatsAppApi = {
 		const path = mediaPath.startsWith('/') ? mediaPath : `/${mediaPath}`;
 		const res = await api.get(path, { responseType: 'blob' });
 		return URL.createObjectURL(res.data);
+	},
+	labels(signal) {
+		return api.get('/meta-whatsapp/labels', { signal }).then(r => r.data);
+	},
+	createLabel(payload) {
+		return api.post('/meta-whatsapp/labels', payload).then(r => r.data);
+	},
+	updateLabel(id, payload) {
+		return api.put(`/meta-whatsapp/labels/${id}`, payload).then(r => r.data);
+	},
+	deleteLabel(id) {
+		return api.delete(`/meta-whatsapp/labels/${id}`).then(r => r.data);
+	},
+	setConversationLabels(id, labelIds) {
+		return api.put(`/meta-whatsapp/conversations/${id}/labels`, { labelIds }).then(r => r.data);
 	},
 	startBulk(payload, signal) {
 		return api.post('/meta-whatsapp/bulk', payload, { signal }).then(r => r.data);

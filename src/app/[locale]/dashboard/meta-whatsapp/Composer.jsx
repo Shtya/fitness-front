@@ -1,7 +1,11 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FileText, Image as ImageIcon, LayoutTemplate, LoaderCircle, Mic, Paperclip, SendHorizontal, Trash2, Video, X, Zap } from 'lucide-react';
 import { formatAudioClock } from './mw-helpers';
 import { Btn, IconBtn } from './mw-ui';
+
+/** Meta drops the typing indicator after 25 s, so it is renewed a little earlier while typing goes on. */
+const TYPING_SHOWN_MS = 25000;
+const TYPING_RENEW_MS = 20000;
 
 const BARS = Array.from({ length: 44 }, (_, i) => i);
 
@@ -59,6 +63,7 @@ export default function Composer({
 	canWrite,
 	draft,
 	onDraft,
+	onTyping,
 	attachments,
 	onAttach,
 	onRemoveAttachment,
@@ -76,6 +81,8 @@ export default function Composer({
 	const boxRef = useRef(null);
 	const imageRef = useRef(null);
 	const fileRef = useRef(null);
+	const typing = useRef({ sentAt: 0, timer: 0 });
+	const [typingShown, setTypingShown] = useState(false);
 	const attachRef = useRef(onAttach);
 	attachRef.current = onAttach;
 
@@ -89,6 +96,33 @@ export default function Composer({
 	useEffect(() => {
 		if (window.matchMedia('(hover: hover)').matches) boxRef.current?.focus();
 	}, [chatId]);
+
+	// A new chat, or a message just sent, starts over.
+	const resetTyping = () => {
+		clearTimeout(typing.current.timer);
+		typing.current = { sentAt: 0, timer: 0 };
+		setTypingShown(false);
+	};
+	useEffect(() => resetTyping, [chatId]);
+
+	function noteTyping(text) {
+		const run = typing.current;
+		if (!text.trim() || Date.now() - run.sentAt < TYPING_RENEW_MS) return;
+		run.sentAt = Date.now();
+		onTyping()
+			.then(({ shown }) => {
+				if (!shown || typing.current !== run) return;
+				setTypingShown(true);
+				clearTimeout(run.timer);
+				run.timer = setTimeout(() => setTypingShown(false), TYPING_SHOWN_MS);
+			})
+			.catch(() => {});
+	}
+
+	function send() {
+		resetTyping();
+		onSend();
+	}
 
 	// Ctrl+V attaches an image wherever the focus is, except in another field or an open dialog.
 	useEffect(() => {
@@ -141,7 +175,7 @@ export default function Composer({
 			className="mw-compose"
 			onSubmit={e => {
 				e.preventDefault();
-				onSend();
+				send();
 			}}
 		>
 			<input ref={imageRef} type="file" accept="image/*" multiple className="hidden" onChange={pick} />
@@ -158,11 +192,14 @@ export default function Composer({
 				rows={1}
 				dir="auto"
 				value={draft}
-				onChange={e => onDraft(e.target.value)}
+				onChange={e => {
+					onDraft(e.target.value);
+					noteTyping(e.target.value);
+				}}
 				onKeyDown={e => {
 					if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
 					e.preventDefault();
-					onSend();
+					send();
 				}}
 				placeholder={attachments.length ? t.addCaption : t.typeMessage}
 				aria-label={t.typeMessage}
@@ -174,7 +211,7 @@ export default function Composer({
 						<span>{label}</span>
 					</button>
 				))}
-				<span className="mw-compose__spacer" />
+				<span className="mw-compose__spacer">{typingShown ? t.typingShown : null}</span>
 				{hasContent || sending ? (
 					<button type="submit" className="mw-send" disabled={sending} aria-label={t.send} title={t.send}>
 						{sending ? <LoaderCircle className="animate-spin" /> : <SendHorizontal className="mw-flip" />}

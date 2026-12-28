@@ -965,6 +965,7 @@ export function isSuccessFlash(flash, t) {
 			t.templateDeleted,
 			t.templateCopied,
 			t.favoriteUpdated,
+			t.copied,
 			t.fastReplySaved,
 			t.fastReplyDeleted,
 			t.openPhoneFromChat,

@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CheckCheck, FileText, LoaderCircle, Mic, Pause, Play, X } from 'lucide-react';
+import { Check, CheckCheck, CircleAlert, Clock, FileText, LoaderCircle, Mic, Pause, Play, X } from 'lucide-react';
 import { metaWhatsAppApi } from './meta-whatsapp-api';
 import { formatAudioClock, formatTime, messageCaption } from './mw-helpers';
 
-export function StatusTicks({ status }) {
-	if (status === 'read') return <CheckCheck className="h-3.5 w-3.5" style={{ color: 'var(--mw-read)' }} />;
-	if (status === 'delivered') return <CheckCheck className="h-3.5 w-3.5 text-[color:var(--mw-ink-3)]" />;
-	if (status === 'sent' || status === 'queued' || status === 'pending') {
-		return <Check className="h-3.5 w-3.5 text-[color:var(--mw-ink-3)]" />;
-	}
-	if (status === 'failed') return <span className="text-[10px] text-rose-600">!</span>;
-	return null;
+const TICKS = { pending: Clock, sent: Check, delivered: CheckCheck, read: CheckCheck, failed: CircleAlert };
+
+/** Where our message got to: clock, one tick, two grey ticks, two blue ticks. `withText` also says it in words. */
+export function StatusTicks({ status, withText, t }) {
+	const key = status === 'queued' ? 'pending' : status;
+	const Icon = TICKS[key];
+	if (!Icon) return null;
+	const label = t.ticks[key];
+	return (
+		<span className={`mw-ticks is-${key}`} title={label}>
+			{withText ? <span>{label}</span> : <span className="sr-only">{label}</span>}
+			<Icon aria-hidden />
+		</span>
+	);
 }
 
 export function VoiceNotePlayer({ src, mine }) {
@@ -198,7 +204,7 @@ export function MediaBubble({ message, mine, onOpenMedia, labels }) {
 	);
 }
 
-export function ImageGridBubble({ messages, mine, onOpenMedia, locale }) {
+export function ImageGridBubble({ withText, t, messages, mine, onOpenMedia, locale }) {
 	const [urls, setUrls] = useState({});
 	const count = messages.length;
 	const show = messages.slice(0, 4);
@@ -279,7 +285,7 @@ export function ImageGridBubble({ messages, mine, onOpenMedia, locale }) {
 			) : null}
 			<div className="flex items-center justify-end gap-1 px-2 py-1 text-[12px] font-medium" style={{ color: 'var(--mw-ink-3)' }}>
 				<span>{formatTime(last?.createdAt || last?.providerTimestamp, locale)}</span>
-				{mine ? <StatusTicks status={last?.status} /> : null}
+				{mine ? <StatusTicks status={last?.status} withText={withText} t={t} /> : null}
 			</div>
 		</div>
 	);
