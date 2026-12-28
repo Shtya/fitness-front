@@ -7648,6 +7648,17 @@
 				"title": "How many clients do you have?",
 				"lead": "You pay for clients with a plan running this month. The client app is included in every plan, and archived clients don't count.",
 				"slider": "Number of active clients",
+				"offer": {
+					"month": "33% off for 6 months",
+					"quarter": "33% off for 6 months",
+					"year": "33% off the first year"
+				},
+				"insteadOf": "instead of",
+				"offerBilled": {
+					"month": "After the first 6 months: {after} EGP a month",
+					"quarter": "{total} EGP every 3 months for the first 6 months, then {after}",
+					"year": "{total} EGP for the first year, then {after}"
+				},
 				"unit": "clients",
 				"fits": "Your plan",
 				"currency": "EGP",
@@ -7717,7 +7728,7 @@
 					],
 					[
 						"I only have 12 clients. Is it for me?",
-						"Yes. Starter covers up to 15 active clients for 750 EGP a month."
+						"Yes. Starter covers up to 15 active clients for 500 EGP a month for the first 6 months, then 750."
 					],
 					[
 						"All my old work is in sheets and PDFs.",
