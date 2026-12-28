@@ -77,6 +77,15 @@ export async function playMetaWhatsAppChime() {
 	return true;
 }
 
+/** Call when someone raises the unread count by hand, so the badges do not chime for it. */
+export function skipMetaWhatsAppChime() {
+	try {
+		window.localStorage.setItem(PLAYED_KEY, String(Date.now()));
+	} catch {
+		/* storage disabled */
+	}
+}
+
 /**
  * @param {number} since when the caller last looked; a chime played after that already covered
  * whatever the caller has just found.

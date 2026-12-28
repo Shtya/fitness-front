@@ -8,12 +8,12 @@ import {
 	LoaderCircle,
 	MessageSquareText,
 	Send,
-	Sparkles,
 	Timer,
 	X,
 	XCircle,
 } from 'lucide-react';
 import { metaWhatsAppApi } from '../meta-whatsapp/meta-whatsapp-api';
+import { nextLabelColor } from '../meta-whatsapp/labels';
 
 function itemStatusRank(status, errorMessage) {
 	if (status === 'sending') return 0;
@@ -275,6 +275,20 @@ export default function LeadMetaBulkModal({
 
 	const pollGenRef = useRef(0);
 
+	const [labels, setLabels] = useState(null); // null: this server has no categories yet
+	const [labelId, setLabelId] = useState(''); // '' none, 'new', or an id
+	const [newLabel, setNewLabel] = useState('');
+
+	useEffect(() => {
+		if (!open) return;
+		setLabelId('');
+		setNewLabel('');
+		metaWhatsAppApi
+			.labels()
+			.then(rows => setLabels(Array.isArray(rows) ? rows : null))
+			.catch(() => setLabels(null));
+	}, [open]);
+
 	const selectedTemplate = useMemo(() => {
 		if (!templateKey) return null;
 		return templates.find(x => `${x.name}::${x.language}` === templateKey) || null;
@@ -451,7 +465,16 @@ export default function LeadMetaBulkModal({
 		setSubmitting(true);
 		setError(null);
 		try {
+			let category = labelId;
+			if (labelId === 'new') {
+				const made = await metaWhatsAppApi.createLabel({ name: newLabel.trim(), color: nextLabelColor(labels) });
+				// Kept, so pressing start again after a failed send does not create it twice.
+				setLabels(list => [...list, made]);
+				setLabelId(made.id);
+				category = made.id;
+			}
 			const payload = {
+				...(category ? { labelId: category } : {}),
 				templateName: selectedTemplate.name,
 				language: selectedTemplate.language || (isAr ? 'ar' : 'en'),
 				rateLimitPerMinute: Number(rateLimit) || 5,
@@ -519,24 +542,19 @@ export default function LeadMetaBulkModal({
 	const fieldLabel = f => (isAr ? f.ar : f.en);
 
 	return (
-		<div className="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(11,20,26,0.55)] p-3 backdrop-blur-[3px] sm:p-6">
+		<div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 p-3 sm:p-6">
 			<div
-				className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[22px] border border-white/10 bg-white shadow-[0_24px_80px_rgba(0,0,0,0.35)]"
+				className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[22px] border border-[var(--ui-line)] bg-[var(--ui-surface)] shadow-[var(--ui-shadow-pop)]"
 				dir={isAr ? 'rtl' : 'ltr'}
 			>
 				{/* Header */}
-				<div className="relative shrink-0 overflow-hidden border-b border-slate-100 bg-gradient-to-br from-[#0B141A] via-[#10241c] to-[#0B141A] px-5 py-4 text-white">
-					<div className="pointer-events-none absolute -end-8 -top-10 h-36 w-36 rounded-full bg-emerald-400/20 blur-2xl" />
+				<div className="shrink-0 border-b border-[var(--ui-line)] px-5 py-4">
 					<div className="relative flex items-start justify-between gap-3">
 						<div className="min-w-0">
-							<div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
-								<Sparkles className="h-3 w-3" />
-								Meta Cloud API
-							</div>
-							<h2 className="text-base font-semibold tracking-tight">
+							<h2 className="text-lg font-bold text-[var(--ui-ink)]">
 								{t.metaBulkTitle || (isAr ? 'إرسال قالب ميتا جماعي' : 'Meta template bulk send')}
 							</h2>
-							<p className="mt-1 text-[12px] text-white/65">
+							<p className="mt-1 text-[13px] text-[var(--ui-ink-3)]">
 								{useFullSheet
 									? t.metaBulkSheetHint ||
 										(isAr
@@ -546,13 +564,13 @@ export default function LeadMetaBulkModal({
 										(isAr
 											? 'قوالب معتمدة فقط — الصفوف المحددة'
 											: 'Approved templates only — selected rows')}
-								{recipientCount != null ? ` · ${recipientCount}` : ''}
+								{recipientCount != null ? ` (${recipientCount})` : ''}
 							</p>
 						</div>
 						<button
 							type="button"
 							onClick={onClose}
-							className="rounded-xl bg-white/10 p-2 text-white/80 transition hover:bg-white/20"
+							className="rounded-xl p-2 text-[var(--ui-ink-3)] transition hover:bg-[var(--ui-hover)]"
 						>
 							<X className="h-4 w-4" />
 						</button>
@@ -560,29 +578,29 @@ export default function LeadMetaBulkModal({
 				</div>
 
 				{loading ? (
-					<div className="flex flex-col items-center justify-center gap-2 py-16 text-slate-400">
-						<LoaderCircle className="h-6 w-6 animate-spin text-emerald-600" />
+					<div className="flex flex-col items-center justify-center gap-2 py-16 text-[var(--ui-ink-3)]">
+						<LoaderCircle className="h-6 w-6 animate-spin text-[var(--ui-ok)]" />
 						<span className="text-xs">{isAr ? 'تحميل القوالب…' : 'Loading templates…'}</span>
 					</div>
 				) : (
 					<form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
 						<div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
 							{error && (
-								<div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">
+								<div className="flex items-start gap-2 rounded-xl border border-[color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-danger)_9%,transparent)] px-3 py-2.5 text-xs text-[var(--ui-danger)]">
 									<XCircle className="mt-0.5 h-4 w-4 shrink-0" />
 									<span className="min-w-0 break-words">{error}</span>
 								</div>
 							)}
 
 							{/* Template pick */}
-							<div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-								<label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+							<div className="space-y-3 rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface-2)] p-4">
+								<label className="block text-[12px] font-semibold text-[var(--ui-ink-3)]">
 									{t.metaTemplate || (isAr ? 'القالب' : 'Template')}
 									<select
 										value={templateKey}
 										onChange={e => setTemplateKey(e.target.value)}
 										disabled={running || done}
-										className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500"
+										className="mt-1.5 w-full rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2.5 text-sm font-medium text-[var(--ui-ink)] outline-none focus:border-[var(--ui-accent)]"
 										required
 									>
 										<option value="">{isAr ? 'اختر قالب…' : 'Select template…'}</option>
@@ -595,16 +613,16 @@ export default function LeadMetaBulkModal({
 								</label>
 
 								<div className="grid grid-cols-2 gap-3">
-									<div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
-										<div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+									<div className="rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2">
+										<div className="text-[12px] font-semibold text-[var(--ui-ink-3)]">
 											{t.metaLang || (isAr ? 'اللغة' : 'Language')}
 										</div>
-										<div className="mt-0.5 text-sm font-semibold text-slate-800">
+										<div className="mt-0.5 text-sm font-semibold text-[var(--ui-ink-2)]">
 											{selectedTemplate?.language || '—'}
 										</div>
 									</div>
-									<label className="rounded-xl border border-slate-200 bg-white px-3 py-2">
-										<div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+									<label className="rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2">
+										<div className="text-[12px] font-semibold text-[var(--ui-ink-3)]">
 											{t.metaRate || (isAr ? 'رسائل / دقيقة' : 'Msgs / minute')}
 										</div>
 										<input
@@ -614,22 +632,58 @@ export default function LeadMetaBulkModal({
 											value={rateLimit}
 											onChange={e => setRateLimit(e.target.value)}
 											disabled={running || done}
-											className="mt-0.5 w-full border-0 bg-transparent p-0 text-sm font-semibold text-slate-800 outline-none"
+											className="mt-0.5 w-full border-0 bg-transparent p-0 text-sm font-semibold text-[var(--ui-ink-2)] outline-none"
 										/>
 									</label>
 								</div>
 							</div>
 
+							{labels ? (
+								<div className="space-y-3 rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface-2)] p-4">
+									<label className="block text-[12px] font-semibold text-[var(--ui-ink-3)]">
+										{isAr ? 'تصنيف الحملة' : 'Campaign category'}
+										<select
+											value={labelId}
+											onChange={e => setLabelId(e.target.value)}
+											disabled={running || done}
+											className="mt-1.5 w-full rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2.5 text-sm font-medium text-[var(--ui-ink)] outline-none focus:border-[var(--ui-accent)]"
+										>
+											<option value="">{isAr ? 'بدون تصنيف' : 'No category'}</option>
+											{labels.map(l => (
+												<option key={l.id} value={l.id}>{l.name}</option>
+											))}
+											<option value="new">{isAr ? '+ تصنيف جديد' : '+ New category'}</option>
+										</select>
+									</label>
+									{labelId === 'new' ? (
+										<input
+											value={newLabel}
+											onChange={e => setNewLabel(e.target.value)}
+											maxLength={40}
+											required
+											pattern=".*\S.*"
+											autoFocus
+											aria-label={isAr ? 'اسم التصنيف' : 'Category name'}
+											placeholder={isAr ? 'اسم التصنيف، مثال: حملة يناير' : 'Category name, e.g. January campaign'}
+											className="w-full rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2.5 text-sm font-medium text-[var(--ui-ink)] outline-none focus:border-[var(--ui-accent)]"
+										/>
+									) : null}
+									<p className="text-[12px] text-[var(--ui-ink-3)]">
+										{isAr ? 'كل من تصله الرسالة يدخل تحت هذا التصنيف في محادثات ميتا واتساب.' : 'Everyone the message is sent to goes under this category in the Meta WhatsApp chats.'}
+									</p>
+								</div>
+							) : null}
+
 							{/* Variable mapping */}
 							{placeholders.length > 0 ? (
-								<div className="space-y-3 rounded-2xl border border-emerald-200/70 bg-gradient-to-b from-emerald-50/80 to-white p-4">
+								<div className="space-y-3 rounded-2xl border border-[color-mix(in_srgb,var(--ui-ok)_30%,transparent)] bg-[var(--ui-surface-2)] p-4">
 									<div className="flex items-center gap-2">
-										<MessageSquareText className="h-4 w-4 text-emerald-700" />
+										<MessageSquareText className="h-4 w-4 text-[var(--ui-ok)]" />
 										<div>
-											<div className="text-sm font-semibold text-slate-900">
+											<div className="text-sm font-semibold text-[var(--ui-ink)]">
 												{isAr ? 'ربط متغيرات القالب بالشيت' : 'Map template variables to sheet'}
 											</div>
-											<p className="text-[11px] text-slate-500">
+											<p className="text-[12px] text-[var(--ui-ink-3)]">
 												{isAr
 													? 'مثال: {{1}} ← اسم النشاط — بدون هذا الربط يفشل الإرسال (#132000)'
 													: 'e.g. {{1}} ← Business name — without this Meta returns #132000'}
@@ -638,14 +692,14 @@ export default function LeadMetaBulkModal({
 									</div>
 									{placeholders.map(p => (
 										<label key={p.id} className="block space-y-1">
-											<span className="text-[12px] font-semibold text-slate-700">{p.label}</span>
+											<span className="text-[12px] font-semibold text-[var(--ui-ink-2)]">{p.label}</span>
 											<select
 												value={variableMap[p.id] || defaultFieldForPlaceholder(p)}
 												onChange={e =>
 													setVariableMap(m => ({ ...m, [p.id]: e.target.value }))
 												}
 												disabled={running || done}
-												className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500"
+												className="w-full rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--ui-accent)]"
 											>
 												{LEAD_FIELDS.map(f => (
 													<option key={f.id} value={f.id}>
@@ -657,24 +711,24 @@ export default function LeadMetaBulkModal({
 									))}
 								</div>
 							) : selectedTemplate ? (
-								<p className="rounded-xl bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800">
+								<p className="rounded-xl bg-[color-mix(in_srgb,var(--ui-ok)_9%,transparent)] px-3 py-2 text-[12px] text-[var(--ui-ok)]">
 									{isAr ? 'هذا القالب بدون متغيرات — يُرسل كما هو.' : 'No variables — send as-is.'}
 								</p>
 							) : null}
 
 							{bodyPreview ? (
-								<div className="rounded-2xl border border-slate-200 bg-[#F0E9DF] p-4">
-									<div className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+								<div className="rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface-2)] p-4">
+									<div className="mb-2 text-[12px] font-semibold text-[var(--ui-ink-3)]">
 										{isAr ? 'معاينة (أول صف)' : 'Preview (first row)'}
 									</div>
-									<div className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl bg-white px-3 py-2.5 text-[12px] leading-relaxed text-slate-800 shadow-sm">
+									<div className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl bg-[var(--ui-surface)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--ui-ink-2)] shadow-sm">
 										{bodyPreview}
 									</div>
 								</div>
 							) : null}
 
-							<div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-950">
-								<AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+							<div className="flex items-start gap-2 rounded-xl border border-[color-mix(in_srgb,var(--ui-warn)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-warn)_9%,transparent)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--ui-ink-2)]">
+								<AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ui-warn)]" />
 								<span>
 									{(t.metaBulkPaceHint ||
 										(isAr
@@ -689,13 +743,13 @@ export default function LeadMetaBulkModal({
 							</div>
 
 							{!job && withPhone.length > 0 && (
-								<div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-									<div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+								<div className="overflow-hidden rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)] shadow-sm">
+									<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-line)] px-4 py-3">
 										<div>
-											<div className="text-sm font-semibold text-slate-900">
+											<div className="text-sm font-semibold text-[var(--ui-ink)]">
 												{isAr ? 'المستلمون' : 'Recipients'}
 											</div>
-											<p className="text-[11px] text-slate-500">
+											<p className="text-[12px] text-[var(--ui-ink-3)]">
 												{isAr
 													? 'الأرقام المُرسل لها سابقاً تُتخطى تلقائياً'
 													: 'Phones messaged before are skipped automatically'}
@@ -703,19 +757,19 @@ export default function LeadMetaBulkModal({
 										</div>
 										<div className="flex flex-wrap gap-1.5">
 											{checkingPhones ? (
-												<span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
+												<span className="inline-flex items-center gap-1 rounded-full bg-[var(--ui-hover)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ui-ink-3)]">
 													<LoaderCircle className="h-3 w-3 animate-spin" />
 													{isAr ? 'فحص…' : 'Checking…'}
 												</span>
 											) : (
 												<>
-													<span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
+													<span className="rounded-full bg-[color-mix(in_srgb,var(--ui-ok)_15%,transparent)] px-2.5 py-1 text-[12px] font-bold text-[var(--ui-ok)]">
 														{contactStats.newCount ||
 															withPhone.length - alreadySentPreviewCount}{' '}
 														{isAr ? 'جديد' : 'new'}
 													</span>
 													{alreadySentPreviewCount > 0 && (
-														<span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-bold text-sky-800">
+														<span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--ui-accent)_15%,transparent)] px-2.5 py-1 text-[12px] font-bold text-[var(--ui-accent)]">
 															<BadgeCheck className="h-3 w-3" />
 															{alreadySentPreviewCount}{' '}
 															{isAr ? 'مرسل سابقاً' : 'already sent'}
@@ -729,25 +783,25 @@ export default function LeadMetaBulkModal({
 										{previewRecipients.map(({ lead, alreadySent }) => (
 											<div
 												key={lead.id || lead.phone}
-												className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] ${
+												className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[12px] ${
 													alreadySent
-														? 'border-sky-100 bg-sky-50/70'
-														: 'border-slate-100 bg-slate-50/50'
+														? 'border-[color-mix(in_srgb,var(--ui-accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-accent)_9%,transparent)]'
+														: 'border-[var(--ui-line)] bg-[var(--ui-surface-2)]'
 												}`}
 											>
 												<div className="min-w-0">
-													<p className="truncate font-semibold text-slate-800">
+													<p className="truncate font-semibold text-[var(--ui-ink-2)]">
 														{lead.businessName || lead.phone}
 													</p>
-													<p className="truncate text-[10px] text-slate-500">{lead.phone}</p>
+													<p className="truncate text-[12px] text-[var(--ui-ink-3)]">{lead.phone}</p>
 												</div>
 												{alreadySent ? (
-													<span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-800">
+													<span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--ui-accent)_15%,transparent)] px-2 py-0.5 text-[12px] font-bold text-[var(--ui-accent)]">
 														<BadgeCheck className="h-3 w-3" />
 														{isAr ? 'مرسل سابقاً' : 'already sent'}
 													</span>
 												) : (
-													<span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+													<span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--ui-ok)_9%,transparent)] px-2 py-0.5 text-[12px] font-bold text-[var(--ui-ok)]">
 														{isAr ? 'جديد' : 'new'}
 													</span>
 												)}
@@ -758,21 +812,21 @@ export default function LeadMetaBulkModal({
 							)}
 
 							{job && (
-								<div className="overflow-hidden rounded-2xl border border-emerald-100/80 bg-gradient-to-b from-emerald-50/80 via-white to-white shadow-[0_10px_40px_rgba(16,185,129,0.08)]">
+								<div className="overflow-hidden rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)]">
 									{/* Top actions + status */}
-									<div className="border-b border-emerald-100/70 bg-white/80 px-3 py-2.5 backdrop-blur-sm">
+									<div className="border-b border-[color-mix(in_srgb,var(--ui-ok)_30%,transparent)] bg-[var(--ui-surface)] px-3 py-2.5">
 										<div className="flex items-center justify-between gap-2">
 											<div className="min-w-0">
-												<div className="flex items-center gap-2 text-[13px] font-bold text-slate-900">
+												<div className="flex items-center gap-2 text-[13px] font-bold text-[var(--ui-ink)]">
 													{displayStatus === 'running' || running ? (
 														<span className="relative flex h-2 w-2">
-															<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-															<span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+															<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--ui-ok)] opacity-60" />
+															<span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--ui-ok)]" />
 														</span>
 													) : displayStatus === 'done' ? (
-														<CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+														<CheckCircle2 className="h-3.5 w-3.5 text-[var(--ui-ok)]" />
 													) : (
-														<XCircle className="h-3.5 w-3.5 text-rose-500" />
+														<XCircle className="h-3.5 w-3.5 text-[var(--ui-danger)]" />
 													)}
 													{displayStatus === 'running'
 														? isAr
@@ -794,7 +848,7 @@ export default function LeadMetaBulkModal({
 																		? 'في الطابور…'
 																		: 'Queued…'}
 												</div>
-												<p className="mt-0.5 truncate text-[10px] text-slate-500">
+												<p className="mt-0.5 truncate text-[12px] text-[var(--ui-ink-3)]">
 													{pacePhase === 'waiting'
 														? (isAr
 																? 'استراحة قبل التالي · متبقي '
@@ -812,24 +866,24 @@ export default function LeadMetaBulkModal({
 												</p>
 											</div>
 											<div className="flex shrink-0 items-center gap-1.5">
-												<span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold tabular-nums text-emerald-800">
+												<span className="rounded-full bg-[color-mix(in_srgb,var(--ui-ok)_15%,transparent)] px-2 py-0.5 text-[12px] font-bold tabular-nums text-[var(--ui-ok)]">
 													{processedCount}/{job.totalCount}
 												</span>
-												<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold tabular-nums text-slate-600">
+												<span className="rounded-full bg-[var(--ui-hover)] px-2 py-0.5 text-[12px] font-bold tabular-nums text-[var(--ui-ink-2)]">
 													{liveCounts.sent} {isAr ? 'تم' : 'sent'}
 												</span>
 												{liveCounts.sending > 0 && (
-													<span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-800">
+													<span className="rounded-full bg-[color-mix(in_srgb,var(--ui-warn)_15%,transparent)] px-2 py-0.5 text-[12px] font-bold tabular-nums text-[var(--ui-warn)]">
 														{liveCounts.sending} {isAr ? 'الآن' : 'now'}
 													</span>
 												)}
 												{liveCounts.skipped > 0 && (
-													<span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold tabular-nums text-sky-800">
+													<span className="rounded-full bg-[color-mix(in_srgb,var(--ui-accent)_15%,transparent)] px-2 py-0.5 text-[12px] font-bold tabular-nums text-[var(--ui-accent)]">
 														{liveCounts.skipped} {isAr ? 'تخطّي' : 'skip'}
 													</span>
 												)}
 												{liveCounts.failed > 0 && (
-													<span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold tabular-nums text-rose-700">
+													<span className="rounded-full bg-[color-mix(in_srgb,var(--ui-danger)_15%,transparent)] px-2 py-0.5 text-[12px] font-bold tabular-nums text-[var(--ui-danger)]">
 														{liveCounts.failed} {isAr ? 'فشل' : 'fail'}
 													</span>
 												)}
@@ -838,7 +892,7 @@ export default function LeadMetaBulkModal({
 														type="button"
 														disabled={cancelling}
 														onClick={() => void onCancel()}
-														className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-40"
+														className="rounded-lg border border-[color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[var(--ui-surface)] px-2.5 py-1 text-[12px] font-bold text-[var(--ui-danger)] transition hover:bg-[color-mix(in_srgb,var(--ui-danger)_9%,transparent)] disabled:opacity-40"
 													>
 														{cancelling
 															? '…'
@@ -850,7 +904,7 @@ export default function LeadMetaBulkModal({
 
 										{job.errorMessage ? (
 											<p
-												className="mt-1.5 truncate text-[10px] text-rose-600"
+												className="mt-1.5 truncate text-[12px] text-[var(--ui-danger)]"
 												title={job.errorMessage}
 											>
 												{job.errorMessage}
@@ -860,9 +914,9 @@ export default function LeadMetaBulkModal({
 										{/* Inter-message rest progress */}
 										{(running || displayStatus === 'running') && (
 											<div className="mt-2.5">
-												<div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-semibold">
-													<span className="inline-flex items-center gap-1 text-slate-600">
-														<Timer className="h-3 w-3 text-emerald-600" />
+												<div className="mb-1 flex items-center justify-between gap-2 text-[12px] font-semibold">
+													<span className="inline-flex items-center gap-1 text-[var(--ui-ink-2)]">
+														<Timer className="h-3 w-3 text-[var(--ui-ok)]" />
 														{pacePhase === 'sending'
 															? isAr
 																? 'جاري الإرسال…'
@@ -872,7 +926,7 @@ export default function LeadMetaBulkModal({
 																: 'Wait between messages'}
 													</span>
 													<span
-														className="tabular-nums text-emerald-700"
+														className="tabular-nums text-[var(--ui-ok)]"
 														dir="ltr"
 													>
 														{pacePhase === 'waiting'
@@ -882,18 +936,18 @@ export default function LeadMetaBulkModal({
 																	? '…'
 																	: '…'
 																: formatWait(delayMs)}
-														<span className="font-medium text-slate-400">
+														<span className="font-medium text-[var(--ui-ink-3)]">
 															{' / '}
 															{formatWait(waitTotalMs || delayMs)}
 														</span>
 													</span>
 												</div>
-												<div className="relative h-2.5 overflow-hidden rounded-full bg-slate-100">
+												<div className="relative h-2.5 overflow-hidden rounded-full bg-[var(--ui-hover)]">
 													<div
 														className={`absolute inset-y-0 left-0 rounded-full transition-all duration-200 ease-linear ${
 															pacePhase === 'sending'
-																? 'animate-pulse bg-amber-400'
-																: 'bg-gradient-to-r from-emerald-500 to-teal-400'
+																? 'animate-pulse bg-[var(--ui-warn)]'
+																: 'bg-[var(--ui-ok)]'
 														}`}
 														style={{
 															width: `${
@@ -906,7 +960,7 @@ export default function LeadMetaBulkModal({
 														}}
 													/>
 												</div>
-												<div className="mt-1 flex items-center justify-between text-[9px] text-slate-400">
+												<div className="mt-1 flex items-center justify-between text-[12px] text-[var(--ui-ink-3)]">
 													<span>
 														{pacePhase === 'waiting'
 															? (isAr ? 'متبقي ' : '') +
@@ -932,7 +986,7 @@ export default function LeadMetaBulkModal({
 
 									<div className="max-h-56 space-y-0.5 overflow-y-auto px-2 py-1.5">
 										{sortedItems.length === 0 ? (
-											<p className="py-4 text-center text-[11px] text-slate-400">
+											<p className="py-4 text-center text-[12px] text-[var(--ui-ink-3)]">
 												{isAr ? 'لا عناصر بعد' : 'No recipients yet'}
 											</p>
 										) : (
@@ -941,28 +995,28 @@ export default function LeadMetaBulkModal({
 												return (
 													<div
 														key={`${item.id}-${item.status}-${item.updatedAt || ''}`}
-														className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-[11px] ${
+														className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-[12px] ${
 															item.status === 'sending'
-																? 'border-amber-200 bg-amber-50/80'
+																? 'border-[color-mix(in_srgb,var(--ui-warn)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-warn)_9%,transparent)]'
 																: item.status === 'sent'
-																	? 'border-emerald-100 bg-emerald-50/40'
+																	? 'border-[color-mix(in_srgb,var(--ui-ok)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-ok)_9%,transparent)]'
 																	: already
-																		? 'border-sky-100 bg-sky-50/50'
+																		? 'border-[color-mix(in_srgb,var(--ui-accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-accent)_9%,transparent)]'
 																		: item.status === 'failed'
-																			? 'border-rose-100 bg-rose-50/50'
+																			? 'border-[color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--ui-danger)_9%,transparent)]'
 																			: 'border-transparent bg-transparent'
 														}`}
 													>
 														<div className="min-w-0 flex-1">
-															<p className="truncate text-[11px] font-medium leading-tight text-slate-800">
+															<p className="truncate text-[12px] font-medium leading-tight text-[var(--ui-ink-2)]">
 																{item.displayName || item.waId}
 															</p>
 															{(already ||
 																(item.errorMessage &&
 																	item.status === 'failed')) && (
 																<p
-																	className={`truncate text-[9px] leading-tight ${
-																		already ? 'text-sky-600' : 'text-rose-600'
+																	className={`truncate text-[12px] leading-tight ${
+																		already ? 'text-[var(--ui-accent)]' : 'text-[var(--ui-danger)]'
 																	}`}
 																	title={item.errorMessage || ''}
 																>
@@ -975,16 +1029,16 @@ export default function LeadMetaBulkModal({
 															)}
 														</div>
 														<span
-															className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
+															className={`shrink-0 rounded px-1.5 py-0.5 text-[12px] font-bold ${
 																item.status === 'sent'
-																	? 'bg-emerald-100 text-emerald-700'
+																	? 'bg-[color-mix(in_srgb,var(--ui-ok)_15%,transparent)] text-[var(--ui-ok)]'
 																	: already
-																		? 'bg-sky-100 text-sky-700'
+																		? 'bg-[color-mix(in_srgb,var(--ui-accent)_15%,transparent)] text-[var(--ui-accent)]'
 																		: item.status === 'failed'
-																			? 'bg-rose-100 text-rose-700'
+																			? 'bg-[color-mix(in_srgb,var(--ui-danger)_15%,transparent)] text-[var(--ui-danger)]'
 																			: item.status === 'sending'
-																				? 'bg-amber-100 text-amber-800'
-																				: 'bg-slate-100 text-slate-500'
+																				? 'bg-[color-mix(in_srgb,var(--ui-warn)_15%,transparent)] text-[var(--ui-warn)]'
+																				: 'bg-[var(--ui-hover)] text-[var(--ui-ink-3)]'
 															}`}
 															title={item.errorMessage || ''}
 														>
@@ -999,12 +1053,12 @@ export default function LeadMetaBulkModal({
 							)}
 						</div>
 
-						<div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/90 px-5 py-3.5">
+						<div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--ui-line)] bg-[var(--ui-surface-2)] px-5 py-3.5">
 							{!running && (
 								<button
 									type="button"
 									onClick={onClose}
-									className="rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
+									className="rounded-xl px-4 py-2.5 text-xs font-semibold text-[var(--ui-ink-2)] transition hover:bg-[var(--ui-hover)]"
 								>
 									{t.waClose || (isAr ? 'إغلاق' : 'Close')}
 								</button>
@@ -1014,7 +1068,7 @@ export default function LeadMetaBulkModal({
 									type="button"
 									disabled={cancelling}
 									onClick={() => void onCancel()}
-									className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-40"
+									className="rounded-xl border border-[color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[var(--ui-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--ui-danger)] transition hover:bg-[color-mix(in_srgb,var(--ui-danger)_9%,transparent)] disabled:opacity-40"
 								>
 									{cancelling
 										? '…'
@@ -1029,7 +1083,7 @@ export default function LeadMetaBulkModal({
 										!selectedTemplate?.name ||
 										(!useFullSheet && !withPhone.length)
 									}
-									className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-emerald-700/20 transition hover:opacity-95 disabled:opacity-40"
+									className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ui-accent)] px-5 py-2.5 text-xs font-semibold text-[var(--ls-on-accent)] transition hover:opacity-95 disabled:opacity-40"
 								>
 									{submitting ? (
 										<LoaderCircle className="h-3.5 w-3.5 animate-spin" />

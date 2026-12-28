@@ -43,7 +43,7 @@ function MessageBody({ m, type, templateParts, unsupported, onPhoneClick, onOpen
 	);
 }
 
-function Message({ m, continued, templates, translation, onTranslate, onPhoneClick, onOpenMedia, locale, t }) {
+function Message({ m, continued, isLastMine, templates, translation, onTranslate, onPhoneClick, onOpenMedia, locale, t }) {
 	const mine = m.direction === 'outbound';
 	const type = String(m.messageType || '').toLowerCase();
 	const isSticker = type === 'sticker';
@@ -66,7 +66,7 @@ function Message({ m, continued, templates, translation, onTranslate, onPhoneCli
 						<MessageBody m={m} type={type} templateParts={templateParts} unsupported={unsupported} onPhoneClick={onPhoneClick} onOpenMedia={onOpenMedia} t={t} />
 						<div className="mw-bubble__meta">
 							<span>{formatTime(m.createdAt || m.providerTimestamp, locale)}</span>
-							{mine ? <StatusTicks status={m.status} /> : null}
+							{mine ? <StatusTicks status={m.status} withText={isLastMine} t={t} /> : null}
 						</div>
 						{m.errorMessage ? <div className="mw-error">{m.errorMessage}</div> : null}
 					</div>
@@ -96,13 +96,14 @@ function Message({ m, continued, templates, translation, onTranslate, onPhoneCli
 
 export default function Thread({ messages, templates, translations, onTranslate, onPhoneClick, onOpenMedia, locale, t }) {
 	const rows = useMemo(() => withDayMarkers(buildChatRows(messages), locale, t), [messages, locale, t]);
+	const lastMineId = useMemo(() => messages.findLast(m => m.direction === 'outbound')?.id, [messages]);
 	return rows.map(row => {
 		if (row.kind === 'day') return <div key={row.key} className="mw-day"><span>{row.label}</span></div>;
 		if (row.kind === 'image_grid') {
 			const mine = row.direction === 'outbound';
 			return (
 				<div key={row.key} className={`mw-msg ${mine ? 'is-mine' : ''} ${row.continued ? 'is-continued' : ''}`}>
-					<ImageGridBubble messages={row.messages} mine={mine} locale={locale} onOpenMedia={onOpenMedia} />
+					<ImageGridBubble messages={row.messages} mine={mine} withText={row.messages.some(m => m.id === lastMineId)} t={t} locale={locale} onOpenMedia={onOpenMedia} />
 				</div>
 			);
 		}
@@ -111,6 +112,7 @@ export default function Thread({ messages, templates, translations, onTranslate,
 				key={row.key}
 				m={row.message}
 				continued={row.continued}
+				isLastMine={row.message.id === lastMineId}
 				templates={templates}
 				translation={translations[row.message.id]}
 				onTranslate={onTranslate}

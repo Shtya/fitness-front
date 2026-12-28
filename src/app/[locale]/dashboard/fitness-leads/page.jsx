@@ -1,612 +1,44 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import {
-	Check,
-	CheckCircle2,
-	ChevronDown,
+	ArrowLeft,
+	ArrowRight,
+	CircleAlert,
+	Copy,
+	Download,
+	FileDown,
 	History,
-	Info,
+	KeyRound,
+	LayoutTemplate,
 	LoaderCircle,
 	MessageCircle,
 	Radar,
 	Search,
-	Settings2,
-	Sparkles,
 	X,
-	XCircle,
 } from 'lucide-react';
-import Link from 'next/link';
+import { FaFacebookMessenger, FaInstagram, FaWhatsapp } from 'react-icons/fa6';
+import { metaWhatsAppApi } from '../meta-whatsapp/meta-whatsapp-api';
 import { fitnessLeadsApi } from './fitness-leads-api';
 import FitnessKeysModal from './FitnessKeysModal';
-import LeadSheet from './LeadSheet';
-import LeadDocViewer from './LeadDocViewer';
+import LeadDetails from './LeadDetails';
 import LeadHistoryPanel from './LeadHistoryPanel';
-import LeadWhatsAppCompose, {
-	buildInstagramUrl,
-	buildMessengerUrl,
-	digitsOnly,
-} from './LeadWhatsAppCompose';
+import LeadList, { RunStatus } from './LeadList';
 import LeadMetaBulkModal from './LeadMetaBulkModal';
-import { metaWhatsAppApi } from '../meta-whatsapp/meta-whatsapp-api';
-import {
-	getLeadSendCount,
-	incrementWaSend,
-	loadWaSendCounts,
-	saveWaSendCounts,
-} from './wa-send-store';
-import MarkdownMessage from '../ai-free/MarkdownMessage';
-const COPY = {
-	en: {
-		brand: 'Lead Scout',
-		title: 'Find businesses by niche',
-		subtitle: 'Search Places + OSM, enrich public emails, export a sheet.',
-		manageKeys: 'API keys',
-		country: 'Country',
-		cities: 'Cities',
-		cityPlaceholder: 'Type a city, press Enter',
-		categories: 'Keywords',
-		keywordPlaceholder: 'Type a keyword, press Enter',
-		maxPlaces: 'Max places',
-		maxPlacesTip: 'Caps how many businesses Places returns per run (cost & time).',
-		statusTip: 'Places → OSM → website enrich → save.',
-		categoryTip: 'Search terms for Places/OSM — any niche, not just gyms.',
-		enrichWeb: 'Enrich websites',
-		useOsm: 'OpenStreetMap',
-		start: 'Start search',
-		running: 'Searching…',
-		progress: 'Status',
-		results: 'Results',
-		noResults: 'No leads yet. Set cities & keywords, then search.',
-		sheetHint: 'Click a row to open the lead. CSV export stays available.',
-		copyCsv: 'Copy CSV',
-		downloadCsv: 'Download CSV',
-		copied: 'Copied',
-		error: 'Something went wrong',
-		partialOk: 'Search finished with some website enrich skips — your leads were still saved.',
-		finalizePartial: 'Save partial results',
-		finalizePartialOk: 'Partial results saved as complete',
-		stuckEnrich:
-			'Enrichment is stuck or very slow. You can save the leads collected so far and finish.',
-		keysTitle: 'Lead Scout API keys',
-		keysSubtitle: 'Google Places is required. Hunter / Apollo / Clearbit are optional.',
-		keysClose: 'Close',
-		keysLoading: 'Loading…',
-		keysConfigured: 'Configured',
-		keysMissing: 'Missing',
-		keysSteps: 'How to get this key',
-		keysGet: 'Open signup / console',
-		keysDocs: 'Docs',
-		keysSave: 'Save key',
-		keysRemove: 'Remove saved key',
-		keysSaved: 'Key saved',
-		keysRemoved: 'Key removed',
-		keysLoadError: 'Could not load keys',
-		keysSaveError: 'Could not save key',
-		keysRemoveConfirm: 'Remove this saved key?',
-		needPlacesKey: 'Add Google Places API key first',
-		aiTitle: 'AI keywords',
-		aiPlaceholder: 'e.g. gyms in Cairo, clinics in Riyadh…',
-		aiSuggest: 'Suggest',
-		aiSuggesting: '…',
-		aiApply: 'Apply all',
-		docTitle: 'Lead document',
-		docLeadCard: 'Public business record',
-		docType: 'Type',
-		docEmail: 'Email',
-		docPhone: 'Phone',
-		docCity: 'Location',
-		docArea: 'Area / District',
-		docAddress: 'Address',
-		docWebsite: 'Website',
-		docInstagram: 'Instagram',
-		docFacebook: 'Facebook',
-		docLinkedin: 'LinkedIn',
-		docTwitter: 'X / Twitter',
-		docTiktok: 'TikTok',
-		docYoutube: 'YouTube',
-		docWhatsapp: 'WhatsApp',
-		docStatus: 'Verification',
-		docFoundVia: 'Found via',
-		docNotes: 'Notes',
-		openSite: 'Open website',
-		openSource: 'Open source',
-		copy: 'Copy',
-		close: 'Close',
-		selectCountry: 'Select country',
-		suggestions: 'Suggestions',
-		history: 'Search history',
-		historySubtitle: 'Open a past search to view leads or download CSV.',
-		historyEmpty: 'Past searches will show up here.',
-		historyOpen: 'View',
-		historyDownload: 'CSV',
-		historyDelete: 'Delete',
-		historyFavorite: 'Favorite',
-		historyUnfavorite: 'Remove favorite',
-		historyDeleteConfirm: 'Delete this search and its leads? This cannot be undone.',
-		historyColSearch: 'Search',
-		historyColCities: 'Cities',
-		historyColWhen: 'When',
-		historyColStatus: 'Status',
-		historyColActions: 'Actions',
-		leadsLabel: 'leads',
-		loadingHistory: 'Loading…',
-		waSelected: '{n} selected',
-		waCompose: 'Compose WhatsApp',
-		msgCompose: 'Messenger',
-		igCompose: 'Instagram',
-		waClear: 'Clear',
-		waSelectAll: 'Select all contacts',
-		waSelectFilter: 'Select…',
-		waSelectNever: 'Never contacted only',
-		waSelectExclude2: 'Exclude sent 2+ times',
-		waSelectExclude3: 'Exclude sent 3+ times',
-		waComposeTitle: 'WhatsApp Web message',
-		waComposeSubtitle: '{n} with phone · {skipped} skipped',
-		msgComposeTitle: 'Messenger message',
-		msgComposeSubtitle: '{n} with Facebook/Messenger · {skipped} skipped',
-		igComposeTitle: 'Instagram message',
-		igComposeSubtitle: '{n} with Instagram · {skipped} skipped',
-		socialPasteHint: 'Message is copied — paste it in the chat (Ctrl/Cmd+V). Messenger/Instagram cannot prefill text.',
-		socialCopyMsg: 'Copy message',
-		waLangEn: 'English',
-		waLangAr: 'Arabic',
-		waMessage: 'Message',
-		waResetMsg: 'Reset to default',
-		waVariables: 'Insert from sheet',
-		waPreview: 'Preview',
-		waOpenChats: 'Open WhatsApp Web',
-		waNext: 'Next ({current}/{total})',
-		waOpenAll: 'Open all tabs ({n})',
-		waOpenRemaining: 'Open remaining ({n})',
-		waNextOne: 'Next one only',
-		waStartChat: 'Open first chat',
-		waNextChat: 'Next chat ({current}/{total})',
-		waReuseHint: 'Same WhatsApp tab is reused — Next replaces the chat with the next number.',
-		waPopupHint: 'Allow popups for this site if the browser blocks tabs.',
-		waCopyLink: 'Copy link',
-		waQueueProgress: 'Opened {current}/{total}: {name}',
-		waQueueDone: 'Done — opened {n} chats',
-		waStatus1: 'Sent once (any sheet)',
-		waStatus2: 'Sent twice (any sheet)',
-		waStatus3: 'Sent 3+ times (any sheet)',
-		waLegend: 'Amber ×1 · Violet ×2 · Rose ×3+ (shared across sheets)',
-		metaWhatsApp: 'Meta WhatsApp',
-		metaBulk: 'Meta template',
-		metaBulkSheet: 'Meta → whole sheet',
-		metaBulkTitle: 'Meta template bulk send',
-		metaBulkHint: 'Approved templates only — selected rows',
-		metaBulkSheetHint: 'All phones in this Lead Scout sheet via an approved template',
-		metaBulkStart: 'Start send',
-		metaBulkCancel: 'Stop',
-		metaBulkPaceHint: 'Approx. delay between each message',
-		metaBulkBanHint:
-			'Meta can restrict the number for poor quality / no opt-in — start slow (5–10/min).',
-		metaTemplate: 'Template',
-		metaLang: 'Language',
-		metaRate: 'Msgs / minute',
-		metaTemplate: 'Template',
-		metaLang: 'Language',
-		metaRate: 'Per minute',
-		metaOpenChat: 'Open Meta chat',
-		waClose: 'Close',
-	},
-	ar: {
-		brand: 'كشّاف العملاء',
-		title: 'ابحث عن أنشطة حسب التخصص',
-		subtitle: 'بحث Places + OSM، إثراء الإيميلات العامة، وتصدير ورقة نتائج.',
-		manageKeys: 'مفاتيح API',
-		country: 'الدولة',
-		cities: 'المدن',
-		cityPlaceholder: 'اكتب مدينة ثم Enter',
-		categories: 'كلمات البحث',
-		keywordPlaceholder: 'اكتب كلمة ثم Enter',
-		maxPlaces: 'الحد الأقصى',
-		maxPlacesTip: 'يحدّ عدد الأنشطة من Places في كل تشغيل (تكلفة ووقت).',
-		statusTip: 'Places ← OSM ← إثراء المواقع ← حفظ.',
-		categoryTip: 'كلمات البحث لـ Places/OSM — أي تخصص، ليست للجيمات فقط.',
-		enrichWeb: 'إثراء المواقع',
-		useOsm: 'OpenStreetMap',
-		start: 'بدء البحث',
-		running: 'جاري البحث…',
-		progress: 'الحالة',
-		results: 'النتائج',
-		noResults: 'لا نتائج بعد. اختر مدنًا وكلمات ثم ابحث.',
-		sheetHint: 'اضغط صفًا لفتح المستند. تصدير CSV متاح.',
-		copyCsv: 'نسخ CSV',
-		downloadCsv: 'تنزيل CSV',
-		copied: 'تم النسخ',
-		error: 'حدث خطأ',
-		partialOk: 'اكتمل البحث مع تخطي بعض مواقع الإثراء — النتائج محفوظة.',
-		finalizePartial: 'حفظ النتائج الجزئية',
-		finalizePartialOk: 'تم حفظ النتائج الجزئية كمكتملة',
-		stuckEnrich:
-			'الإثراء متوقف أو بطيء جدًا. يمكنك حفظ النتائج الحالية وإنهاء البحث.',
-		keysTitle: 'مفاتيح كشّاف العملاء',
-		keysSubtitle: 'Google Places مطلوب. Hunter / Apollo / Clearbit اختيارية.',
-		keysClose: 'إغلاق',
-		keysLoading: 'جاري التحميل…',
-		keysConfigured: 'مفعّل',
-		keysMissing: 'غير موجود',
-		keysSteps: 'كيف تحصل على هذا المفتاح',
-		keysGet: 'فتح التسجيل / الكونسول',
-		keysDocs: 'التوثيق',
-		keysSave: 'حفظ المفتاح',
-		keysRemove: 'حذف المفتاح',
-		keysSaved: 'تم الحفظ',
-		keysRemoved: 'تم الحذف',
-		keysLoadError: 'تعذر تحميل المفاتيح',
-		keysSaveError: 'تعذر حفظ المفتاح',
-		keysRemoveConfirm: 'حذف هذا المفتاح؟',
-		needPlacesKey: 'أضف مفتاح Google Places أولاً',
-		aiTitle: 'كلمات بالذكاء الاصطناعي',
-		aiPlaceholder: 'مثال: جيمات في القاهرة، عيادات في الرياض…',
-		aiSuggest: 'اقترح',
-		aiSuggesting: '…',
-		aiApply: 'تطبيق الكل',
-		docTitle: 'مستند العميل',
-		docLeadCard: 'سجل نشاط عام',
-		docType: 'النوع',
-		docEmail: 'الإيميل',
-		docPhone: 'الهاتف',
-		docCity: 'الموقع',
-		docArea: 'الحي / المنطقة',
-		docAddress: 'العنوان',
-		docWebsite: 'الموقع الإلكتروني',
-		docInstagram: 'إنستغرام',
-		docFacebook: 'فيسبوك',
-		docLinkedin: 'لينكدإن',
-		docTwitter: 'إكس / تويتر',
-		docTiktok: 'تيك توك',
-		docYoutube: 'يوتيوب',
-		docWhatsapp: 'واتساب',
-		docStatus: 'التحقق',
-		docFoundVia: 'المصدر',
-		docNotes: 'ملاحظات',
-		openSite: 'فتح الموقع',
-		openSource: 'فتح المصدر',
-		copy: 'نسخ',
-		close: 'إغلاق',
-		selectCountry: 'اختر الدولة',
-		suggestions: 'اقتراحات',
-		history: 'سجل البحث',
-		historySubtitle: 'افتح بحثًا سابقًا لعرض النتائج أو تنزيل CSV.',
-		historyEmpty: 'ستظهر عمليات البحث السابقة هنا.',
-		historyOpen: 'عرض',
-		historyDownload: 'CSV',
-		historyDelete: 'حذف',
-		historyFavorite: 'مفضلة',
-		historyUnfavorite: 'إزالة من المفضلة',
-		historyDeleteConfirm: 'حذف هذا البحث ونتائجه؟ لا يمكن التراجع.',
-		historyColSearch: 'البحث',
-		historyColCities: 'المدن',
-		historyColWhen: 'الوقت',
-		historyColStatus: 'الحالة',
-		historyColActions: 'إجراءات',
-		leadsLabel: 'نتيجة',
-		loadingHistory: 'جاري التحميل…',
-		waSelected: '{n} محدد',
-		waCompose: 'رسالة واتساب',
-		msgCompose: 'ماسنجر',
-		igCompose: 'إنستغرام',
-		waClear: 'مسح',
-		waSelectAll: 'تحديد كل جهات التواصل',
-		waSelectFilter: 'تحديد…',
-		waSelectNever: 'لم يُرسل لهم من قبل فقط',
-		waSelectExclude2: 'استثناء المُرسل لهم مرتين فأكثر',
-		waSelectExclude3: 'استثناء المُرسل لهم 3 مرات فأكثر',
-		waComposeTitle: 'رسالة عبر WhatsApp Web',
-		waComposeSubtitle: '{n} برقم هاتف · {skipped} متخطى',
-		msgComposeTitle: 'رسالة ماسنجر',
-		msgComposeSubtitle: '{n} لديهم فيسبوك/ماسنجر · {skipped} متخطى',
-		igComposeTitle: 'رسالة إنستغرام',
-		igComposeSubtitle: '{n} لديهم إنستغرام · {skipped} متخطى',
-		socialPasteHint: 'تم نسخ الرسالة — الصقها في الشات (Ctrl/Cmd+V). ماسنجر/إنستغرام لا يدعمان تعبئة النص مسبقًا.',
-		socialCopyMsg: 'نسخ الرسالة',
-		waLangEn: 'English',
-		waLangAr: 'العربية',
-		waMessage: 'الرسالة',
-		waResetMsg: 'إعادة للافتراضي',
-		waVariables: 'إدراج من الشيت',
-		waPreview: 'معاينة',
-		waOpenChats: 'فتح WhatsApp Web',
-		waNext: 'التالي ({current}/{total})',
-		waOpenAll: 'فتح كل التبويبات ({n})',
-		waOpenRemaining: 'فتح المتبقي ({n})',
-		waNextOne: 'التالي فقط',
-		waStartChat: 'فتح أول محادثة',
-		waNextChat: 'المحادثة التالية ({current}/{total})',
-		waReuseHint: 'نفس تاب واتساب بيتعيد استخدامه — التالي بيستبدل الشات بالرقم الجاي.',
-		waPopupHint: 'اسمح بالنوافذ المنبثقة للموقع لو المتصفح منع التبويبات.',
-		waCopyLink: 'نسخ الرابط',
-		waQueueProgress: 'تم فتح {current}/{total}: {name}',
-		waQueueDone: 'تم — فُتحت {n} محادثة',
-		waStatus1: 'أُرسل مرة (أي شيت)',
-		waStatus2: 'أُرسل مرتين (أي شيت)',
-		waStatus3: 'أُرسل 3+ مرات (أي شيت)',
-		waLegend: 'أصفر ×1 · بنفسجي ×2 · وردي ×3+ (مشترك بين كل الشيتات)',
-		metaWhatsApp: 'ميتا واتساب',
-		metaBulk: 'قالب ميتا',
-		metaBulkSheet: 'ميتا ← الشيت كامل',
-		metaBulkTitle: 'إرسال قالب ميتا جماعي',
-		metaBulkHint: 'قوالب معتمدة فقط — الصفوف المحددة',
-		metaBulkSheetHint: 'كل أرقام الشيت الحالي من Lead Scout عبر قالب معتمد',
-		metaBulkStart: 'بدء الإرسال',
-		metaBulkCancel: 'إيقاف',
-		metaBulkPaceHint: 'فاصل زمني تقريبي بين كل رسالة',
-		metaBulkBanHint:
-			'Meta ممكن تقيّد الرقم لو الجودة ضعيفة أو بدون موافقة المستلم — ابدأ ببطء (5–10/دقيقة).',
-		metaTemplate: 'القالب',
-		metaLang: 'اللغة',
-		metaRate: 'رسائل / دقيقة',
-		metaTemplate: 'القالب',
-		metaLang: 'اللغة',
-		metaRate: 'حد/دقيقة',
-		metaOpenChat: 'فتح محادثة ميتا',
-		waClose: 'إغلاق',
-	},
-};
+import LeadWhatsAppCompose, { buildInstagramUrl, buildMessengerUrl } from './LeadWhatsAppCompose';
+import SearchPanel from './SearchPanel';
+import { COPY } from './lead-copy';
+import { DEFAULT_KEYWORDS, DEFAULT_MAX_PLACES, CHANNELS, EMPTY_FILTERS, apiMessage, canContact, countBy, downloadLeadsCsv, filterLeads, hasPhone, isFiltered, isLiveJob, toCsv } from './lead-utils';
+import { getLeadSendCount, incrementWaSend, loadWaSendCounts, resetWaSend, saveWaSendCounts, sendLevel } from './wa-send-store';
+import './lead-scout.css';
 
-function toCsv(leads) {
-	const cols = [
-		'businessName',
-		'businessType',
-		'email',
-		'phone',
-		'country',
-		'city',
-		'neighborhood',
-		'address',
-		'website',
-		'instagramUrl',
-		'facebookUrl',
-		'linkedinUrl',
-		'twitterUrl',
-		'tiktokUrl',
-		'youtubeUrl',
-		'whatsappUrl',
-		'verificationStatus',
-		'foundVia',
-		'notes',
-	];
-	const escape = v => {
-		const s = String(v ?? '');
-		return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-	};
-	const lines = [cols.join(',')];
-	for (const row of leads) lines.push(cols.map(c => escape(row[c])).join(','));
-	return lines.join('\n');
-}
+const POLL_MS = 1600;
+const LEVELS = [0, 1, 2, 3];
+const NO_LEADS = [];
 
-function downloadLeadsCsv(leads, name) {
-	const blob = new Blob(['\uFEFF' + toCsv(leads)], { type: 'text/csv;charset=utf-8;' });
-	const url = URL.createObjectURL(blob);
-	const a = document.createElement('a');
-	a.href = url;
-	a.download = name;
-	a.click();
-	URL.revokeObjectURL(url);
-}
-
-function InfoTip({ text }) {
-	return (
-		<span className="group relative inline-flex">
-			<button
-				type="button"
-				className="rounded-full p-0.5 text-slate-400 hover:text-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-				aria-label="info"
-			>
-				<Info className="h-3.5 w-3.5" />
-			</button>
-			<span
-				role="tooltip"
-				className="pointer-events-none absolute start-0 top-full z-30 mt-2 w-52 rounded-lg border border-slate-200 bg-slate-900 px-3 py-2 text-[11px] leading-relaxed font-normal text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-			>
-				{text}
-			</span>
-		</span>
-	);
-}
-
-function CountrySelect({ value, onChange, options, isAr, placeholder }) {
-	const [open, setOpen] = useState(false);
-	const rootRef = useRef(null);
-	const selected = options.find(c => c.key === value);
-
-	useEffect(() => {
-		const onDoc = e => {
-			if (!rootRef.current?.contains(e.target)) setOpen(false);
-		};
-		document.addEventListener('mousedown', onDoc);
-		return () => document.removeEventListener('mousedown', onDoc);
-	}, []);
-
-	return (
-		<div ref={rootRef} className="relative">
-			<button
-				type="button"
-				onClick={() => setOpen(o => !o)}
-				className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800"
-			>
-				<span className="truncate">
-					{selected ? (isAr ? selected.nameAr : selected.name) : placeholder}
-				</span>
-				<ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
-			</button>
-			{open && (
-				<ul className="absolute z-40 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-					{options.map(c => {
-						const active = c.key === value;
-						return (
-							<li key={c.key}>
-								<button
-									type="button"
-									onClick={() => {
-										onChange(c.key);
-										setOpen(false);
-									}}
-									className={`flex w-full items-center justify-between px-3 py-2 text-sm ${
-										active ? 'bg-emerald-50 font-semibold text-emerald-900' : 'text-slate-700 hover:bg-slate-50'
-									}`}
-								>
-									{isAr ? c.nameAr : c.name}
-									{active && <Check className="h-4 w-4 text-emerald-600" />}
-								</button>
-							</li>
-						);
-					})}
-				</ul>
-			)}
-		</div>
-	);
-}
-
-/** Chips live inside the field (at the start). Enter adds. */
-function TagInput({
-	label,
-	tip,
-	values,
-	onChange,
-	placeholder,
-	suggestions = [],
-	suggestionsLabel,
-}) {
-	const [draft, setDraft] = useState('');
-	const inputRef = useRef(null);
-
-	const add = raw => {
-		const v = String(raw || '').trim();
-		if (!v) return;
-		onChange(values.includes(v) ? values : [v, ...values]);
-		setDraft('');
-	};
-
-	const remove = item => onChange(values.filter(v => v !== item));
-
-	const unusedSuggestions = suggestions.filter(s => !values.includes(s)).slice(0, 10);
-
-	return (
-		<div>
-			<div className="mb-1.5 flex items-center gap-1 text-sm font-medium text-slate-700">
-				{label}
-				{tip && <InfoTip text={tip} />}
-			</div>
-			<div
-				className="flex min-h-10 cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100"
-				onClick={() => inputRef.current?.focus()}
-			>
-				{values.map(item => (
-					<span
-						key={item}
-						className="inline-flex max-w-[180px] items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900"
-					>
-						<span className="truncate">{item}</span>
-						<button
-							type="button"
-							onClick={e => {
-								e.stopPropagation();
-								remove(item);
-							}}
-							className="shrink-0 text-emerald-700/70 hover:text-emerald-950"
-							aria-label="remove"
-						>
-							<X className="h-3 w-3" />
-						</button>
-					</span>
-				))}
-				<input
-					ref={inputRef}
-					value={draft}
-					onChange={e => setDraft(e.target.value)}
-					onKeyDown={e => {
-						if (e.key === 'Enter') {
-							e.preventDefault();
-							add(draft);
-						} else if (e.key === 'Backspace' && !draft && values.length) {
-							onChange(values.slice(0, -1));
-						}
-					}}
-					placeholder={values.length ? '' : placeholder}
-					className="min-w-[120px] flex-1 border-0 bg-transparent py-1 text-sm outline-none placeholder:text-slate-400"
-				/>
-			</div>
-			{unusedSuggestions.length > 0 && (
-				<div className="mt-1.5 flex flex-wrap items-center gap-1">
-					<span className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">
-						{suggestionsLabel}
-					</span>
-					{unusedSuggestions.map(s => (
-						<button
-							key={s}
-							type="button"
-							onClick={() => add(s)}
-							className="rounded px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-						>
-							{s}
-						</button>
-					))}
-				</div>
-			)}
-		</div>
-	);
-}
-
-function CompactPipeline({ job, isAr, t }) {
-	if (!job) return null;
-	const steps = job.steps || [];
-	return (
-		<div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
-			<div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-				{t.progress}
-				<InfoTip text={t.statusTip} />
-				<span className="tabular-nums text-emerald-700">{job.progressPercent || 0}%</span>
-			</div>
-			<div className="h-1.5 min-w-[80px] flex-1 overflow-hidden rounded-full bg-slate-100">
-				<div
-					className="h-full rounded-full bg-emerald-500 transition-all"
-					style={{ width: `${job.progressPercent || 0}%` }}
-				/>
-			</div>
-			<div className="flex flex-wrap items-center gap-1.5">
-				{steps.map(step => {
-					const Icon =
-						step.status === 'running'
-							? LoaderCircle
-							: step.status === 'done'
-								? CheckCircle2
-								: step.status === 'failed'
-									? XCircle
-									: null;
-					return (
-						<span
-							key={step.id}
-							title={step.message || (isAr ? step.labelAr : step.labelEn)}
-							className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-								step.status === 'done'
-									? 'bg-emerald-50 text-emerald-800'
-									: step.status === 'running'
-										? 'bg-sky-50 text-sky-800'
-										: step.status === 'failed'
-											? 'bg-rose-50 text-rose-800'
-											: 'bg-slate-50 text-slate-500'
-							}`}
-						>
-							{Icon ? (
-								<Icon
-									className={`h-3 w-3 ${step.status === 'running' ? 'animate-spin' : ''}`}
-								/>
-							) : (
-								<span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
-							)}
-							{isAr ? step.labelAr : step.labelEn}
-						</span>
-					);
-				})}
-			</div>
-		</div>
-	);
-}
+const toggled = (list, id) => (list.includes(id) ? list.filter(x => x !== id) : [...list, id]);
 
 export default function FitnessLeadsPage() {
 	const locale = useLocale();
@@ -615,665 +47,589 @@ export default function FitnessLeadsPage() {
 
 	const [options, setOptions] = useState(null);
 	const [credentials, setCredentials] = useState(null);
-	const [countryKey, setCountryKey] = useState('eg');
-	const [cities, setCities] = useState([]);
-	const [categories, setCategories] = useState([]);
-	const [maxPlaces, setMaxPlaces] = useState(30);
-	const [enrichWebsites, setEnrichWebsites] = useState(true);
-	const [useOsm, setUseOsm] = useState(true);
-	const [keysOpen, setKeysOpen] = useState(false);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState('');
-	const [warning, setWarning] = useState('');
-	const [job, setJob] = useState(null);
-	const [copied, setCopied] = useState(false);
-	const [selectedLead, setSelectedLead] = useState(null);
-	const [checkedIds, setCheckedIds] = useState([]);
-	const [waComposeOpen, setWaComposeOpen] = useState(false);
-	const [composeChannel, setComposeChannel] = useState('whatsapp');
-	const [metaBulkOpen, setMetaBulkOpen] = useState(false);
-	const [metaBulkScope, setMetaBulkScope] = useState('selected'); // selected | sheet
-	const [waSendCounts, setWaSendCounts] = useState({});
-	const [aiIntent, setAiIntent] = useState('');
-	const [aiLoading, setAiLoading] = useState(false);
-	const [aiKeywords, setAiKeywords] = useState([]);
-	const [aiRationale, setAiRationale] = useState('');
-	const [history, setHistory] = useState([]);
-	const [historyLoading, setHistoryLoading] = useState(false);
-	const [historyOpen, setHistoryOpen] = useState(false);
-	const [openingJobId, setOpeningJobId] = useState('');
-	const [downloadingJobId, setDownloadingJobId] = useState('');
-	const [favoritingJobId, setFavoritingJobId] = useState('');
-	const [deletingJobId, setDeletingJobId] = useState('');
+	const [form, setForm] = useState({ countryKey: 'eg', cities: [], categories: [], maxPlaces: 30, enrichWebsites: true, useOsm: true });
+	const [ai, setAi] = useState({ intent: '', loading: false, keywords: [], rationale: '' });
 
-	const countryOptions = options?.countries || [];
-	const selectedCountry = countryOptions.find(c => c.key === countryKey);
-	const availableCities = selectedCountry?.cities || [];
-	const placesConfigured = Boolean(
-		(credentials?.providers || []).find(p => p.provider === 'google_places')?.configured,
-	);
+	const [history, setHistory] = useState([]);
+	const [historyLoading, setHistoryLoading] = useState(true);
+	const [historyBusy, setHistoryBusy] = useState(null); // { id, what }
+
+	const [job, setJob] = useState(null);
+	const [booting, setBooting] = useState(true);
+	const [starting, setStarting] = useState(false);
+	const [finalizing, setFinalizing] = useState(false);
+	const [offline, setOffline] = useState(false);
+	const [notice, setNotice] = useState(null); // { text, bad }
+
+	const [side, setSide] = useState('search'); // search | saved
+	const [sideOpen, setSideOpen] = useState(false); // phones: the side panel covers the list
+	const [openId, setOpenId] = useState(null);
+	const [filters, setFilters] = useState(EMPTY_FILTERS);
+	const [checkedIds, setCheckedIds] = useState(() => new Set());
+	const [sendCounts, setSendCounts] = useState({});
+	const [menuOpen, setMenuOpen] = useState(false);
+	const [keysOpen, setKeysOpen] = useState(false);
+	const [compose, setCompose] = useState(null); // { channel, lead } — no lead means the ticked ones
+	const [bulkScope, setBulkScope] = useState(null); // selected | sheet
+	const [metaOpening, setMetaOpening] = useState(false);
+
+	const intentRef = useRef(null);
+	const searchRef = useRef(null);
+	const lastCheckedRef = useRef(null);
+	const jobIdRef = useRef(null);
+	jobIdRef.current = job?.jobId || null;
+
+	const patchForm = patch => setForm(prev => ({ ...prev, ...patch }));
+	const fail = useCallback(err => setNotice({ text: apiMessage(err, t.error), bad: true }), [t.error]);
+
+	const showJob = useCallback((next, { keepForm = false } = {}) => {
+		setJob(next);
+		setOpenId(null);
+		setCheckedIds(new Set());
+		setFilters(EMPTY_FILTERS);
+		setSendCounts(loadWaSendCounts());
+		if (keepForm) return;
+		setForm(prev => ({
+			...prev,
+			countryKey: next.countryKey || prev.countryKey,
+			cities: next.cities?.length ? next.cities : prev.cities,
+			categories: next.categories?.length ? next.categories : prev.categories,
+		}));
+	}, []);
 
 	const loadHistory = useCallback(async () => {
 		setHistoryLoading(true);
 		try {
-			const res = await fitnessLeadsApi.listJobs();
-			setHistory(res?.items || []);
-		} catch {
-			setHistory([]);
+			const items = (await fitnessLeadsApi.listJobs())?.items || [];
+			setHistory(items);
+			return items;
+		} catch (err) {
+			fail(err);
+			return [];
 		} finally {
 			setHistoryLoading(false);
 		}
-	}, []);
+	}, [fail]);
 
-	const loadMeta = useCallback(async () => {
-		const [opt, cred] = await Promise.all([
-			fitnessLeadsApi.options().catch(() => null),
-			fitnessLeadsApi.credentials().catch(() => null),
-		]);
-		setOptions(opt);
-		setCredentials(cred);
-		if (opt?.countries?.length) {
-			const first = opt.countries.find(c => c.key === 'eg') || opt.countries[0];
-			setCountryKey(first.key);
-			setCities(first.cities.slice(0, 2));
-			setCategories((opt.categories || []).filter(c => !/[ء-ي]/.test(c)).slice(0, 4));
-			if (opt.defaults?.maxPlaces) setMaxPlaces(opt.defaults.maxPlaces);
-		}
-	}, []);
-
+	// Opens on the latest results, with the search form ready for a new default search.
 	useEffect(() => {
-		void loadMeta();
-		void loadHistory();
-		setWaSendCounts(loadWaSendCounts());
-	}, [loadMeta, loadHistory]);
-
-	useEffect(() => {
-		if (!selectedCountry) return;
-		setCities(selectedCountry.cities.slice(0, 2));
-	}, [countryKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-	const keysCopy = useMemo(
-		() => ({
-			title: t.keysTitle,
-			subtitle: t.keysSubtitle,
-			close: t.keysClose,
-			loading: t.keysLoading,
-			configured: t.keysConfigured,
-			missing: t.keysMissing,
-			stepsTitle: t.keysSteps,
-			getKey: t.keysGet,
-			docs: t.keysDocs,
-			save: t.keysSave,
-			remove: t.keysRemove,
-			saved: t.keysSaved,
-			removed: t.keysRemoved,
-			loadError: t.keysLoadError,
-			saveError: t.keysSaveError,
-			removeConfirm: t.keysRemoveConfirm,
-		}),
-		[t],
-	);
-
-	const addCategory = cat => {
-		const v = String(cat || '').trim();
-		if (!v) return;
-		setCategories(prev => (prev.includes(v) ? prev : [v, ...prev]));
-	};
-
-	const suggestKeywords = async () => {
-		if (aiIntent.trim().length < 3) return;
-		setAiLoading(true);
-		setError('');
-		try {
-			const res = await fitnessLeadsApi.suggestKeywords({
-				intent: aiIntent.trim(),
-				locale,
-				countryKey,
-			});
-			setAiKeywords(res.keywords || []);
-			setAiRationale(res.rationale || '');
-		} catch (err) {
-			setError(err?.response?.data?.message || t.error);
-		} finally {
-			setAiLoading(false);
-		}
-	};
-
-	const applyAiKeywords = () => {
-		if (!aiKeywords.length) return;
-		setCategories(prev => {
-			const next = [...prev];
-			for (const k of aiKeywords) {
-				if (!next.includes(k)) next.unshift(k);
+		let cancelled = false;
+		(async () => {
+			setSendCounts(loadWaSendCounts());
+			const [opt, cred, items] = await Promise.all([
+				fitnessLeadsApi.options().catch(() => null),
+				fitnessLeadsApi.credentials().catch(() => null),
+				loadHistory(),
+			]);
+			if (cancelled) return;
+			setOptions(opt);
+			setCredentials(cred);
+			const country = opt?.countries?.find(c => c.key === 'eg') || opt?.countries?.[0];
+			if (country) {
+				patchForm({
+					countryKey: country.key,
+					cities: country.cities.slice(0, 2),
+					categories: DEFAULT_KEYWORDS,
+					maxPlaces: DEFAULT_MAX_PLACES,
+				});
 			}
-			return next;
-		});
-	};
+			const latest = items.filter(i => isLiveJob(i) || i.leadsCount).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+			if (latest) {
+				const full = await fitnessLeadsApi.getJob(latest.jobId).catch(() => null);
+				if (!cancelled && full && !jobIdRef.current) showJob(full, { keepForm: !isLiveJob(full) });
+			}
+			if (!cancelled) setBooting(false);
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [loadHistory, showJob]);
 
-	const startSearch = async () => {
-		if (!placesConfigured) {
-			setError(t.needPlacesKey);
-			setKeysOpen(true);
-			return;
-		}
-		if (!cities.length || !categories.length) return;
-		setLoading(true);
-		setError('');
-		setWarning('');
-		setJob(null);
-		setSelectedLead(null);
-		setCheckedIds([]);
-		try {
-			const started = await fitnessLeadsApi.startJob({
-				countryKey,
-				cities,
-				categories,
-				maxPlaces,
-				enrichWebsites,
-				useOsm,
-			});
-			setJob(started);
-			const startedAt = Date.now();
-			const pollMs = Math.min(Math.max(10, maxPlaces) * 12_000, 45 * 60 * 1000);
-			while (Date.now() - startedAt < pollMs) {
-				await new Promise(r => setTimeout(r, 1600));
-				const next = await fitnessLeadsApi.getJob(started.jobId);
+	// Follows a running search, including one started before the page was reloaded.
+	const liveId = isLiveJob(job) ? job.jobId : null;
+	useEffect(() => {
+		if (!liveId) return undefined;
+		let stopped = false;
+		let timer = 0;
+		let misses = 0;
+		const tick = async () => {
+			try {
+				const next = await fitnessLeadsApi.getJob(liveId);
+				if (stopped) return;
+				misses = 0;
+				setOffline(false);
 				setJob(next);
-				if (next.status === 'done' || next.status === 'failed') {
-					if (next.status === 'failed') {
-						setError(next.errorMessage || t.error);
-					} else if (next.errorMessage) {
-						setWarning(next.errorMessage || t.partialOk);
-					}
-					break;
+				if (!isLiveJob(next)) {
+					void loadHistory();
+					return;
 				}
+			} catch {
+				if (stopped) return;
+				misses += 1;
+				if (misses > 2) setOffline(true);
 			}
-			void loadHistory();
-		} catch (err) {
-			setError(err?.response?.data?.message || t.error);
-		} finally {
-			setLoading(false);
-		}
-	};
-
-	const finalizePartialJob = async () => {
-		if (!job?.jobId) return;
-		setLoading(true);
-		setError('');
-		setWarning('');
-		try {
-			const next = await fitnessLeadsApi.finalizeJob(job.jobId);
-			setJob(next);
-			setWarning(next.errorMessage || t.finalizePartialOk);
-			void loadHistory();
-		} catch (err) {
-			setError(err?.response?.data?.message || t.error);
-		} finally {
-			setLoading(false);
-		}
-	};
-
-	const openHistoryJob = async jobId => {
-		setOpeningJobId(jobId);
-		setError('');
-		setWarning('');
-		setSelectedLead(null);
-		try {
-			const next = await fitnessLeadsApi.getJob(jobId);
-			setJob(next);
-			setCheckedIds([]);
-			if (next.countryKey) setCountryKey(next.countryKey);
-			if (next.cities?.length) setCities(next.cities);
-			if (next.categories?.length) setCategories(next.categories);
-			setHistoryOpen(false);
-		} catch (err) {
-			setError(err?.response?.data?.message || t.error);
-		} finally {
-			setOpeningJobId('');
-		}
-	};
-
-	const downloadHistoryJob = async item => {
-		setDownloadingJobId(item.jobId);
-		try {
-			const full = item.jobId === job?.jobId ? job : await fitnessLeadsApi.getJob(item.jobId);
-			downloadLeadsCsv(
-				full.leads || [],
-				`lead-scout-${item.countryKey || 'export'}-${item.jobId.slice(0, 8)}.csv`,
-			);
-		} catch (err) {
-			setError(err?.response?.data?.message || t.error);
-		} finally {
-			setDownloadingJobId('');
-		}
-	};
-
-	const toggleHistoryFavorite = async item => {
-		setFavoritingJobId(item.jobId);
-		setError('');
-		try {
-			const next = !item.isFavorite;
-			await fitnessLeadsApi.setJobFavorite(item.jobId, next);
-			setHistory(rows =>
-				[...rows]
-					.map(r => (r.jobId === item.jobId ? { ...r, isFavorite: next } : r))
-					.sort((a, b) => {
-						if (Boolean(a.isFavorite) !== Boolean(b.isFavorite)) {
-							return a.isFavorite ? -1 : 1;
-						}
-						return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-					}),
-			);
-		} catch (err) {
-			setError(err?.response?.data?.message || t.error);
-		} finally {
-			setFavoritingJobId('');
-		}
-	};
-
-	const deleteHistoryJob = async item => {
-		if (!window.confirm(t.historyDeleteConfirm)) return;
-		setDeletingJobId(item.jobId);
-		setError('');
-		try {
-			await fitnessLeadsApi.deleteJob(item.jobId);
-			setHistory(rows => rows.filter(r => r.jobId !== item.jobId));
-			if (job?.jobId === item.jobId) {
-				setJob(null);
-				setCheckedIds([]);
-				setSelectedLead(null);
-			}
-		} catch (err) {
-			setError(err?.response?.data?.message || t.error);
-		} finally {
-			setDeletingJobId('');
-		}
-	};
-
-	const openHistoryPanel = () => {
-		setHistoryOpen(true);
-		void loadHistory();
-	};
-
-	const leads = job?.leads || [];
-	const checkedLeads = useMemo(
-		() => leads.filter(l => checkedIds.includes(l.id)),
-		[leads, checkedIds],
-	);
+			timer = setTimeout(tick, misses > 2 ? POLL_MS * 4 : POLL_MS);
+		};
+		timer = setTimeout(tick, POLL_MS);
+		return () => {
+			stopped = true;
+			clearTimeout(timer);
+			setOffline(false);
+		};
+	}, [liveId, loadHistory]);
 
 	useEffect(() => {
-		setWaSendCounts(loadWaSendCounts());
-	}, [job?.jobId]);
+		if (!notice || notice.bad) return undefined;
+		const timer = setTimeout(() => setNotice(null), 3500);
+		return () => clearTimeout(timer);
+	}, [notice]);
 
-	const markWaOpened = lead => {
-		if (!lead) return;
-		setWaSendCounts(prev => {
-			const next = incrementWaSend(prev, lead);
+	const leads = job?.leads || NO_LEADS;
+	const shown = useMemo(() => filterLeads(leads, filters, sendCounts, locale), [leads, filters, sendCounts, locale]);
+	const checkedLeads = useMemo(() => leads.filter(lead => checkedIds.has(lead.id)), [leads, checkedIds]);
+	const hiddenChecked = useMemo(() => {
+		const visible = new Set(shown.map(lead => lead.id));
+		return checkedLeads.filter(lead => !visible.has(lead.id)).length;
+	}, [shown, checkedLeads]);
+	const cities = useMemo(() => countBy(leads, 'city'), [leads]);
+	const types = useMemo(() => countBy(leads, 'businessType'), [leads]);
+	const levelCounts = useMemo(() => {
+		const counts = [0, 0, 0, 0];
+		for (const lead of leads) counts[sendLevel(getLeadSendCount(sendCounts, lead))] += 1;
+		return counts;
+	}, [leads, sendCounts]);
+	const openLead = leads.find(lead => lead.id === openId) || null;
+	const composeLeads = useMemo(() => (compose?.lead ? [compose.lead] : checkedLeads), [compose, checkedLeads]);
+
+	const patchFilters = patch => setFilters(prev => ({ ...prev, ...patch }));
+	const filtered = isFiltered(filters);
+	const keyMissing = Boolean(credentials) && !credentials.providers?.find(p => p.provider === 'google_places')?.configured;
+
+	function updateMarks(change) {
+		setSendCounts(prev => {
+			const next = change(prev);
 			saveWaSendCounts(next);
 			return next;
 		});
-	};
+	}
 
-	const openCompose = channel => {
-		setComposeChannel(channel);
-		setWaComposeOpen(true);
+	const act = {
+		open: id => setOpenId(id),
+		step: by => {
+			const at = shown.findIndex(lead => lead.id === openId);
+			const next = at < 0 ? shown[0] : shown[at + by];
+			if (next) setOpenId(next.id);
+		},
+		check: (id, range) => {
+			const lead = leads.find(l => l.id === id);
+			if (!lead || !canContact(lead)) return;
+			const from = shown.findIndex(l => l.id === lastCheckedRef.current);
+			const to = shown.findIndex(l => l.id === id);
+			const on = !checkedIds.has(id);
+			const ids = range && from >= 0 && to >= 0 ? shown.slice(Math.min(from, to), Math.max(from, to) + 1).filter(canContact).map(l => l.id) : [id];
+			lastCheckedRef.current = id;
+			act.checkMany(ids, on);
+		},
+		checkMany: (ids, on) =>
+			setCheckedIds(prev => {
+				const next = new Set(prev);
+				for (const id of ids) next[on ? 'add' : 'delete'](id);
+				return next;
+			}),
+		copyPhone: lead => copyText(lead.phone, t.phoneCopied),
+		compose: (channel, lead) => setCompose({ channel, lead }),
 	};
+	// The rows are memoised, so they get one object that always calls the latest handlers.
+	const actRef = useRef(act);
+	actRef.current = act;
+	const does = useMemo(() => Object.fromEntries(Object.keys(actRef.current).map(name => [name, (...args) => actRef.current[name](...args)])), []);
 
-	const applySelectFilter = mode => {
-		const selectable = leads.filter(
-			l =>
-				digitsOnly(l.phone).length >= 8 ||
-				Boolean(buildMessengerUrl(l)) ||
-				Boolean(buildInstagramUrl(l)),
-		);
-		if (mode === 'clear') {
-			setCheckedIds([]);
+	async function copyText(text, done) {
+		try {
+			await navigator.clipboard.writeText(text);
+			setNotice({ text: done });
+		} catch {
+			setNotice({ text: t.copyFailed, bad: true });
+		}
+	}
+
+	async function suggestKeywords() {
+		if (ai.intent.trim().length < 3 || ai.loading) return;
+		setAi(prev => ({ ...prev, loading: true }));
+		try {
+			const res = await fitnessLeadsApi.suggestKeywords({ intent: ai.intent.trim(), locale, countryKey: form.countryKey });
+			setAi(prev => ({ ...prev, loading: false, keywords: res.keywords || [], rationale: res.rationale || '' }));
+		} catch (err) {
+			setAi(prev => ({ ...prev, loading: false }));
+			fail(err);
+		}
+	}
+
+	async function startSearch() {
+		if (keyMissing) {
+			setKeysOpen(true);
 			return;
 		}
-		if (mode === 'all') {
-			setCheckedIds(selectable.map(l => l.id));
-			return;
+		setStarting(true);
+		setNotice(null);
+		try {
+			const started = await fitnessLeadsApi.startJob(form);
+			showJob(started);
+			setSideOpen(false);
+			void loadHistory();
+		} catch (err) {
+			fail(err);
+		} finally {
+			setStarting(false);
 		}
-		const filtered = selectable.filter(l => {
-			const n = getLeadSendCount(waSendCounts, l);
-			if (mode === 'never') return n === 0;
-			if (mode === 'exclude2') return n < 2;
-			if (mode === 'exclude3') return n < 3;
-			return true;
+	}
+
+	async function finalizePartial() {
+		setFinalizing(true);
+		try {
+			setJob(await fitnessLeadsApi.finalizeJob(job.jobId));
+			setNotice({ text: t.finalizePartialOk });
+			void loadHistory();
+		} catch (err) {
+			fail(err);
+		} finally {
+			setFinalizing(false);
+		}
+	}
+
+	async function onSaved(what, item, run) {
+		setHistoryBusy({ id: item.jobId, what });
+		try {
+			await run();
+		} catch (err) {
+			fail(err);
+		} finally {
+			setHistoryBusy(null);
+		}
+	}
+
+	const openSaved = jobId =>
+		onSaved('open', { jobId }, async () => {
+			showJob(await fitnessLeadsApi.getJob(jobId));
+			setNotice(null);
+			setSideOpen(false);
 		});
-		setCheckedIds(filtered.map(l => l.id));
+	const downloadSaved = item =>
+		onSaved('download', item, async () => {
+			const full = item.jobId === job?.jobId ? job : await fitnessLeadsApi.getJob(item.jobId);
+			downloadLeadsCsv(full.leads || [], `lead-scout-${item.countryKey || 'export'}-${item.jobId.slice(0, 8)}.csv`);
+		});
+	const favoriteSaved = item =>
+		onSaved('favorite', item, async () => {
+			const isFavorite = !item.isFavorite;
+			await fitnessLeadsApi.setJobFavorite(item.jobId, isFavorite);
+			setHistory(rows =>
+				rows
+					.map(row => (row.jobId === item.jobId ? { ...row, isFavorite } : row))
+					.sort((a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)) || new Date(b.createdAt) - new Date(a.createdAt)),
+			);
+		});
+	const deleteSaved = item => {
+		if (!window.confirm(t.historyDeleteConfirm)) return;
+		void onSaved('delete', item, async () => {
+			await fitnessLeadsApi.deleteJob(item.jobId);
+			setHistory(rows => rows.filter(row => row.jobId !== item.jobId));
+			if (jobIdRef.current === item.jobId) {
+				setJob(null);
+				setOpenId(null);
+				setCheckedIds(new Set());
+			}
+		});
 	};
 
-	const copyCsv = async () => {
-		await navigator.clipboard.writeText(toCsv(leads));
-		setCopied(true);
-		setTimeout(() => setCopied(false), 1500);
-	};
+	async function openMetaChat(lead) {
+		setMetaOpening(true);
+		try {
+			const conv = await metaWhatsAppApi.openLead(lead.id);
+			window.location.href = `/${locale}/dashboard/meta-whatsapp?conversation=${conv.id}`;
+		} catch (err) {
+			fail(err);
+			setMetaOpening(false);
+		}
+	}
 
-	const downloadCsv = () => {
-		downloadLeadsCsv(leads, `lead-scout-${job?.countryKey || countryKey}.csv`);
-	};
+	function showSide(tab) {
+		setSide(tab);
+		setOpenId(null);
+		setSideOpen(true);
+		if (tab === 'saved') void loadHistory();
+	}
 
-	const keywordSuggestions = useMemo(() => {
-		const base = options?.categories || [];
-		return base.filter(c => !/[ء-ي]/.test(c) || isAr).slice(0, 14);
-	}, [options?.categories, isAr]);
+	function describe(example) {
+		showSide('search');
+		setAi(prev => ({ ...prev, intent: example }));
+		requestAnimationFrame(() => intentRef.current?.focus());
+	}
+
+	const csvName = `lead-scout-${job?.countryKey || form.countryKey}.csv`;
+	const jobTitle = (job?.categories || []).slice(0, 3).join(t.comma);
+	const jobMore = (job?.categories?.length || 0) - 3;
+	const problem = offline ? t.offline : job?.status === 'failed' ? job.errorMessage || t.error : '';
+	const partial = job?.status === 'done' && job.errorMessage;
+	const failedWithLeads = job?.status === 'failed' && (leads.length || job.leadsCount) > 0;
 
 	return (
-		<div
-			dir={isAr ? 'rtl' : 'ltr'}
-			className="relative min-h-[calc(100vh-2rem)] overflow-hidden rounded-[28px] bg-[radial-gradient(900px_420px_at_0%_0%,#d1fae5_0%,transparent_55%),linear-gradient(180deg,#f8fafc,#f1f5f9)] p-4 sm:p-6 lg:p-8"
-		>
-			<div className="relative mx-auto max-w-6xl">
-				<header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-					<div>
-						<div className="mb-1 inline-flex items-center gap-2 text-sm font-semibold text-emerald-800">
-							<Radar className="h-4 w-4" />
-							{t.brand}
-						</div>
-						<h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{t.title}</h1>
-						<p className="mt-1 max-w-xl text-sm text-slate-500">{t.subtitle}</p>
-					</div>
-					<div className="flex flex-wrap items-center gap-2 self-start">
-						<Link
-							href={`/${locale}/dashboard/meta-whatsapp`}
-							className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900"
-						>
-							<MessageCircle className="h-4 w-4" />
-							{t.metaWhatsApp}
-						</Link>
-						<button
-							type="button"
-							onClick={openHistoryPanel}
-							className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700"
-						>
-							<History className="h-4 w-4 text-slate-500" />
-							{t.history}
-							{history.length > 0 && (
-								<span className="rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">
-									{history.length}
-								</span>
-							)}
-						</button>
-						<button
-							type="button"
-							onClick={() => setKeysOpen(true)}
-							className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700"
-						>
-							<Settings2 className="h-4 w-4 text-slate-500" />
-							{t.manageKeys}
-						</button>
-					</div>
-				</header>
+		<div className={`ls ${sideOpen || openLead ? 'is-side' : ''}`} dir={isAr ? 'rtl' : 'ltr'}>
+			{notice ? (
+				<div className={`ls-toast ${notice.bad ? 'is-bad' : ''}`} role={notice.bad ? 'alert' : 'status'}>
+					<span>{notice.text}</span>
+					<button type="button" className="ls-icon" aria-label={t.close} title={t.close} onClick={() => setNotice(null)}><X /></button>
+				</div>
+			) : null}
 
-				{/* Form + AI */}
-				<section className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.85fr)]">
-					<div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
-						<div className="grid gap-3 sm:grid-cols-2">
-							<label className="block text-sm">
-								<span className="mb-1.5 block font-medium text-slate-700">{t.country}</span>
-								<CountrySelect
-									value={countryKey}
-									onChange={setCountryKey}
-									options={countryOptions}
-									isAr={isAr}
-									placeholder={t.selectCountry}
-								/>
-							</label>
-							<label className="block text-sm">
-								<span className="mb-1.5 flex items-center gap-1 font-medium text-slate-700">
-									{t.maxPlaces}
-									<InfoTip text={t.maxPlacesTip} />
-								</span>
-								<input
-									type="number"
-									min={5}
-									max={1000}
-									value={maxPlaces}
-									onChange={e => setMaxPlaces(Number(e.target.value) || 30)}
-									className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-								/>
-							</label>
+			<aside className="ls-side">
+				{openLead ? (
+					<LeadDetails
+						lead={openLead}
+						sendCount={getLeadSendCount(sendCounts, openLead)}
+						position={shown.includes(openLead) ? `${shown.indexOf(openLead) + 1} / ${shown.length}` : ''}
+						onBack={() => setOpenId(null)}
+						onStep={act.step}
+						onCompose={act.compose}
+						onMetaChat={openMetaChat}
+						metaOpening={metaOpening}
+						onMark={lead => updateMarks(prev => incrementWaSend(prev, lead))}
+						onResetMarks={lead => updateMarks(prev => resetWaSend(prev, lead))}
+						t={t}
+					/>
+				) : (
+					<>
+						<div className="ls-side__head">
+							<h1><Radar />{t.brand}</h1>
+							<Link className="ls-icon" href={`/${locale}/dashboard/meta-whatsapp`} title={t.metaWhatsApp} aria-label={t.metaWhatsApp}><MessageCircle /></Link>
+							<button type="button" className="ls-icon" title={t.manageKeys} aria-label={t.manageKeys} onClick={() => setKeysOpen(true)}><KeyRound /></button>
+							<button type="button" className="ls-icon ls-only-sm" title={t.close} aria-label={t.close} onClick={() => setSideOpen(false)}><X /></button>
 						</div>
-
-						<div className="mt-3 space-y-3">
-							<TagInput
-								label={t.cities}
-								values={cities}
-								onChange={setCities}
-								placeholder={t.cityPlaceholder}
-								suggestions={availableCities}
-								suggestionsLabel={t.suggestions}
+						<div className="ls-tabs" role="tablist">
+							<button type="button" role="tab" aria-selected={side === 'search'} onClick={() => showSide('search')}><Search />{t.newSearch}</button>
+							<button type="button" role="tab" aria-selected={side === 'saved'} onClick={() => showSide('saved')}>
+								<History />
+								{t.history}
+								{history.length ? <b>{history.length}</b> : null}
+							</button>
+						</div>
+						{side === 'search' ? (
+							<SearchPanel
+								form={form}
+								onForm={patchForm}
+								options={options}
+								ai={{ ...ai, onIntent: intent => setAi(prev => ({ ...prev, intent })), onSuggest: () => void suggestKeywords() }}
+								intentRef={intentRef}
+								keyMissing={keyMissing}
+								onKeys={() => setKeysOpen(true)}
+								busy={starting || Boolean(liveId)}
+								onStart={() => void startSearch()}
+								isAr={isAr}
+								t={t}
 							/>
-							<TagInput
-								label={t.categories}
-								tip={t.categoryTip}
-								values={categories}
-								onChange={setCategories}
-								placeholder={t.keywordPlaceholder}
-								suggestions={keywordSuggestions}
-								suggestionsLabel={t.suggestions}
+						) : (
+							<LeadHistoryPanel
+								history={history}
+								loading={historyLoading}
+								activeJobId={job?.jobId}
+								busy={historyBusy}
+								onOpen={id => void openSaved(id)}
+								onDownload={item => void downloadSaved(item)}
+								onToggleFavorite={item => void favoriteSaved(item)}
+								onDelete={deleteSaved}
+								locale={locale}
+								t={t}
 							/>
-						</div>
-
-						<div className="mt-4 flex flex-wrap items-center gap-4">
-							<label className="inline-flex items-center gap-2 text-sm text-slate-700">
-								<input
-									type="checkbox"
-									className="h-4 w-4 rounded border-slate-300 text-emerald-600"
-									checked={enrichWebsites}
-									onChange={e => setEnrichWebsites(e.target.checked)}
-								/>
-								{t.enrichWeb}
-							</label>
-							<label className="inline-flex items-center gap-2 text-sm text-slate-700">
-								<input
-									type="checkbox"
-									className="h-4 w-4 rounded border-slate-300 text-emerald-600"
-									checked={useOsm}
-									onChange={e => setUseOsm(e.target.checked)}
-								/>
-								{t.useOsm}
-							</label>
-							<button
-								type="button"
-								disabled={loading || !cities.length || !categories.length}
-								onClick={startSearch}
-								className="ms-auto inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
-							>
-								{loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-								{loading ? t.running : t.start}
-							</button>
-						</div>
-					</div>
-
-					<div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
-						<div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-800">
-							<Sparkles className="h-4 w-4 text-emerald-600" />
-							{t.aiTitle}
-						</div>
-						<textarea
-							value={aiIntent}
-							onChange={e => setAiIntent(e.target.value)}
-							rows={3}
-							placeholder={t.aiPlaceholder}
-							className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
-						/>
-						<div className="mt-2 flex flex-wrap gap-2">
-							<button
-								type="button"
-								disabled={aiLoading || aiIntent.trim().length < 3}
-								onClick={suggestKeywords}
-								className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-							>
-								{aiLoading ? (
-									<LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-								) : (
-									<Sparkles className="h-3.5 w-3.5" />
-								)}
-								{aiLoading ? t.aiSuggesting : t.aiSuggest}
-							</button>
-							{aiKeywords.length > 0 && (
-								<button
-									type="button"
-									onClick={applyAiKeywords}
-									className="inline-flex items-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700"
-								>
-									{t.aiApply}
-								</button>
-							)}
-						</div>
-						{aiKeywords.length > 0 && (
-							<div className="mt-3 flex flex-wrap gap-1">
-								{aiKeywords.map(k => (
-									<button
-										key={k}
-										type="button"
-										onClick={() => addCategory(k)}
-										className="rounded-md bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900"
-									>
-										+ {k}
-									</button>
-								))}
-							</div>
 						)}
-						{aiRationale && (
-							<div className="mt-3 max-h-28 flex-1 overflow-y-auto rounded-lg bg-slate-50 p-2 text-xs text-slate-600">
-								<MarkdownMessage content={aiRationale} />
-							</div>
-						)}
-					</div>
-				</section>
-
-				{error && (
-					<div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
-						{error}
-						{(job?.status === 'failed' || job?.status === 'running') &&
-						(job?.leadsCount || leads.length) > 0 ? (
-							<button
-								type="button"
-								onClick={() => void finalizePartialJob()}
-								disabled={loading}
-								className="ms-3 inline-flex rounded-md bg-rose-700 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
-							>
-								{t.finalizePartial}
-							</button>
-						) : null}
-					</div>
+					</>
 				)}
-				{!error &&
-					job?.status === 'running' &&
-					job?.currentStep === 'enrich_websites' &&
-					(job?.leadsCount || leads.length) > 0 && (
-						<div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-							<span>{t.stuckEnrich}</span>
-							<button
-								type="button"
-								onClick={() => void finalizePartialJob()}
-								disabled={loading}
-								className="inline-flex rounded-md bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
-							>
-								{t.finalizePartial}
-							</button>
-						</div>
-					)}
-				{warning && !error && (
-					<div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-						{warning}
-					</div>
-				)}
+			</aside>
 
-				<CompactPipeline job={job} isAr={isAr} t={t} />
-
-				<LeadSheet
-					leads={leads}
-					isAr={isAr}
-					t={t}
-					copied={copied}
-					onCopyCsv={copyCsv}
-					onDownloadCsv={downloadCsv}
-					onSelectLead={setSelectedLead}
-					selectedId={selectedLead?.id}
-					checkedIds={checkedIds}
-					onCheckedChange={setCheckedIds}
-					onComposeWhatsApp={() => openCompose('whatsapp')}
-					onComposeMessenger={() => openCompose('messenger')}
-					onComposeInstagram={() => openCompose('instagram')}
-					onMetaBulk={() => {
-						setMetaBulkScope('selected');
-						setMetaBulkOpen(true);
-					}}
-					onMetaBulkSheet={() => {
-						setMetaBulkScope('sheet');
-						setMetaBulkOpen(true);
-					}}
-					waSendCounts={waSendCounts}
-					onSelectFilter={applySelectFilter}
-				/>
-			</div>
-
-			<LeadWhatsAppCompose
-				open={waComposeOpen}
-				onClose={() => setWaComposeOpen(false)}
-				leads={checkedLeads}
-				t={t}
-				isAr={isAr}
-				channel={composeChannel}
-				onOpenedLead={markWaOpened}
-			/>
-
-			<LeadMetaBulkModal
-				open={metaBulkOpen}
-				onClose={() => setMetaBulkOpen(false)}
-				leads={metaBulkScope === 'sheet' ? leads : checkedLeads}
-				jobId={job?.jobId || null}
-				scope={metaBulkScope}
-				t={t}
-				isAr={isAr}
-			/>
-
-			<LeadHistoryPanel
-				open={historyOpen}
-				onClose={() => setHistoryOpen(false)}
-				history={history}
-				loading={historyLoading}
-				activeJobId={job?.jobId}
-				openingJobId={openingJobId}
-				downloadingJobId={downloadingJobId}
-				favoritingJobId={favoritingJobId}
-				deletingJobId={deletingJobId}
-				onOpen={openHistoryJob}
-				onDownload={downloadHistoryJob}
-				onToggleFavorite={toggleHistoryFavorite}
-				onDelete={deleteHistoryJob}
-				t={t}
-				isAr={isAr}
-			/>
-
-			<LeadDocViewer
-				lead={selectedLead}
-				open={Boolean(selectedLead)}
-				onClose={() => setSelectedLead(null)}
-				t={t}
-				isAr={isAr}
-				onOpenMetaChat={async lead => {
-					try {
-						const conv = await metaWhatsAppApi.openLead(lead.id);
-						window.location.href = `/${locale}/dashboard/meta-whatsapp?conversation=${conv.id}`;
-					} catch (err) {
-						setError(err?.response?.data?.message || t.error);
+			<main
+				className="ls-main"
+				onKeyDown={e => {
+					if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+						e.preventDefault();
+						searchRef.current?.focus();
 					}
 				}}
+			>
+				<div className="ls-phonebar ls-only-sm">
+					<button type="button" className="ls-btn is-primary" onClick={() => showSide('search')}><Search />{t.newSearch}</button>
+					<button type="button" className="ls-btn" onClick={() => showSide('saved')}><History />{t.history}</button>
+				</div>
+
+				{!job ? (
+					booting ? (
+						<div className="ls-wait"><LoaderCircle className="animate-spin" /></div>
+					) : (
+						<div className="ls-start">
+							<Radar />
+							<h2>{t.startTitle}</h2>
+							<p>{t.startHint}</p>
+							<ul>
+								{t.examples.map(example => (
+									<li key={example}>
+										<button type="button" onClick={() => describe(example)}>
+											{example}
+											{isAr ? <ArrowLeft /> : <ArrowRight />}
+										</button>
+									</li>
+								))}
+							</ul>
+						</div>
+					)
+				) : (
+					<>
+						<header className="ls-head">
+							<div className="ls-head__title">
+								<h2 dir="auto">{jobTitle || t.results}{jobMore > 0 ? ` +${jobMore}` : ''}</h2>
+								<p>{t.countAll.replace('{n}', leads.length)} <bdi>{(job.cities || []).join(t.comma)}</bdi></p>
+							</div>
+							<label className="ls-search">
+								<Search />
+								<input ref={searchRef} className="ls-input" type="search" value={filters.query} onChange={e => patchFilters({ query: e.target.value })} placeholder={t.findInResults} aria-label={t.findInResults} />
+							</label>
+							<div
+								className="ls-more"
+								onBlur={e => {
+									if (!e.currentTarget.contains(e.relatedTarget)) setMenuOpen(false);
+								}}
+								onKeyDown={e => {
+									if (e.key === 'Escape') setMenuOpen(false);
+								}}
+							>
+								<button type="button" className="ls-btn" aria-haspopup="menu" aria-expanded={menuOpen} disabled={!leads.length} onClick={() => setMenuOpen(open => !open)}><FileDown /><span>{t.export}</span></button>
+								{menuOpen ? (
+									<div className="ls-menu" role="menu" onClick={() => setMenuOpen(false)}>
+										<button type="button" role="menuitem" disabled={!shown.length} onClick={() => downloadLeadsCsv(shown, csvName)}><Download />{t.downloadCsv}<b>{shown.length}</b></button>
+										<button type="button" role="menuitem" disabled={!shown.length} onClick={() => void copyText(toCsv(shown), t.csvCopied)}><Copy />{t.copyCsv}<b>{shown.length}</b></button>
+										<button type="button" role="menuitem" className="has-line" disabled={Boolean(liveId) || !leads.some(hasPhone)} onClick={() => setBulkScope('sheet')}><LayoutTemplate />{t.metaBulkSheet}<b>{leads.filter(hasPhone).length}</b></button>
+									</div>
+								) : null}
+							</div>
+						</header>
+
+						{liveId ? <RunStatus job={job} isAr={isAr} t={t} onFinalize={() => void finalizePartial()} finalizing={finalizing} /> : null}
+						{problem || partial ? (
+							<div className={`ls-alert ${problem ? 'is-bad' : ''}`} role={problem ? 'alert' : undefined}>
+								<CircleAlert />
+								<span dir="auto">{problem || partial}</span>
+								{failedWithLeads && !offline ? <button type="button" className="ls-btn is-small" disabled={finalizing} onClick={() => void finalizePartial()}>{t.finalizePartial}</button> : null}
+							</div>
+						) : null}
+
+						{leads.length ? (
+							<>
+								<div className="ls-reach" role="group" aria-label={t.reachLabel}>
+									{CHANNELS.map(({ id, icon: Icon, has }) => {
+										const count = leads.filter(has).length;
+										return (
+											<button key={id} type="button" aria-pressed={filters.channels.includes(id)} disabled={!count} title={t.reachTip[id]} onClick={() => patchFilters({ channels: toggled(filters.channels, id) })}>
+												<span><Icon />{t.reach[id]}</span>
+												<strong>{count}</strong>
+												<i style={{ '--fill': count / leads.length }} />
+											</button>
+										);
+									})}
+								</div>
+
+								<div className="ls-filters">
+									<div className="ls-levels" role="group" aria-label={t.colContacted}>
+										{LEVELS.map(level => (
+											<button key={level} type="button" aria-pressed={filters.levels.includes(level)} disabled={!levelCounts[level] && !filters.levels.includes(level)} onClick={() => patchFilters({ levels: toggled(filters.levels, level) })}>
+												<i className={`is-${level}`} />
+												{t.levels[level]}
+												<b>{levelCounts[level]}</b>
+											</button>
+										))}
+									</div>
+									{cities.length > 1 ? (
+										<select className="ls-input is-small" value={filters.city} aria-label={t.colCity} onChange={e => patchFilters({ city: e.target.value })}>
+											<option value="">{t.allCities}</option>
+											{cities.map(([city, n]) => <option key={city} value={city}>{`${city} (${n})`}</option>)}
+										</select>
+									) : null}
+									{types.length > 1 ? (
+										<select className="ls-input is-small" value={filters.type} aria-label={t.colType} onChange={e => patchFilters({ type: e.target.value })}>
+											<option value="">{t.allTypes}</option>
+											{types.map(([type, n]) => <option key={type} value={type}>{`${type} (${n})`}</option>)}
+										</select>
+									) : null}
+									<select className="ls-input is-small" value={filters.sort} aria-label={t.sortBy} onChange={e => patchFilters({ sort: e.target.value })}>
+										{Object.entries(t.sorts).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+									</select>
+									{filtered ? (
+										<span className="ls-shown">
+											{t.shownOf.replace('{n}', shown.length).replace('{total}', leads.length)}
+											<button type="button" onClick={() => setFilters(prev => ({ ...EMPTY_FILTERS, sort: prev.sort }))}>{t.clearFilters}</button>
+										</span>
+									) : null}
+								</div>
+
+								{shown.length ? (
+									<LeadList leads={shown} openId={openId} checkedIds={checkedIds} sendCounts={sendCounts} does={does} t={t} />
+								) : (
+									<div className="ls-wait"><p>{t.noMatch}</p></div>
+								)}
+							</>
+						) : (
+							<div className="ls-wait"><p>{liveId ? t.runEmpty : t.noResults}</p></div>
+						)}
+
+						{checkedLeads.length ? (
+							<div className="ls-picked" role="region" aria-label={t.selection}>
+								<button type="button" className="ls-icon" title={t.waClear} aria-label={t.waClear} onClick={() => setCheckedIds(new Set())}><X /></button>
+								<div className="ls-picked__n">
+									<b>{t.waSelected.replace('{n}', checkedLeads.length)}</b>
+									{hiddenChecked ? <small>{t.hiddenSelected.replace('{n}', hiddenChecked)}</small> : null}
+								</div>
+								<PickedBtn icon={FaWhatsapp} label={t.waCompose} n={checkedLeads.filter(hasPhone).length} primary onClick={() => setCompose({ channel: 'whatsapp' })} />
+								<PickedBtn icon={LayoutTemplate} label={t.metaBulk} n={checkedLeads.filter(hasPhone).length} onClick={() => setBulkScope('selected')} />
+								<PickedBtn icon={FaFacebookMessenger} label={t.msgCompose} n={checkedLeads.filter(buildMessengerUrl).length} onClick={() => setCompose({ channel: 'messenger' })} />
+								<PickedBtn icon={FaInstagram} label={t.igCompose} n={checkedLeads.filter(buildInstagramUrl).length} onClick={() => setCompose({ channel: 'instagram' })} />
+								<PickedBtn icon={Download} label="CSV" n={checkedLeads.length} onClick={() => downloadLeadsCsv(checkedLeads, csvName)} />
+							</div>
+						) : null}
+					</>
+				)}
+			</main>
+
+			<LeadWhatsAppCompose
+				open={Boolean(compose)}
+				onClose={() => setCompose(null)}
+				leads={composeLeads}
+				t={t}
+				isAr={isAr}
+				channel={compose?.channel || 'whatsapp'}
+				onOpenedLead={lead => updateMarks(prev => incrementWaSend(prev, lead))}
+			/>
+			<LeadMetaBulkModal
+				open={Boolean(bulkScope)}
+				onClose={() => setBulkScope(null)}
+				leads={bulkScope === 'sheet' ? leads : checkedLeads}
+				jobId={job?.jobId || null}
+				scope={bulkScope || 'selected'}
+				t={t}
+				isAr={isAr}
 			/>
 			<FitnessKeysModal
 				open={keysOpen}
 				onClose={() => setKeysOpen(false)}
 				isAr={isAr}
-				copy={keysCopy}
-				onSaved={() => {
-					void fitnessLeadsApi.credentials().then(setCredentials).catch(() => null);
-				}}
+				copy={t.keys}
+				onSaved={() => void fitnessLeadsApi.credentials().then(setCredentials).catch(() => null)}
 			/>
 		</div>
+	);
+}
+
+function PickedBtn({ icon: Icon, label, n, primary, onClick }) {
+	return (
+		<button type="button" className={`ls-btn is-small ${primary ? 'is-primary' : ''}`} disabled={!n} title={label} onClick={onClick}>
+			<Icon />
+			<span>{label}</span>
+			<b>{n}</b>
+		</button>
 	);
 }
