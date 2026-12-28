@@ -7345,28 +7345,63 @@
 				]
 			},
 			"film": {
-				"title": "Watch it at work.",
-				"text": "One client, from the first form to the weekly report.",
-				"play": "Watch the full tour",
-				"length": "7½ minutes, in Arabic",
-				"playerLabel": "So7baFit product video",
+				"title": "Your screen, and your client's.",
+				"text": "What you change on the laptop reaches them on their phone.",
 				"close": "Close",
 				"chaptersLabel": "Chapters",
-				"chapters": [
-					"Introduction",
-					"The intake form",
-					"The client fills it in",
-					"Reviewing the answers",
-					"Preparing your content",
-					"Adding the client",
-					"The client starts",
-					"Daily follow-up",
-					"The weekly report",
-					"Payments and renewals",
-					"WhatsApp",
-					"The app in your colours",
-					"Extras"
-				]
+				"coach": {
+					"name": "The coach",
+					"text": "From the intake form to your reply on the weekly report.",
+					"parts": [
+						"Intake form",
+						"Workout plan",
+						"All your clients",
+						"Weekly report",
+						"WhatsApp"
+					],
+					"play": "Watch the coach's video",
+					"length": "7½ minutes, in Arabic",
+					"playerLabel": "So7baFit video for coaches",
+					"chapters": [
+						"Introduction",
+						"The intake form",
+						"The client fills it in",
+						"Reviewing the answers",
+						"Preparing your content",
+						"Adding the client",
+						"The client starts",
+						"Daily follow-up",
+						"The weekly report",
+						"Payments and renewals",
+						"WhatsApp",
+						"The app in your colours",
+						"Extras"
+					]
+				},
+				"client": {
+					"name": "The client",
+					"text": "Workouts, meals and messages with you, in one app.",
+					"parts": [
+						"Workout",
+						"Meals",
+						"Chat",
+						"Stats",
+						"Calendar",
+						"Dark mode"
+					],
+					"play": "Watch the app video",
+					"length": "3½ minutes, in Arabic",
+					"playerLabel": "Tour of the client app",
+					"chapters": [
+						"Introduction",
+						"Workout",
+						"Meals",
+						"Your coach",
+						"Progress",
+						"Your day",
+						"Your way"
+					]
+				}
 			},
 			"where": {
 				"title": "Right now, everything lives somewhere else.",

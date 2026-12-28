@@ -1,124 +1,316 @@
-/* Landing page: the product video (Film.jsx). Dark in both themes, like a screening room;
-   it continues the hero's charcoal foot. --p runs 0 to 1 while the frame grows. */
+/* Landing page: the two product films (Film.jsx). Dark in both themes, like a screening room;
+   it continues the hero's charcoal foot.
+   --p runs 0 to 1 as the laptop becomes a phone, --e as its lid opens. */
+
+@property --p {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
 
 .hm-film {
 	background: #15181e;
 	color: #fff;
 }
 .hm-film__head {
-	padding-block: clamp(64px, 8vw, 112px) clamp(32px, 4vw, 56px);
+	padding-block: clamp(64px, 8vw, 112px) clamp(24px, 3vw, 40px);
 }
 .hm-film .hm-lead {
 	color: #c5cad3;
 }
-
 .hm-film__track {
+	scroll-margin-top: 68px;
+}
+.hm-film__stage {
+	--p: 0;
+	--e: 1;
+	/* Laptop and phone sizes; the device is always somewhere between the two. */
+	--lw: min(100vw - 64px, 700px);
+	--ph: min(100svh - 390px, 720px);
+	--lh: calc(var(--lw) / 1.6);
+	--pw: calc(var(--ph) * 0.4505);
+	overflow: clip;
+	padding-block: 8px 48px;
+}
+.hm-film__stage[data-side='client'] {
 	--p: 1;
-	scroll-margin-top: 260px;
-	padding: 0 20px 72px;
 }
-.hm-film__frame {
-	position: relative;
-	display: block;
-	width: 100%;
-	overflow: hidden;
-	aspect-ratio: 16 / 9;
-	border-radius: 18px;
-	background: #0b1430;
-	color: #fff;
+.hm-film__grid {
+	display: grid;
+	height: 100%;
+	gap: 24px;
+}
+
+/* ---------- The two names ---------- */
+
+.hm-film__side h3 button {
+	padding-block: 2px;
+	color: #6d7685;
+	font-size: clamp(2.125rem, 4.4vw, 4rem);
+	font-weight: 700;
+	line-height: 1.35;
+	text-align: start;
 	cursor: pointer;
-	isolation: isolate;
+	transition: color 400ms;
 }
-.hm-film__frame video {
+.hm[lang='en'] .hm-film__side h3 button {
+	font-size: clamp(1.75rem, 2.9vw, 3rem);
+}
+:root .hm .hm-film__side h3 button {
+	font-family: var(--hm-display);
+	font-stretch: 125%;
+}
+.hm-film__side h3 button:hover {
+	color: #aab2bf;
+}
+.hm-film__side h3 [aria-expanded='true'] {
+	color: #fff;
+}
+.hm-film__body {
+	display: grid;
+	grid-template-rows: 0fr;
+	opacity: 0;
+	transition: grid-template-rows 600ms var(--hm-ease), opacity 300ms;
+}
+.hm-film__body:not([inert]) {
+	grid-template-rows: 1fr;
+	opacity: 1;
+	transition: grid-template-rows 600ms var(--hm-ease), opacity 400ms 150ms;
+}
+.hm-film__body > div {
+	overflow: hidden;
+	/* Room for the focus ring, which the clip would cut. */
+	margin-inline: -8px;
+	padding-inline: 8px;
+}
+.hm-film__body p {
+	max-width: 26em;
+	color: #c5cad3;
+	text-wrap: balance;
+}
+.hm-film__body ul {
+	display: none;
+}
+.hm-film__body li button {
+	position: relative;
+	width: 100%;
+	padding: 9px 0 11px;
+	color: #9aa2af;
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: start;
+	cursor: pointer;
+	transition: color 300ms;
+}
+.hm-film__body li button:hover,
+.hm-film__body li [aria-current] {
+	color: #fff;
+}
+.hm-film__body li button::before,
+.hm-film__body li button::after {
+	position: absolute;
+	height: 2px;
+	background: #2e343e;
+	content: '';
+	inset: auto 0 0;
+}
+.hm-film__body li button::after {
+	background: var(--hm-lime);
+	transform: scaleX(0);
+	transform-origin: 0 50%;
+}
+.hm[dir='rtl'] .hm-film__body li button::after {
+	transform-origin: 100% 50%;
+}
+.hm-film__body:not([inert]) li [aria-current]::after {
+	animation: hm-film-part var(--part) linear forwards;
+}
+@keyframes hm-film-part {
+	to {
+		transform: scaleX(1);
+	}
+}
+.hm-film__go {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 18px;
+	padding-block: 16px 14px;
+}
+.hm-film__go .hm-btn {
+	gap: 10px;
+}
+.hm-film__go small {
+	color: #c5cad3;
+	font-size: 0.9375rem;
+}
+.hm .hm-film__stage button:focus-visible {
+	outline: 3px solid var(--hm-lime);
+	outline-offset: 3px;
+}
+.hm .hm-film__body li button:focus-visible {
+	outline-offset: -3px;
+}
+
+/* ---------- The device ---------- */
+
+.hm-film__desk {
+	display: grid;
+	align-content: center;
+	justify-items: center;
+	min-width: 0;
+	perspective: 1600px;
+}
+.hm-device {
+	position: relative;
+	width: calc(var(--lw) + (var(--pw) - var(--lw)) * var(--p));
+	height: calc(var(--lh) + (var(--ph) - var(--lh)) * var(--p));
+	padding: calc(8px + 3px * var(--p));
+	border-radius: calc(16px + (var(--pw) * 0.14 - 16px) * var(--p));
+	background: #050608;
+	box-shadow: 0 0 0 1.5px #4a515e;
+	transform: rotateX(calc((1 - var(--e)) * -72deg)) rotateY(calc(4 * var(--p) * (1 - var(--p)) * 22deg));
+	transform-origin: 50% 100%;
+	will-change: width, height, transform;
+}
+.hm-device__screen {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	border-radius: calc(9px + (var(--pw) * 0.14 - 20px) * var(--p));
+	background: #101216;
+	contain: strict;
+}
+.hm-device__screen video {
+	position: absolute;
+	inset: 0;
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
 }
-.hm-film__frame::after {
-	position: absolute;
-	z-index: 1;
-	inset: 0;
-	background: radial-gradient(closest-side, rgb(9 12 20 / 0.62), transparent) 50% 55% / 640px 480px no-repeat, rgb(9 12 20 / 0.5);
-	content: '';
-	transition: opacity 250ms;
+.hm-device__screen video + video {
+	opacity: clamp(0, (var(--p) - 0.35) * 3.4, 1);
 }
-.hm-film__play {
-	position: absolute;
-	z-index: 2;
-	inset: 0;
-	display: grid;
-	align-content: center;
-	justify-items: center;
-	line-height: 1.4;
+/* The keyboard half, seen edge on. It folds away as the phone takes over. */
+.hm-device__base {
+	width: calc(var(--lw) * 1.1);
+	height: 14px;
+	margin-top: 1px;
+	border-radius: 3px 3px 14px 14px;
+	background: linear-gradient(#15181e, #15181e) 50% 0 / 15% 5px no-repeat, #4a515e;
+	opacity: clamp(0, 1 - var(--p) * 4, 1);
+	transform: scaleX(calc(1 - var(--p) * 0.7));
 }
-.hm-film__play i {
-	display: grid;
-	width: 72px;
-	height: 72px;
-	margin-bottom: 12px;
+.hm-device__play {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	cursor: pointer;
+}
+.hm-device__play i {
+	position: absolute;
+	bottom: 22%;
+	display: none;
+	width: 76px;
+	height: 76px;
 	place-items: center;
 	border-radius: 50%;
 	background: var(--hm-lime);
 	color: #15181e;
+	inset-inline-start: -38px;
 	transition: scale 300ms var(--hm-ease);
 }
-.hm-film__play svg {
+.hm-device__play svg {
 	translate: 2px 0;
 }
-.hm-film__play b {
-	font-size: clamp(1.125rem, 1.8vw, 1.625rem);
-	font-weight: 700;
+.hm-device__play:hover i {
+	scale: 1.12;
 }
-.hm-film__play small {
-	color: #dfe3ea;
-	font-size: 0.9375rem;
-}
-.hm-film__frame:hover::after {
-	opacity: 0.75;
-}
-.hm-film__frame:hover i {
-	scale: 1.1;
-}
-.hm-film__frame:active i {
-	scale: 0.96;
-}
-.hm .hm-film__frame:focus-visible {
-	outline: 4px solid var(--hm-lime);
-	outline-offset: -8px;
+.hm-device__play:active i {
+	scale: 0.95;
 }
 
 @media (min-width: 960px) {
+	.hm-film__stage {
+		--lw: min(60vw, (100svh - 200px) * 1.6, 1020px);
+		--ph: min(100svh - 130px, 860px);
+		padding-block: 0;
+	}
+	.hm-film__grid {
+		grid-template-columns: minmax(250px, 1fr) auto;
+		align-items: center;
+		gap: clamp(32px, 5vw, 88px);
+	}
+	.hm-film__desk {
+		width: var(--lw);
+		height: var(--ph);
+	}
+	.hm-film__body ul {
+		display: grid;
+		max-width: 340px;
+		margin-top: 14px;
+	}
+	.hm-film__go {
+		padding-block: 24px 28px;
+	}
+	.hm-device__play i {
+		display: grid;
+	}
+}
+@media (min-width: 960px) and (max-height: 760px) {
+	.hm-film__body ul {
+		display: none;
+	}
+}
+
+/* Pinned while the laptop becomes the phone. Keep in step with SCROLLS in Film.jsx. */
+@media (min-height: 600px) and (prefers-reduced-motion: no-preference) {
 	.hm-film__track {
-		scroll-margin-top: 68px;
-		height: calc(150svh - 68px);
-		padding: 0;
+		height: calc(270svh - 68px);
 	}
 	.hm-film__stage {
 		position: sticky;
 		top: 68px;
 		height: calc(100svh - 68px);
-		overflow: clip;
 	}
-	.hm-film__frame {
-		height: 100%;
-		aspect-ratio: auto;
-		border-radius: calc((1 - var(--p)) * 40px);
-		transform: scale(calc(0.66 + 0.34 * var(--p)));
-		transform-origin: 50% 0;
-		will-change: transform;
+}
+@media (max-width: 959px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+	.hm-film__stage {
+		padding-block: 8px 20px;
 	}
-	.hm-film__play i {
-		width: 112px;
-		height: 112px;
-		margin-bottom: 18px;
+	.hm-film__grid {
+		grid-template-rows: auto minmax(0, 1fr);
+		gap: 8px;
 	}
-	.hm-film__play svg {
-		width: 46px;
-		height: 46px;
-		translate: 3px 0;
+}
+@media (min-width: 640px) and (max-height: 599px) {
+	.hm-film__stage {
+		--lw: 48vw;
+		--ph: max(100svh - 90px, 280px);
 	}
-	.hm-film__play small {
-		font-size: 1.0625rem;
+	.hm-film__grid {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+	}
+	.hm-film__desk {
+		width: calc(var(--lw) * 1.1);
+		height: var(--ph);
+	}
+}
+/* Not pinned (short screens): the names switch it, and it still glides. */
+@media (max-height: 599px) {
+	.hm-film__stage {
+		transition: --p 900ms var(--hm-ease);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.hm-film__stage {
+		--ph: min(100svh - 130px, 640px);
+		padding-block: 24px 72px;
+	}
+	.hm-film__body li [aria-current]::after {
+		transform: scaleX(1);
 	}
 }
 
