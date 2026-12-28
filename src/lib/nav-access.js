@@ -42,6 +42,7 @@ export const PAGE_HREFS_BY_ID = {
 	webTranslator: ['/dashboard/web-translator'],
 	siteInspector: ['/dashboard/site-inspector'],
 	marketing: ['/dashboard/marketing'],
+	contentStudio: ['/dashboard/content-studio'],
 	phoneCheck: ['/dashboard/phone-check'],
 	fitnessLeads: ['/dashboard/fitness-leads'],
 	metaWhatsApp: ['/dashboard/meta-whatsapp'],
@@ -160,6 +161,7 @@ export const NAV_HREFS = {
 		'/dashboard/web-translator',
 		'/dashboard/site-inspector',
 		'/dashboard/marketing',
+		'/dashboard/content-studio',
 		'/dashboard/learning',
 		'/dashboard/learning/management',
 		'/dashboard/learning/study',
@@ -189,6 +191,7 @@ export const DEFAULT_LOCKED_PAGE_IDS = [
 	'metaWhatsApp',
 	'facebookEngagement',
 	'money',
+	'contentStudio',
 ];
 
 /** Never lockable: every role must keep a home and an account page. */

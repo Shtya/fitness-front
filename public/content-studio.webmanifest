@@ -1,0 +1,19 @@
+{
+  "name": "استوديو المحتوى",
+  "short_name": "الاستوديو",
+  "description": "من الفكرة للفيديو المنشور",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "/content-studio-app",
+  "start_url": "/ar/dashboard/content-studio",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fffdf8",
+  "theme_color": "#5b6930",
+  "icons": [
+    { "src": "/icons/content-studio-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/content-studio-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/content-studio-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "فكرة جديدة", "url": "/ar/dashboard/content-studio?tab=ideas&add=1" }]
+}

@@ -1,0 +1,39 @@
+/* Olive, beige and quiet gold on the dashboard's own surfaces. Everything is scoped to .cs, so no other page changes. */
+.cs {
+	--cs-olive: #5b6930;
+	--cs-olive-deep: #465124;
+	--cs-gold: #a8853a;
+	--cs-tint: #f3efe2;
+	--cs-line: #e2dac4;
+	--cs-card: #fffdf8;
+	--cs-ink: #2a2d1e;
+	--cs-soft: #6a6a55;
+	--cs-on: #ffffff;
+	color: var(--cs-ink);
+	color-scheme: light;
+}
+html.dark .cs {
+	--cs-olive: #a9b86f;
+	--cs-olive-deep: #c0cd8b;
+	--cs-gold: #d3b368;
+	--cs-tint: #2a2d20;
+	--cs-line: #3c4030;
+	--cs-card: #1e2118;
+	--cs-ink: #efecdf;
+	--cs-soft: #b3b09b;
+	--cs-on: #1a1d12;
+	color-scheme: dark;
+}
+.cs-card { background: var(--cs-card); border: 1px solid var(--cs-line); border-radius: 16px; }
+.cs-input { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--cs-line); background: var(--cs-card); color: var(--cs-ink); padding: 9px 12px; font-size: 16px; line-height: 1.7; }
+.cs-input::placeholder { color: var(--cs-soft); opacity: 0.85; }
+.cs-input:disabled { opacity: 0.65; }
+textarea.cs-input { line-height: 1.9; resize: vertical; }
+.cs :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--cs-olive); outline-offset: 2px; }
+.cs .cs-ayah { font-family: 'Amiri Quran', 'Scheherazade New', 'Amiri', serif !important; font-size: 1.45rem; line-height: 2.5; font-weight: 400; }
+.cs-scroll { scrollbar-width: none; }
+.cs-scroll::-webkit-scrollbar { display: none; }
+.cs input[type='range'] { accent-color: var(--cs-olive); width: 100%; }
+.cs input[type='checkbox'] { accent-color: var(--cs-olive); width: 20px; height: 20px; flex: none; }
+/* The dialog is drawn outside the page, so it carries the class itself. */
+.cs.cs-dialog { background: var(--cs-card); border-color: var(--cs-line); }

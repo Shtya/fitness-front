@@ -316,6 +316,7 @@ export default function Layout({ children }) {
 		pathname.startsWith('/site') ||
 		pathname.startsWith('/open') ||
 		pathname.startsWith('/particle-playground') ||
+		pathname.startsWith('/olive-waitlist') ||
 		// legal pages: public, no dashboard (its requests sent signed-out visitors to the login page)
 		isLegalPath(pathname) ||
 		pathname === '/';
