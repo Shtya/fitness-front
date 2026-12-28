@@ -1,138 +1,112 @@
 "use client";
 
 import { useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
-import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
-import { Check, MessageCircle, PauseCircle, Rocket, Users } from "lucide-react";
-import { SectionHead, Tabs } from "./ui";
+import { useTranslations } from "next-intl";
+import { CLIENTS_EVENT } from "./clients";
+import Heading from "./Heading";
+import { useRoll } from "./motion";
 
 /**
  * Coach price list, in EGP. Plans differ by how many active clients a coach has.
  * Quarterly is 3 months less ~7%; yearly is 10 months for 12.
  */
 const PLANS = [
-	{ id: "starter", clients: 15, price: { month: 750, quarter: 2100, year: 7500 }, features: 5 },
-	{ id: "pro", clients: 40, price: { month: 1500, quarter: 4200, year: 15000 }, features: 6, featured: true },
-	{ id: "elite", clients: 100, price: { month: 2800, quarter: 7800, year: 28000 }, features: 5 },
+	{ id: "starter", name: "Starter", clients: 15, price: { month: 750, quarter: 2100, year: 7500 } },
+	{ id: "pro", name: "Pro", clients: 40, price: { month: 1500, quarter: 4200, year: 15000 } },
+	{ id: "elite", name: "Elite", clients: 100, price: { month: 2800, quarter: 7800, year: 28000 } },
 ];
 const MONTHS = { month: 1, quarter: 3, year: 12 };
-const EXTRAS = [
-	{ id: "whatsapp", icon: MessageCircle },
-	{ id: "setup", icon: Rocket },
-	{ id: "pause", icon: PauseCircle },
-	{ id: "more", icon: Users },
-];
+const money = value => new Intl.NumberFormat("en-US").format(Math.round(value));
 
 export default function Pricing() {
-	const t = useTranslations("home.priceList");
-	const locale = useLocale();
-	const reduced = useReducedMotion();
+	const t = useTranslations("home.page.price");
+	const page = useTranslations("home.page");
+	const [count, setCount] = useState(22);
 	const [cycle, setCycle] = useState("month");
-	const money = value => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(Math.round(value));
+
+	const monthly = plan => plan.price[cycle] / MONTHS[cycle];
+	const fit = PLANS.find(plan => count <= plan.clients);
+	const total = fit.price[cycle];
+	const shownPrice = useRoll(monthly(fit));
+	const saved = fit.price.month * MONTHS[cycle] - total;
+
+	const pick = value => {
+		setCount(value);
+		window.dispatchEvent(new CustomEvent(CLIENTS_EVENT, { detail: value }));
+	};
 
 	return (
-		<section id="pricing-section" aria-labelledby="pricing-heading" className="hm-section hm-section--chalk">
-			<div className="hm-container">
-				<SectionHead
-					id="pricing-heading"
-					eyebrow={t("eyebrow")}
-					title={t("title")}
-					lead={t("lead")}
-					aside={
-						<Tabs
-							group="price-cycle"
-							label={t("cycleLabel")}
-							value={cycle}
-							onChange={setCycle}
-							items={["month", "quarter", "year"].map(id => ({ id, label: t(`cycles.${id}`) }))}
-						/>
-					}
-				/>
-
-				<div id="price-cycle-panel" role="tabpanel" aria-labelledby={`price-cycle-tab-${cycle}`} className="hm-price__grid">
-					{PLANS.map((plan, index) => {
-						const total = plan.price[cycle];
-						const perMonth = total / MONTHS[cycle];
-						const saved = plan.price.month * MONTHS[cycle] - total;
-						return (
-							<motion.article
-								key={plan.id}
-								className={`hm-price__card${plan.featured ? " is-featured" : ""}`}
-								initial={reduced ? false : { opacity: 0, y: 28 }}
-								whileInView={{ opacity: 1, y: 0 }}
-								viewport={{ once: true, margin: "0px 0px -10% 0px" }}
-								transition={{ duration: 0.6, delay: reduced ? 0 : index * 0.08, ease: [0.2, 0.8, 0.2, 1] }}
-								aria-labelledby={`plan-${plan.id}`}
-							>
-								{plan.featured ? <span className="hm-price__badge">{t("popular")}</span> : null}
-								<header>
-									<h3 id={`plan-${plan.id}`} className="hm-h3">
-										{t(`plans.${plan.id}.name`)}
-									</h3>
-									<p className="hm-body mt-2">{t(`plans.${plan.id}.tagline`)}</p>
-								</header>
-
-								<div className="hm-price__amount">
-									<span className="hm-price__value">{money(perMonth)}</span>
-									<span className="hm-price__unit">
-										{t("currency")}
-										<br />
-										{t("perMonth")}
-									</span>
-								</div>
-								<p className="hm-price__billed">
-									{cycle === "month"
-										? t("billedMonthly")
-										: t("billedTotal", { total: money(total), cycle: t(`billedEvery.${cycle}`) })}
-									{saved > 0 ? <span className="hm-price__save">{t("save", { amount: money(saved) })}</span> : null}
-								</p>
-
-								<p className="hm-price__clients">
-									<Users size={16} aria-hidden="true" />
-									{t("clients", { count: money(plan.clients) })}
-								</p>
-
-								<ul className="hm-price__features">
-									{Array.from({ length: plan.features }, (_, i) => (
-										<li key={i}>
-											<Check size={16} strokeWidth={2.5} aria-hidden="true" />
-											<span>{t(`plans.${plan.id}.features.${i}`)}</span>
-										</li>
-									))}
-								</ul>
-
-								<Link
-									href="/auth"
-									className={`hm-btn ${plan.featured ? "hm-btn--accent" : "hm-btn--primary"} hm-price__cta`}
-								>
-									{t("cta")}
-								</Link>
-							</motion.article>
-						);
-					})}
+		<section id="pricing-section" className="hm-price" aria-labelledby="price-title">
+			<div className="hm-wrap">
+				<div className="hm-price__ask">
+					<div>
+						<Heading id="price-title">{t("title")}</Heading>
+						<p className="hm-lead">{t("lead")}</p>
+					</div>
+					<output htmlFor="price-count" className="hm-price__count">
+						<b>{count}</b> {t("unit")}
+					</output>
+					<input
+						id="price-count"
+						type="range"
+						min="1"
+						max="100"
+						value={count}
+						aria-label={t("slider")}
+						onChange={e => pick(Number(e.target.value))}
+						style={{ "--at": (count - 1) / 99 }}
+					/>
+					<div className="hm-price__answer" aria-live="polite">
+						<p>
+							{t("fits")} <strong>{fit.name}</strong>
+						</p>
+						<p className="hm-price__sum">
+							<b>{money(shownPrice)}</b> {t("currency")} {t("perMonth")}
+						</p>
+						<p>{t("perClient", { amount: money(monthly(fit) / count) })}</p>
+						<p className="hm-small">{t(`billed.${cycle}`, { total: money(total), saved: money(saved) })}</p>
+					</div>
+					<div className="hm-price__act">
+						<fieldset className="hm-cycle">
+							<legend className="sr-only">{t("cycleLabel")}</legend>
+							{Object.keys(MONTHS).map(id => (
+								<label key={id}>
+									<input type="radio" name="cycle" checked={cycle === id} onChange={() => setCycle(id)} />
+									<span>{t(`cycles.${id}`)}</span>
+								</label>
+							))}
+						</fieldset>
+						<a href="#contact-section" className="hm-btn">
+							{page("cta")}
+						</a>
+					</div>
 				</div>
 
-				<ul className="hm-price__extras">
-					{EXTRAS.map(({ id, icon: Icon }) => (
-						<li key={id}>
-							<span className="hm-price__extra-icon" aria-hidden="true">
-								<Icon size={18} />
-							</span>
-							<div>
-								<p className="hm-price__extra-title">{t(`extras.${id}.title`)}</p>
-								<p className="hm-body">{t(`extras.${id}.text`)}</p>
-							</div>
-						</li>
+				<div className="hm-plans" style={{ "--fit": PLANS.indexOf(fit) }}>
+					{PLANS.map(plan => (
+						<article key={plan.id} className={plan === fit ? "is-fit" : undefined}>
+							<h3>{plan.name}</h3>
+							<p className="hm-plans__cap">{t("upTo", { count: plan.clients })}</p>
+							<p className="hm-plans__price">
+								<b>{money(monthly(plan))}</b> {t("currency")} {t("perMonth")}
+							</p>
+							<ul>
+								{t.raw(`plans.${plan.id}`).map(feature => (
+									<li key={feature}>{feature}</li>
+								))}
+							</ul>
+						</article>
 					))}
-				</ul>
+				</div>
 
-				<p className="hm-price__note">
-					{t("note")}{" "}
-					<a href="#contact-section" className="hm-link hm-focus">
-						{t("talk")}
-					</a>
-				</p>
+				<dl className="hm-extras">
+					{t.raw("extras").map(([title, text]) => (
+						<div key={title}>
+							<dt>{title}</dt>
+							<dd>{text}</dd>
+						</div>
+					))}
+				</dl>
 			</div>
 		</section>
 	);

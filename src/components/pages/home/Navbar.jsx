@@ -1,14 +1,8 @@
 "use client";
 
 import { useTranslations, useLocale } from "next-intl";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-	BadgeDollarSign,
-	Dumbbell, Menu, X, LogOut, LayoutDashboard,
-	User, Crown, Shield, Star, ChevronDown,
-	Building2, Wallet, CalendarDays, MessageCircle,
-	Home, Info, Layers, CircleHelp, Mail, Sun, Moon, ArrowLeft, ArrowRight,
-} from "lucide-react";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
+import { Building2, CalendarDays, Dumbbell, MessageCircle, Moon, Sun, User, Wallet } from "lucide-react";
 import { useState, useEffect, useRef, useTransition, useMemo } from "react";
 import { Link } from "@/i18n/navigation";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -68,28 +62,19 @@ function getDashboardPath(userOrRole) {
 	return resolvePostLoginPath({ role: userOrRole });
 }
 
-function getRoleIcon(role) {
-	const s = { height: "10px", width: "10px" };
-	if (role === "super_admin") return <Crown style={s} />;
-	if (role === "admin") return <Shield style={s} />;
-	if (role === "coach") return <Star style={s} />;
-	return <User style={s} />;
-}
-
 function getRoleLabel(role, t) {
 	try { return t(`roles.${role}`); } catch { return role; }
 }
 
 function getRoleQuickLinks(role, t) {
-	const isAdmin = ["admin", "super_admin", "coach"].includes(role);
-	const link = (key, href, Icon, tone) => ({ href, icon: <Icon />, label: t(`quickLinks.${key}`), hint: t(`quickLinks.hints.${key}`), tone });
-	const common = [
-		link("myCalendar", "/workspace?tab=calendar", CalendarDays, "sky"),
-		link("whatsapp", "/dashboard/whatsapp", MessageCircle, "wa"),
-		link("money", "/money", Wallet, "amber"),
+	const isTeam = ["admin", "super_admin", "coach"].includes(role);
+	const link = (key, href, Icon) => ({ href, Icon, label: t(`quickLinks.${key}`), hint: t(`quickLinks.hints.${key}`) });
+	return [
+		isTeam ? link("workspace", "/dashboard/workspace", Building2) : link("myExercise", "/dashboard/my/workouts", Dumbbell),
+		link("myCalendar", "/workspace?tab=calendar", CalendarDays),
+		link("whatsapp", "/dashboard/whatsapp", MessageCircle),
+		link("money", "/money", Wallet),
 	];
-	if (isAdmin) return [link("workspace", "/dashboard/workspace", Building2, "accent"), ...common];
-	return [link("myExercise", "/dashboard/my/workouts", Dumbbell, "accent"), ...common];
 }
 
 // ─── LangSwitch ───────────────────────────────────────────────────────────────
@@ -130,7 +115,7 @@ export function LangSwitch({ tone = "surface" }) {
 			onClick={toggle}
 			disabled={isPending}
 			aria-label={isEN ? t("langSwitch.ariaToAr") : t("langSwitch.ariaToEn")}
-			className={[
+			className={tone === "nav" ? "hm-nav__lang" : [
 				"inline-flex h-10 items-center justify-center rounded-full px-3 text-[13px] font-semibold transition-colors disabled:cursor-wait disabled:opacity-50",
 				onPhoto ? "text-white hover:bg-white/15" : "text-[var(--hm-ink,#161616)] hover:bg-[var(--hm-chalk,rgba(0,0,0,0.05))]",
 			].join(" ")}
@@ -143,23 +128,20 @@ export function LangSwitch({ tone = "surface" }) {
 
 // ─── Account menu ─────────────────────────────────────────────────────────────
 
+const menuItems = root => [...(root?.querySelectorAll("[data-um-item]") || [])].filter(el => el.offsetParent);
+
 function AccountMenu({ user, onClose, onSignOut, triggerRef }) {
 	const t = useTranslations("home.navbar");
-	const locale = useLocale();
 	const { mode, setMode } = useTheme();
 	const menuRef = useRef(null);
-	const quickLinks = getRoleQuickLinks(user.role, t);
-	const lastIsOdd = quickLinks.length % 2 === 1;
-	const isDark = mode === "dark";
-	const Forward = locale === "ar" ? ArrowLeft : ArrowRight;
 
 	// Focus the first item on open; arrows / Home / End move between items.
 	useEffect(() => {
-		menuRef.current?.querySelector("[data-um-item]")?.focus({ preventScroll: true });
+		menuItems(menuRef.current)[0]?.focus({ preventScroll: true });
 	}, []);
 
 	const onKeyDown = event => {
-		const items = [...(menuRef.current?.querySelectorAll("[data-um-item]") || [])];
+		const items = menuItems(menuRef.current);
 		const index = items.indexOf(document.activeElement);
 		const go = next => {
 			event.preventDefault();
@@ -182,101 +164,66 @@ function AccountMenu({ user, onClose, onSignOut, triggerRef }) {
 			role="menu"
 			aria-label={t("dropdown.openMenu")}
 			onKeyDown={onKeyDown}
-			initial={{ opacity: 0, y: -8, scale: 0.97 }}
-			animate={{ opacity: 1, y: 0, scale: 1 }}
-			exit={{ opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.12 } }}
-			transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+			initial={{ opacity: 0, scale: 0.9 }}
+			animate={{ opacity: 1, scale: 1 }}
+			exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
+			transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
 			className="hm-um"
 		>
-			{/* Identity card in the organisation's colours */}
-			<div className="hm-um__card">
-				<div className="hm-um__card-top">
-					<span className="hm-um__avatar is-lg" aria-hidden="true">
-						{getInitials(user.name)}
-						<i className="hm-um__online" />
-					</span>
-					<div className="hm-um__who">
-						<p className="hm-um__name" dir="auto">{user.name}</p>
-						{user.email ? <p className="hm-um__email" dir="ltr">{user.email}</p> : null}
-					</div>
-				</div>
-				<div className="hm-um__chips">
-					<span className="hm-um__chip">
-						{getRoleIcon(user.role)}
-						{getRoleLabel(user.role, t)}
-					</span>
-					<span className="hm-um__chip is-status">
-						<i aria-hidden="true" />
-						{t("dropdown.online")}
-					</span>
-				</div>
-				<Link href={getDashboardPath(user)} onClick={onClose} role="menuitem" data-um-item className="hm-um__cta">
-					<LayoutDashboard aria-hidden="true" />
-					<span>{t("dropdown.openDashboard")}</span>
-					<Forward className="hm-um__cta-arrow" aria-hidden="true" />
+			<div className="hm-um__head">
+				<p className="hm-um__name"><bdi>{user.name}</bdi></p>
+				<p className="hm-um__meta">
+					<span>{getRoleLabel(user.role, t)}</span>
+					{user.email ? <bdi dir="ltr">{user.email}</bdi> : null}
+				</p>
+				<Link href={getDashboardPath(user)} onClick={onClose} role="menuitem" data-um-item className="hm-btn hm-um__go">
+					{t("dropdown.openDashboard")}
 				</Link>
 			</div>
 
-			{quickLinks.length > 0 && (
-				<div className="hm-um__section">
-					<p className="hm-um__label">{t("quickLinks.sectionLabel")}</p>
-					<div className="hm-um__grid">
-						{quickLinks.map((l, index) => (
-							<Link
-								key={l.href}
-								href={l.href}
-								onClick={onClose}
-								role="menuitem"
-								data-um-item
-								className={`hm-um__tile is-${l.tone}${lastIsOdd && index === quickLinks.length - 1 ? " is-wide" : ""}`}
-							>
-								<span className="hm-um__tile-icon" aria-hidden="true">{l.icon}</span>
-								<span className="hm-um__tile-text">
-									<b>{l.label}</b>
-									<small>{l.hint}</small>
-								</span>
-							</Link>
-						))}
-					</div>
-				</div>
-			)}
-
-			<div className="hm-um__section is-list">
+			<div className="hm-um__list">
+				{getRoleQuickLinks(user.role, t).map(({ href, Icon, label, hint }) => (
+					<Link key={href} href={href} onClick={onClose} role="menuitem" data-um-item className="hm-um__row">
+						<Icon aria-hidden="true" />
+						<b>{label}</b>
+						<small>{hint}</small>
+					</Link>
+				))}
 				<Link href="/profile" onClick={onClose} role="menuitem" data-um-item className="hm-um__row">
-					<span className="hm-um__row-icon" aria-hidden="true"><User /></span>
-					<span className="flex-1">{t("dropdown.myProfile")}</span>
-					<Forward className="hm-um__row-arrow" aria-hidden="true" />
+					<User aria-hidden="true" />
+					<b>{t("dropdown.myProfile")}</b>
 				</Link>
-				<button
-					type="button"
-					role="menuitemcheckbox"
-					aria-checked={isDark}
-					data-um-item
-					onClick={() => setMode(isDark ? "light" : "dark")}
-					className="hm-um__row"
-				>
-					<span className="hm-um__row-icon" aria-hidden="true">{isDark ? <Moon /> : <Sun />}</span>
-					<span className="flex-1">{t("dropdown.darkMode")}</span>
-					<span className={`hm-um__switch${isDark ? " is-on" : ""}`} aria-hidden="true"><i /></span>
-				</button>
 			</div>
 
-			<div className="hm-um__section is-list">
-				<button type="button" role="menuitem" data-um-item onClick={onSignOut} className="hm-um__row is-danger">
-					<span className="hm-um__row-icon" aria-hidden="true"><LogOut /></span>
-					<span className="flex-1">{t("dropdown.signOut")}</span>
+			<div className="hm-um__foot">
+				<div className="hm-um__modes" role="group" aria-label={t("dropdown.theme")}>
+					{[["light", Sun], ["dark", Moon]].map(([value, Icon]) => (
+						<button
+							key={value}
+							type="button"
+							role="menuitemradio"
+							aria-checked={mode === value}
+							data-um-item
+							onClick={() => setMode(value)}
+						>
+							<Icon aria-hidden="true" />
+							{t(`dropdown.${value}`)}
+						</button>
+					))}
+				</div>
+				<button type="button" role="menuitem" data-um-item onClick={onSignOut} className="hm-um__out">
+					{t("dropdown.signOut")}
 				</button>
 			</div>
 		</motion.div>
 	);
 }
 
-function AvatarButton({ user, onSignOut }) {
+function AvatarButton({ user, onOpen, onSignOut }) {
 	const t = useTranslations("home.navbar");
 	const [open, setOpen] = useState(false);
 	const ref = useRef(null);
 	const triggerRef = useRef(null);
-	const firstName = user.name?.split(" ")[0] ?? user.name;
 
 	useEffect(() => {
 		if (!open) return undefined;
@@ -287,29 +234,29 @@ function AvatarButton({ user, onSignOut }) {
 		return () => document.removeEventListener("pointerdown", onDown);
 	}, [open]);
 
+	const show = next => {
+		if (next) onOpen();
+		setOpen(next);
+	};
+
 	return (
-		<div ref={ref} className="relative">
+		<div ref={ref} className="hm-um-anchor">
 			<button
 				ref={triggerRef}
 				type="button"
-				onClick={() => setOpen(v => !v)}
+				onClick={() => show(!open)}
 				onKeyDown={e => {
 					if (e.key === "ArrowDown" && !open) {
 						e.preventDefault();
-						setOpen(true);
+						show(true);
 					}
 				}}
 				aria-label={t("dropdown.openMenu")}
 				aria-haspopup="menu"
 				aria-expanded={open}
-				className={`hm-um-trigger hm-focus${open ? " is-open" : ""}`}
+				className={`hm-um-trigger${open ? " is-open" : ""}`}
 			>
-				<span className="hm-um__avatar" aria-hidden="true">
-					{getInitials(user.name)}
-					<i className="hm-um__online" />
-				</span>
-				<span className="hm-um-trigger__name" dir="auto">{firstName}</span>
-				<ChevronDown className="hm-um-trigger__chev" aria-hidden="true" />
+				{getInitials(user.name)}
 			</button>
 			<AnimatePresence>
 				{open && (
@@ -328,24 +275,28 @@ function AvatarButton({ user, onSignOut }) {
 	);
 }
 
-export default function PowerfulNavbar() {
+// ─── Header ───────────────────────────────────────────────────────────────────
+
+const SECTIONS = [
+	["video", "video"],
+	["week", "week-section"],
+	["app", "app-section"],
+	["pricing", "pricing-section"],
+	["faqs", "faqs-section"],
+];
+
+export default function Navbar() {
 	const t = useTranslations("home.navbar");
+	const page = useTranslations("home.page");
 	const locale = useLocale();
-	const isRTL = locale === "ar";
 
-	const [mobileOpen, setMobileOpen] = useState(false);
-	const [scrolled, setScrolled] = useState(false);
+	const headerRef = useRef(null);
+	const [atTop, setAtTop] = useState(true);
+	const [menuOpen, setMenuOpen] = useState(false);
 	const [activeId, setActiveId] = useState("hero");
+	const [hoverId, setHoverId] = useState(null);
 	const [user, setUser] = useState(null);
-
-	const navItems = [
-		{ label: t("nav.workflow"), href: "#how-it-works-section", id: "how-it-works-section", icon: Info },
-		{ label: t("nav.inbox"), href: "#inbox-section", id: "inbox-section", icon: MessageCircle },
-		{ label: t("nav.community"), href: "#role-tabs-section", id: "role-tabs-section", icon: Layers },
-		{ label: t("nav.pricing"), href: "#pricing-section", id: "pricing-section", icon: BadgeDollarSign },
-		{ label: t("nav.faqs"), href: "#faqs-section", id: "faqs-section", icon: CircleHelp },
-		{ label: t("nav.contact"), href: "#contact-section", id: "contact-section", icon: Mail },
-	];
+	const pillId = hoverId ?? activeId;
 
 	useEffect(() => {
 		try {
@@ -354,46 +305,62 @@ export default function PowerfulNavbar() {
 		} catch (_) {}
 	}, []);
 
+	// Blue over the hero's top; --week (0 to 7) fills the day marks under the bar.
 	useEffect(() => {
-		const onScroll = () => setScrolled(window.scrollY > 12);
-		onScroll();
+		let frame = 0;
+		const read = () => {
+			frame = 0;
+			const room = document.documentElement.scrollHeight - window.innerHeight;
+			setAtTop(window.scrollY < 24);
+			headerRef.current?.style.setProperty("--week", room > 0 ? ((window.scrollY / room) * 7).toFixed(3) : "0");
+		};
+		const onScroll = () => {
+			frame ||= requestAnimationFrame(read);
+		};
+		read();
 		window.addEventListener("scroll", onScroll, { passive: true });
-		return () => window.removeEventListener("scroll", onScroll);
+		window.addEventListener("resize", onScroll);
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener("scroll", onScroll);
+			window.removeEventListener("resize", onScroll);
+		};
 	}, []);
 
+	// The open phone menu covers the page: hold the scroll and keep focus out of what is under it.
 	useEffect(() => {
-		document.body.style.overflow = mobileOpen ? "hidden" : "";
+		if (!menuOpen) return undefined;
+		const under = [...headerRef.current.parentElement.children].filter(el => el !== headerRef.current);
+		const onKey = event => {
+			if (event.key !== "Escape") return;
+			setMenuOpen(false);
+			headerRef.current?.querySelector(".hm-nav__burger")?.focus();
+		};
+		const wide = window.matchMedia("(min-width: 1024px)");
+		const onWide = () => wide.matches && setMenuOpen(false);
+		document.body.style.overflow = "hidden";
+		under.forEach(el => { el.inert = true; });
+		document.addEventListener("keydown", onKey);
+		wide.addEventListener("change", onWide);
 		return () => {
 			document.body.style.overflow = "";
+			under.forEach(el => { el.inert = false; });
+			document.removeEventListener("keydown", onKey);
+			wide.removeEventListener("change", onWide);
 		};
-	}, [mobileOpen]);
+	}, [menuOpen]);
 
 	useEffect(() => {
-		if (!mobileOpen) return undefined;
-		const onKey = event => {
-			if (event.key === "Escape") setMobileOpen(false);
-		};
-		document.addEventListener("keydown", onKey);
-		return () => document.removeEventListener("keydown", onKey);
-	}, [mobileOpen]);
-
-	useEffect(() => {
-		const ids = ["hero", ...navItems.map(item => item.id)];
-		const nodes = ids.map(id => document.getElementById(id)).filter(Boolean);
-		if (!nodes.length) return undefined;
+		const nodes = ["hero", ...SECTIONS.map(([, id]) => id)].map(id => document.getElementById(id)).filter(Boolean);
 		const observer = new IntersectionObserver(
 			entries => {
-				const hit = entries
-					.filter(entry => entry.isIntersecting)
-					.sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-				if (hit?.target?.id) setActiveId(hit.target.id);
+				const hit = entries.find(entry => entry.isIntersecting);
+				if (hit) setActiveId(hit.target.id);
 			},
-			{ rootMargin: "-30% 0px -55% 0px", threshold: [0.15, 0.4] },
+			{ rootMargin: "-45% 0px -54% 0px" },
 		);
 		nodes.forEach(node => observer.observe(node));
 		return () => observer.disconnect();
-		// navItems are static per locale.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
 	// End the server session too, not just the cached user.
@@ -407,123 +374,120 @@ export default function PowerfulNavbar() {
 		setUser(null);
 	};
 
-	const solid = scrolled || mobileOpen;
+	const close = () => setMenuOpen(false);
 
 	return (
-		<header className={`hm-nav${solid ? " is-solid" : ""}`} dir={isRTL ? "rtl" : "ltr"}>
-			<a href="#hero-title" className="hm-skip">
-				{t("mobile.skipToContent")}
-			</a>
-			<div className="hm-container hm-nav__bar">
-				<Link href="/" className="hm-nav__brand hm-focus">
-					<img src={BRAND_LOGO_SRC} alt="" className="hm-logo h-9 w-9 shrink-0 object-contain" />
-					<span>{t("brand.name")}</span>
-				</Link>
+		<MotionConfig reducedMotion="user">
+			<header
+				ref={headerRef}
+				className={`hm-nav${atTop ? " is-top" : ""}${menuOpen ? " is-open" : ""}`}
+				dir={locale === "ar" ? "rtl" : "ltr"}
+			>
+				<a href="#hero-title" className="hm-skip">
+					{t("mobile.skipToContent")}
+				</a>
+				<div className="hm-wrap hm-nav__bar">
+					<Link href="/" className="hm-nav__brand" aria-label={t("brand.name")}>
+						<img src={BRAND_LOGO_SRC} alt="" />
+						<span>{t("brand.name")}</span>
+					</Link>
 
-				<nav className="hm-nav__links" aria-label={t("mobile.sectionNav")}>
-					{navItems.map(item => {
-						const on = activeId === item.id;
-						return (
+					<nav className="hm-nav__links" aria-label={t("mobile.sectionNav")} onMouseLeave={() => setHoverId(null)}>
+						{SECTIONS.map(([key, id]) => (
 							<a
-								key={item.id}
-								href={item.href}
-								aria-current={on ? "true" : undefined}
-								className="hm-nav__link hm-focus"
+								key={id}
+								href={`#${id}`}
+								onMouseEnter={() => setHoverId(id)}
+								aria-current={activeId === id ? "true" : undefined}
+								className="hm-nav__link"
 							>
-								{item.label}
+								{pillId === id ? (
+									<motion.span
+										layoutId="hm-nav-pill"
+										className="hm-nav__pill"
+										transition={{ type: "spring", stiffness: 480, damping: 38 }}
+									/>
+								) : null}
+								<span>{page(`nav.${key}`)}</span>
 							</a>
-						);
-					})}
-				</nav>
+						))}
+					</nav>
 
-				<div className="hm-nav__actions">
-					<LangSwitch />
-					{user ? (
-						<div className="hidden md:block">
-							<AvatarButton user={user} onSignOut={signOut} />
-						</div>
-					) : (
-						<Link href="/auth" className="hm-btn hm-btn--primary hm-nav__cta">
-							{t("nav.joinNow")}
-						</Link>
-					)}
-					<button
-						type="button"
-						onClick={() => setMobileOpen(open => !open)}
-						aria-expanded={mobileOpen}
-						aria-controls="hm-mobile-menu"
-						aria-label={mobileOpen ? t("mobile.close") : t("mobile.open")}
-						className="hm-nav__burger hm-focus"
-					>
-						{mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-					</button>
+					<div className="hm-nav__actions">
+						<LangSwitch tone="nav" />
+						{user ? (
+							<>
+								<Link href={getDashboardPath(user)} className="hm-btn hm-nav__cta is-account">
+									{t("dropdown.dashboard")}
+								</Link>
+								<AvatarButton user={user} onOpen={close} onSignOut={signOut} />
+							</>
+						) : (
+							<>
+								<Link href="/auth" className="hm-nav__login">
+									{page("login")}
+								</Link>
+								<a href="#contact-section" onClick={close} className="hm-btn hm-nav__cta">
+									{page("cta")}
+								</a>
+							</>
+						)}
+						<button
+							type="button"
+							onClick={() => setMenuOpen(open => !open)}
+							aria-expanded={menuOpen}
+							aria-controls="hm-mobile-menu"
+							aria-label={menuOpen ? t("mobile.close") : t("mobile.open")}
+							className="hm-nav__burger"
+						>
+							<i aria-hidden="true" />
+						</button>
+					</div>
 				</div>
-			</div>
 
-			<AnimatePresence>
-				{mobileOpen && (
-					<motion.div
-						id="hm-mobile-menu"
-						initial={{ opacity: 0, y: -6 }}
-						animate={{ opacity: 1, y: 0 }}
-						exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}
-						transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-						className="hm-nav__sheet"
-					>
-						<nav className="hm-container flex flex-col" aria-label={t("mobile.sectionNav")}>
-							{navItems.map(item => {
-								const Icon = item.icon;
-								const on = activeId === item.id;
-								return (
-									<a
-										key={item.id}
-										href={item.href}
-										onClick={() => setMobileOpen(false)}
-										aria-current={on ? "true" : undefined}
-										className="hm-nav__sheet-link hm-focus"
-									>
-										<Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-										{item.label}
+				<div className="hm-nav__week" aria-hidden="true">
+					{[0, 1, 2, 3, 4, 5, 6].map(day => (
+						<i key={day} style={{ "--day": day }} />
+					))}
+				</div>
+
+				<AnimatePresence>
+					{menuOpen && (
+						<motion.div
+							id="hm-mobile-menu"
+							initial={{ clipPath: "inset(0 0 100% 0)" }}
+							animate={{ clipPath: "inset(0 0 0% 0)" }}
+							exit={{ clipPath: "inset(0 0 100% 0)", transition: { duration: 0.2 } }}
+							transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
+							className="hm-nav__sheet"
+						>
+							<nav aria-label={t("mobile.sectionNav")}>
+								{SECTIONS.map(([key, id]) => (
+									<a key={id} href={`#${id}`} onClick={close} aria-current={activeId === id ? "true" : undefined}>
+										{page(`nav.${key}`)}
 									</a>
-								);
-							})}
-							<div className="mt-3 border-t border-[var(--hm-line)] pt-4">
+								))}
+							</nav>
+							<div className="hm-nav__sheet-end">
 								{user ? (
-									<div className="flex flex-col gap-1">
-										<Link
-											href={getDashboardPath(user)}
-											onClick={() => setMobileOpen(false)}
-											className="hm-nav__sheet-link hm-focus"
-										>
-											<LayoutDashboard className="h-5 w-5" aria-hidden="true" />
-											{t("dropdown.dashboard")}
-										</Link>
-										<button
-											type="button"
-											onClick={() => {
-												setMobileOpen(false);
-												signOut();
-											}}
-											className="hm-nav__sheet-link is-danger hm-focus"
-										>
-											<LogOut className="h-5 w-5" aria-hidden="true" />
-											{t("dropdown.signOut")}
-										</button>
-									</div>
-								) : (
-									<Link
-										href="/auth"
-										onClick={() => setMobileOpen(false)}
-										className="hm-btn hm-btn--primary w-full"
-									>
-										{t("nav.joinNow")}
+									<Link href={getDashboardPath(user)} onClick={close} className="hm-btn">
+										{t("dropdown.openDashboard")}
 									</Link>
+								) : (
+									<>
+										<a href="#contact-section" onClick={close} className="hm-btn">
+											{page("cta")}
+										</a>
+										<Link href="/auth" onClick={close} className="hm-nav__sheet-login">
+											{page("login")}
+										</Link>
+									</>
 								)}
 							</div>
-						</nav>
-					</motion.div>
-				)}
-			</AnimatePresence>
-		</header>
+						</motion.div>
+					)}
+				</AnimatePresence>
+			</header>
+		</MotionConfig>
 	);
 }

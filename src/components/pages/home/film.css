@@ -1,0 +1,253 @@
+/* Landing page: the product video (Film.jsx). Dark in both themes, like a screening room;
+   it continues the hero's charcoal foot. --p runs 0 to 1 while the frame grows. */
+
+.hm-film {
+	background: #15181e;
+	color: #fff;
+}
+.hm-film__head {
+	padding-block: clamp(64px, 8vw, 112px) clamp(32px, 4vw, 56px);
+}
+.hm-film .hm-lead {
+	color: #c5cad3;
+}
+
+.hm-film__track {
+	--p: 1;
+	scroll-margin-top: 260px;
+	padding: 0 20px 72px;
+}
+.hm-film__frame {
+	position: relative;
+	display: block;
+	width: 100%;
+	overflow: hidden;
+	aspect-ratio: 16 / 9;
+	border-radius: 18px;
+	background: #0b1430;
+	color: #fff;
+	cursor: pointer;
+	isolation: isolate;
+}
+.hm-film__frame video {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.hm-film__frame::after {
+	position: absolute;
+	z-index: 1;
+	inset: 0;
+	background: radial-gradient(closest-side, rgb(9 12 20 / 0.62), transparent) 50% 55% / 640px 480px no-repeat, rgb(9 12 20 / 0.5);
+	content: '';
+	transition: opacity 250ms;
+}
+.hm-film__play {
+	position: absolute;
+	z-index: 2;
+	inset: 0;
+	display: grid;
+	align-content: center;
+	justify-items: center;
+	line-height: 1.4;
+}
+.hm-film__play i {
+	display: grid;
+	width: 72px;
+	height: 72px;
+	margin-bottom: 12px;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--hm-lime);
+	color: #15181e;
+	transition: scale 300ms var(--hm-ease);
+}
+.hm-film__play svg {
+	translate: 2px 0;
+}
+.hm-film__play b {
+	font-size: clamp(1.125rem, 1.8vw, 1.625rem);
+	font-weight: 700;
+}
+.hm-film__play small {
+	color: #dfe3ea;
+	font-size: 0.9375rem;
+}
+.hm-film__frame:hover::after {
+	opacity: 0.75;
+}
+.hm-film__frame:hover i {
+	scale: 1.1;
+}
+.hm-film__frame:active i {
+	scale: 0.96;
+}
+.hm .hm-film__frame:focus-visible {
+	outline: 4px solid var(--hm-lime);
+	outline-offset: -8px;
+}
+
+@media (min-width: 960px) {
+	.hm-film__track {
+		scroll-margin-top: 68px;
+		height: calc(150svh - 68px);
+		padding: 0;
+	}
+	.hm-film__stage {
+		position: sticky;
+		top: 68px;
+		height: calc(100svh - 68px);
+		overflow: clip;
+	}
+	.hm-film__frame {
+		height: 100%;
+		aspect-ratio: auto;
+		border-radius: calc((1 - var(--p)) * 40px);
+		transform: scale(calc(0.66 + 0.34 * var(--p)));
+		transform-origin: 50% 0;
+		will-change: transform;
+	}
+	.hm-film__play i {
+		width: 112px;
+		height: 112px;
+		margin-bottom: 18px;
+	}
+	.hm-film__play svg {
+		width: 46px;
+		height: 46px;
+		translate: 3px 0;
+	}
+	.hm-film__play small {
+		font-size: 1.0625rem;
+	}
+}
+
+/* ---------- Player ---------- */
+
+.hm-player {
+	position: fixed;
+	inset: 0;
+	width: 100vw;
+	max-width: none;
+	height: 100dvh;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: #07090d;
+	color: #fff;
+}
+.hm-player[open] {
+	display: grid;
+	grid-template-rows: auto minmax(0, auto) minmax(0, 1fr);
+	animation: hm-player 350ms var(--hm-ease);
+}
+@keyframes hm-player {
+	from {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+.hm-player::backdrop {
+	background: #07090d;
+}
+.hm-player__close {
+	display: inline-flex;
+	min-height: 56px;
+	align-items: center;
+	justify-self: end;
+	gap: 8px;
+	padding-inline: 20px;
+	font-size: 1rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+.hm-player video {
+	width: 100%;
+	height: 100%;
+	max-height: 100%;
+	aspect-ratio: 16 / 9;
+	background: #000;
+	object-fit: contain;
+}
+.hm-player ol {
+	overflow-y: auto;
+	padding: 12px 12px 24px;
+	overscroll-behavior: contain;
+}
+.hm-player li button {
+	display: flex;
+	width: 100%;
+	min-height: 48px;
+	align-items: center;
+	gap: 14px;
+	padding: 8px 12px;
+	border-radius: 12px;
+	color: #c5cad3;
+	font-size: 1rem;
+	text-align: start;
+	cursor: pointer;
+}
+.hm-player li button:hover {
+	color: #fff;
+}
+.hm-player li button[aria-current] {
+	background: #22262e;
+	color: #fff;
+	font-weight: 600;
+}
+.hm-player li span {
+	min-width: 2.6em;
+	color: #9aa2af;
+	font-size: 0.9375rem;
+	font-variant-numeric: tabular-nums;
+}
+.hm-player li [aria-current] span {
+	color: var(--hm-lime);
+}
+.hm .hm-player :is(button, video):focus-visible {
+	outline: 3px solid var(--hm-lime);
+	outline-offset: -3px;
+}
+
+/* Wide, or a phone on its side: the picture takes the screen, chapters run in one row below. */
+@media (min-width: 760px), (orientation: landscape) {
+	.hm-player[open] {
+		grid-template-rows: minmax(0, 1fr) auto;
+	}
+	.hm-player__close {
+		position: absolute;
+		z-index: 1;
+		top: 12px;
+		min-height: 44px;
+		border-radius: 22px;
+		background: rgb(7 9 13 / 0.7);
+		inset-inline-end: 16px;
+	}
+	.hm-player video {
+		grid-row: 1;
+		aspect-ratio: auto;
+	}
+	.hm-player ol {
+		display: flex;
+		grid-row: 2;
+		gap: 4px;
+		overflow: auto hidden;
+		padding: 10px 16px 12px;
+		scrollbar-width: thin;
+		scrollbar-color: #3a404b transparent;
+	}
+	.hm-player li {
+		flex: none;
+	}
+	.hm-player li button {
+		gap: 10px;
+		padding-inline: 16px;
+		white-space: nowrap;
+	}
+	.hm-player li span {
+		min-width: 0;
+	}
+}
+@media (orientation: landscape) and (max-height: 500px) {
+	.hm-player 

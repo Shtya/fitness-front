@@ -1,56 +1,52 @@
-"use client";
-
 /**
- * So7baFit homepage — "Night session".
+ * So7baFit landing page: "Fridays are off".
  *
- * Rhythm: night hero (the coaching desk) → ruled-paper workflow (pinned, sideways)
- * → night inbox (pinned, the conversation plays) → accent feature band → paper roles
- * → night theme (palette wipe) → voices → prices → FAQ → contact → night close.
- * The accent is always the live theme colour (--color-primary-*). Reduced motion
- * turns off smooth scroll, pins and scrubs; everything stays readable and usable.
+ * The page is a coach's week. The hero clears Friday, the middle walks Saturday to
+ * Thursday (one job each), Friday is left empty, then the client app, prices and the
+ * demo form. One call to action everywhere: book a demo (#contact-section).
+ * Copy lives in messages/{ar,en}.json under home.page.
  */
-
 import { useLocale } from "next-intl";
+import { getTranslations } from "next-intl/server";
 import Navbar from "@/components/pages/home/Navbar";
 import Hero from "@/components/pages/home/hero";
-import Journey from "@/components/pages/home/Journey";
-import InboxShowcase from "@/components/pages/home/InboxShowcase";
-import RoleTabs from "@/components/pages/home/RoleTabs";
-import ThemeShowcaseSection from "@/components/pages/home/ThemeSection";
-import Testimonials from "@/components/pages/home/Testimonials";
-import FAQs from "@/components/pages/home/Faqs";
+import Film from "@/components/pages/home/Film";
+import Where from "@/components/pages/home/Where";
+import Week from "@/components/pages/home/Week";
+import YourApp from "@/components/pages/home/YourApp";
 import Pricing from "@/components/pages/home/Pricing";
+import Faqs from "@/components/pages/home/Faqs";
 import ContactUs from "@/components/pages/home/Contactus";
 import LandingClose from "@/components/pages/home/LandingClose";
-import FeatureMarquee from "@/components/pages/home/FeatureMarquee";
-import SmoothScroll from "@/components/pages/home/motion/SmoothScroll";
-import MagneticLayer from "@/components/pages/home/motion/MagneticLayer";
-import { archivo } from "@/components/pages/home/fonts";
+import { archivo, arefRuqaa, elMessiri } from "@/components/pages/home/fonts";
 import "@/components/pages/home/home.css";
+
+export async function generateMetadata({ params }) {
+	const { locale } = await params;
+	const t = await getTranslations({ locale, namespace: "home.page.meta" });
+	const text = { title: t("title"), description: t("description") };
+	return {
+		...text,
+		keywords: null,
+		openGraph: { ...text, siteName: "So7baFit", type: "website", locale: locale === "ar" ? "ar_EG" : "en_US" },
+	};
+}
 
 export default function Page() {
 	const locale = useLocale();
 	return (
-		<div
-			className={`hm ${archivo.variable} min-h-screen w-full overflow-x-clip`}
-			lang={locale}
-			dir={locale === "ar" ? "rtl" : "ltr"}
-		>
-			<SmoothScroll />
-			<MagneticLayer />
+		<div className={`hm ${archivo.variable} ${arefRuqaa.variable} ${elMessiri.variable}`} lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
 			<Navbar />
-			<main>
+			<div>
 				<Hero />
-				<Journey />
-				<InboxShowcase />
-				<FeatureMarquee />
-				<RoleTabs />
-				<ThemeShowcaseSection />
-				<Testimonials />
+				<Film />
+				<Where />
+				<Week />
+				<YourApp />
 				<Pricing />
-				<FAQs />
+				<Faqs />
 				<ContactUs />
-			</main>
+			</div>
 			<LandingClose />
 		</div>
 	);
