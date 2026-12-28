@@ -80,3 +80,10 @@ test('a trip is measured leg by leg, with a readable time', () => {
 	assert.ok(Math.abs(trip.meters - 2 * lib.metersBetween(a, b)) < 0.01);
 	assert.deepEqual([5, 60, 95].map(m => lib.durationText(m, t)), ['5 min', '1 h', '1 h 35 min']);
 });
+
+test('labels move along their line instead of covering each other or a pin', () => {
+	const home = { x: 900, y: 100 };
+	const spots = lib.labelSpots([{ a: home, b: { x: 100, y: 400 } }, { a: home, b: { x: 104, y: 440 } }, { a: home, b: { x: 20, y: 460 } }], [{ x: 500, y: 250, hx: 40, hy: 32 }]);
+	for (let i = 0; i < spots.length; i += 1) for (let j = 0; j < i; j += 1) assert.ok(Math.abs(spots[i].x - spots[j].x) >= 192 || Math.abs(spots[i].y - spots[j].y) >= 50, JSON.stringify(spots));
+	assert.ok(Math.abs(spots[0].x - 500) >= 136 || Math.abs(spots[0].y - 250) >= 57);
+});

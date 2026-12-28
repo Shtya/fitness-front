@@ -17,6 +17,7 @@ export default function useTracking() {
 	const [status, setStatus] = useState('off');
 	const [me, setMe] = useState(null);
 	const [exact, setExact] = useState(true);
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
 		// Picks up where it was, only when the browser already allows it: a page must not ask by itself.
@@ -66,11 +67,12 @@ export default function useTracking() {
 			document.removeEventListener('visibilitychange', stayAwake);
 			void lock?.release().catch(() => {});
 		};
-	}, [on, exact]);
+	}, [on, exact, attempt]);
 
 	const start = useCallback(() => {
 		remember(true);
 		setExact(true);
+		setAttempt(n => n + 1); // asking again after a failure is a new try
 		setOn(true);
 	}, []);
 	const stop = useCallback(() => {

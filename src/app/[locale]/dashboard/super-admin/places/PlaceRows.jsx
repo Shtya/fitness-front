@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, CircleCheck, Navigation, Pencil, Plus, Star, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, CircleCheck, Navigation, Pencil, Plus, Satellite, Star, Trash2, Undo2, X } from 'lucide-react';
 import { ICONS, MODES } from './place-icons';
-import { directionsUrl, distanceText, durationText, hasArrived, metersBetween } from './places-lib';
+import { googleSatellite, directionsUrl, distanceText, durationText, hasArrived, metersBetween } from './places-lib';
 
 export function Rides({ rides, t }) {
 	if (!rides?.length) return null;
@@ -101,6 +101,7 @@ export function PlaceRow({ onStar, place, open, me, busy, onOpen, onTrip, onEdit
 						<div className="pl-more__do">
 							<button type="button" className={`pl-btn ${inTrip ? '' : 'is-soft'}`} disabled={busy} onClick={() => onTrip(place)}>{inTrip ? <CircleCheck /> : <Plus />}{inTrip ? t.dropTrip : t.addTrip}</button>
 							<a className="pl-icon" href={directionsUrl(place)} target="_blank" rel="noreferrer" title={t.directions} aria-label={t.directions}><Navigation /></a>
+							<a className="pl-icon" href={googleSatellite(place)} target="_blank" rel="noreferrer" title={t.google} aria-label={t.google}><Satellite /></a>
 							<button type="button" className="pl-icon" title={t.edit} aria-label={t.edit} onClick={() => onEdit(place)}><Pencil /></button>
 							<button type="button" className="pl-icon is-danger" title={t.remove} aria-label={t.remove} onClick={() => setAsking(true)}><Trash2 /></button>
 						</div>

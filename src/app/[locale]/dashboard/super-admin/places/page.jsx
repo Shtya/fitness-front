@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useLocale } from 'next-intl';
 import toast from 'react-hot-toast';
-import { ChevronDown, LoaderCircle, MapPin, PanelRightClose, PersonStanding, Plus, Search, Star, X } from 'lucide-react';
+import { ChevronDown, LoaderCircle, MapPin, PanelRightClose, PanelRightOpen, Plus, Ruler, Satellite, Star, X } from 'lucide-react';
 import api from '@/utils/axios';
 import { COPY } from './copy';
+import MapSearch from './MapSearch';
 import PlaceForm from './PlaceForm';
 import { NextStop, PlaceRow, TripRows } from './PlaceRows';
-import { distanceText, durationText, linkIn, metersBetween, moved, nameIn, parsePoint, plusCodeIn, plusCodePoint, roadThrough, searchMap, tripOf } from './places-lib';
+import { distanceText, durationText, googleSatellite, linkIn, metersBetween, moved, nameIn, parsePoint, plusCodeIn, plusCodePoint, roadThrough, searchMap, sizeText, tripOf } from './places-lib';
+import useLines from './use-lines';
 import usePlan from './use-plan';
 import useStored from './use-stored';
 import useTracking from './use-tracking';
@@ -33,19 +35,19 @@ export default function PlacesPage() {
 	const [busy, setBusy] = useState(false);
 	const [openId, setOpenId] = useState(null);
 	const [draft, setDraft] = useState(null); // the pin being placed; `editing` once its form is open
-	const [text, setText] = useState('');
-	const [found, setFound] = useState(null); // { busy } | { error } | { items }
 	const [focus, setFocus] = useState(null);
 	const [follow, setFollow] = useState(false);
 	const [road, setRoad] = useState(null); // { to, from, at, meters, minutes, line }
 	const [look, setLook] = useStored('my-map-style', 'streets');
 	const [closed, setClosed] = useStored('my-map-panel-closed', false);
-	const [listOpen, setListOpen] = useStored('my-map-list-open', true);
+	const [tab, setTab] = useStored('my-map-tab', 'places');
+	const [pickingMe, setPickingMe] = useState(false);
+	const [quiet, setQuiet] = useState(false); // he closed the message about his location
 	const [back, setBack] = useStored('my-map-return', false);
 	const [onlyStars, setOnlyStars] = useState(false);
 	const { on: tracking, status, me, start, stop, place: placeMe } = useTracking();
 	const panel = useRef(null);
-	const searchRun = useRef(0);
+	const viewRef = useRef(() => ({ ...CAIRO, zoom: 11 }));
 
 	const load = useCallback(async () => {
 		setFailed('');
@@ -61,6 +63,11 @@ export default function PlacesPage() {
 	const all = places || NONE;
 	const stops = useMemo(() => tripOf(all), [all]);
 	const plan = usePlan(stops, back);
+	const { lines, join, drop: dropLine, clear: clearLines } = useLines(all);
+	const [measuring, setMeasuring] = useState(false);
+	const [fromId, setFromId] = useState(null);
+	const [showAll, setShowAll] = useState(0); // counts up each time every place should come into view
+	const from = measuring ? all.find(p => p.id === fromId) : null;
 	const left = stops.filter(p => !p.doneAt);
 	const target = left[0] || null;
 
@@ -118,9 +125,53 @@ export default function PlacesPage() {
 	const setDone = (place, done) => change(async () => put((await api.put(`/map-places/${place.id}/done`, { done })).data));
 
 	/* With somewhere to go, the map shows the whole way; otherwise it stays on him. */
+	/** Where a search looks first: the map on screen, or the middle of his places when that is half the country. */
+	const around = () => {
+		const view = viewRef.current();
+		if (view.zoom >= 10) return view;
+		const spread = place => all.reduce((sum, other) => sum + metersBetween(place, other), 0);
+		return [...all].sort((a, b) => spread(a) - spread(b))[0] || me || view;
+	};
+	const locateMe = () => {
+		setQuiet(false);
+		setFollow(true);
+		if (me) setFocus({ lat: me.lat, lng: me.lng });
+		start();
+	};
+	const setMe = point => {
+		placeMe({ lat: point.lat, lng: point.lng });
+		setPickingMe(false);
+	};
 	const track = () => {
+		setQuiet(false);
 		setFollow(!target);
 		start();
+	};
+	const measure = next => {
+		if (next && all.length < 2) {
+			toast(t.measureNone);
+			return;
+		}
+		setMeasuring(next);
+		setPickingMe(false);
+		if (next) setTab('lines');
+		setFromId(null);
+		if (!next) return;
+		setDraft(null);
+		setFollow(false);
+		setShowAll(n => n + 1);
+		if (window.matchMedia('(max-width: 860px)').matches) setClosed(true); // a phone needs the whole map for this
+	};
+	useEffect(() => {
+		if (!measuring) return undefined;
+		const leave = event => event.key === 'Escape' && setMeasuring(false);
+		window.addEventListener('keydown', leave);
+		return () => window.removeEventListener('keydown', leave);
+	}, [measuring]);
+	/** Each place tapped is joined to the one before it; tapping the same one again lets go of it. */
+	const measureTo = id => {
+		if (from && id !== fromId) join(fromId, [id]);
+		setFromId(from && id === fromId ? null : id);
 	};
 	const star = place => change(async () => put((await api.patch(`/map-places/${place.id}`, { favorite: !place.favorite })).data));
 	const open = id => {
@@ -128,7 +179,7 @@ export default function PlacesPage() {
 		const place = all.find(p => p.id === id);
 		if (!place) return;
 		setClosed(false);
-		setListOpen(true);
+		setTab('places');
 		if (!place.favorite) setOnlyStars(false);
 		setFollow(false);
 		setFocus({ lat: place.lat, lng: place.lng });
@@ -137,8 +188,25 @@ export default function PlacesPage() {
 			requestAnimationFrame(() => document.getElementById(`place-${id}`)?.scrollIntoView({ block: 'nearest' }));
 		}
 	};
-	const pick = point => setDraft(prev => ({ icon: 'pin', color: 'blue', ...prev, ...point }));
+	const pick = point => {
+		if (pickingMe) setMe(point);
+		else if (!measuring) setDraft(prev => ({ icon: 'pin', color: 'blue', ...(prev?.editing ? prev : null), ...point }));
+	};
+	/** A search result: go there and mark it; saving stays his choice. */
+	const show = item => {
+		setMeasuring(false);
+		setPickingMe(false);
+		setFollow(false);
+		setFocus({ lat: item.lat, lng: item.lng });
+		setDraft({ icon: item.icon || 'pin', color: 'blue', name: item.name, lat: item.lat, lng: item.lng });
+	};
+	const pinTapped = id => {
+		if (pickingMe) setMe(all.find(p => p.id === id));
+		else if (measuring) measureTo(id);
+		else open(id);
+	};
 	const openForm = start => {
+		setMeasuring(false);
 		setDraft({ icon: 'pin', color: 'blue', ...start, editing: true });
 		setClosed(false);
 		setFollow(false);
@@ -156,8 +224,7 @@ export default function PlacesPage() {
 		});
 		if (!ok) return;
 		setDraft(null);
-		setText('');
-		setFound(null);
+		setTab('places');
 	};
 	const remove = place => change(async () => {
 		await api.delete(`/map-places/${place.id}`);
@@ -165,90 +232,55 @@ export default function PlacesPage() {
 		setOpenId(null);
 	});
 
-	/** Finds the point in a pasted link, plus code or coordinates and puts the pin there. False when it is just a name. */
+	/** The point in a pasted link, plus code or coordinates. False when none can be read. */
 	const locate = async query => {
-		const code = plusCodeIn(query);
 		const link = linkIn(query);
 		let point = parsePoint(query);
-		if (!point && !code && !link) return false;
-		const run = (searchRun.current += 1);
-		setFound({ busy: true, locating: true });
 		let name = nameIn(query, [link]);
 		try {
 			if (!point && link) {
 				const { urls } = (await api.post('/map-places/expand', { url: link })).data;
 				point = [...urls].reverse().map(parsePoint).find(Boolean);
 				name = name || nameIn('', urls);
-				const inside = !point && urls.map(url => plusCodeIn(nameIn('', [url]))).find(Boolean);
-				if (inside) point = await codePoint(inside);
-				else if (!point && name) {
-					const items = await searchMap(name, locale, me || all[0]);
-					if (run === searchRun.current) setFound(items.length ? { items } : { linkFailed: true });
-					return true;
+				if (!point && name) {
+					const code = plusCodeIn(name);
+					point = code ? await codePoint(code) : (await searchMap(name, around(), locale))[0];
 				}
 			} else if (!point) {
-				point = await codePoint(code);
+				point = await codePoint(plusCodeIn(query));
 				name = '';
 			}
 		} catch {
 			point = null;
 		}
-		if (run !== searchRun.current) return true;
-		if (!point) {
-			setFound({ linkFailed: true });
-			return true;
-		}
-		setText('');
-		setFound(null);
-		openForm({ ...point, name });
+		if (!point) return false;
+		show({ ...point, name });
 		return true;
 	};
 	/** A short plus code only means something near the area written beside it. */
 	const codePoint = async ({ code, area }) => {
-		const near = area && code.indexOf('+') < 8 ? (await searchMap(area, locale, me || all[0]))[0] : null;
-		return plusCodePoint(code, near || me || all[0] || CAIRO);
-	};
-	const search = async event => {
-		event.preventDefault();
-		const query = text.trim();
-		if (!query || (await locate(query))) return;
-		const run = (searchRun.current += 1);
-		setFound({ busy: true });
-		try {
-			const items = await searchMap(query, locale, me || all[0]);
-			if (run === searchRun.current) setFound({ items });
-		} catch {
-			if (run === searchRun.current) setFound({ error: true });
-		}
-	};
-	const type = value => {
-		searchRun.current += 1;
-		setText(value);
-		setFound(null);
-	};
-	/** Pasting a link or coordinates goes straight to the place; line breaks survive, so the name above a link is kept. */
-	const paste = event => {
-		const value = event.clipboardData.getData('text').trim();
-		if (!linkIn(value) && !parsePoint(value) && !plusCodeIn(value)) return;
-		event.preventDefault();
-		setText(value.replace(/\s+/g, ' '));
-		void locate(value);
+		const near = area && code.indexOf('+') < 8 ? (await searchMap(area, around(), locale))[0] : null;
+		return plusCodePoint(code, near || around());
 	};
 
-	const needle = text.trim().toLowerCase();
 	const stars = all.filter(p => p.favorite);
 	const ordered = [...stars, ...all.filter(p => !p.favorite)];
-	const shown = needle ? ordered.filter(p => `${p.name} ${p.notes}`.toLowerCase().includes(needle)) : onlyStars ? stars : ordered;
+	const shown = onlyStars ? stars : ordered;
 	const noFix = typeof navigator !== 'undefined' && /Android|iPhone|iPad/i.test(navigator.userAgent) ? t.noFix : t.noFixPc;
 
 	return (
 		<div className={`pl${closed ? ' is-closed' : ''}`} dir={rtl ? 'rtl' : 'ltr'}>
 			<div className="pl-stage">
 				<PlacesMap
+					viewRef={viewRef}
+					showAll={showAll}
+					status={status}
+					onLocate={locateMe}
+					fromId={from?.id}
+					lines={lines}
+					onDropLine={dropLine}
 					look={look}
 					onLook={setLook}
-					panelClosed={closed}
-					onPanel={() => setClosed(false)}
 					plan={plan}
 					places={all}
 					stops={stops}
@@ -259,18 +291,41 @@ export default function PlacesPage() {
 					line={line}
 					follow={follow}
 					focus={focus}
-					onFollow={next => {
-						setFollow(next);
-						if (next) start();
-					}}
+					onFollow={setFollow}
 					onPick={pick}
-					onOpen={open}
+					onOpen={pinTapped}
 					t={t}
 				/>
+				<div className="pl-over">
+					<MapSearch view={around} me={me} locale={locale} onPick={show} onLocate={locate} t={t} />
+					<div className="pl-over__row">
+						{closed ? <button type="button" className="pl-over__panel" onClick={() => setClosed(false)}><PanelRightOpen />{t.openPanel}</button> : null}
+						<button type="button" aria-pressed={measuring} onClick={() => measure(!measuring)}><Ruler />{t.measure}</button>
+					</div>
+					{status === 'on' || status === 'manual' ? (
+						<p className="pl-chip" role="status"><i className={`is-${status}`} aria-hidden />{status === 'manual' ? t.manual : me.accuracy > 100 ? t.weak(me.accuracy) : t.tracking}<button type="button" onClick={() => { setFollow(false); stop(); }}>{status === 'manual' ? t.cancel : t.trackOff}</button></p>
+					) : status === 'finding' ? <p className="pl-chip" role="status"><i aria-hidden />{t.finding}</p> : (status === 'denied' || status === 'nofix') && !quiet && !pickingMe ? (
+						<div className="pl-notice" role="alert">
+							<p>{status === 'denied' ? t.denied : noFix}</p>
+							<button type="button" className="pl-btn is-main" onClick={() => { setMeasuring(false); setDraft(null); setPickingMe(true); }}>{t.pickMe}</button>
+							<button type="button" className="pl-btn" onClick={() => setQuiet(true)}>{t.hide}</button>
+						</div>
+					) : null}
+				</div>
+				{pickingMe ? <div className="pl-here pl-measure"><p role="status">{t.pickMeHow}</p><button type="button" className="pl-btn" onClick={() => setPickingMe(false)}>{t.cancel}</button></div> : null}
+				{measuring ? (
+					<div className="pl-here pl-measure">
+						<p role="status">{from ? t.measureNext(from.name) : t.measureFirst}</p>
+						{from ? <button type="button" className="pl-btn is-soft" onClick={() => { join(from.id, all.map(p => p.id)); setFromId(null); }}>{t.toAll}</button> : null}
+						{from ? <button type="button" className="pl-btn" onClick={() => setFromId(null)}>{t.otherStart}</button> : null}
+						<button type="button" className="pl-btn is-main" onClick={() => measure(false)}>{t.measureDone}</button>
+					</div>
+				) : null}
 				{draft && !draft.editing ? (
-					<div className="pl-here">
+					<div className="pl-here pl-measure">
+						{draft.name ? <p dir="auto">{draft.name}</p> : null}
 						<button type="button" className="pl-btn is-main" onClick={() => openForm(draft)}><MapPin />{t.here}</button>
-						<button type="button" className="pl-btn" onClick={() => { placeMe({ lat: draft.lat, lng: draft.lng }); setDraft(null); }}><PersonStanding />{t.iAmHere}</button>
+						<a className="pl-icon" href={googleSatellite(draft)} target="_blank" rel="noreferrer" title={t.google} aria-label={t.google}><Satellite /></a>
 						<button type="button" className="pl-icon" title={t.cancel} aria-label={t.cancel} onClick={() => setDraft(null)}><X /></button>
 					</div>
 				) : null}
@@ -282,103 +337,76 @@ export default function PlacesPage() {
 				) : (
 					<>
 						<div className="pl-top">
-						<header className="pl-head">
-							<h1>{t.title}</h1>
-							{/* A new pin starts where he is, or in the middle of what he already saved. */}
-							<button type="button" className="pl-btn is-main" disabled={!places} onClick={() => { const { lat, lng } = me || all[0] || CAIRO; openForm({ lat, lng }); }}><Plus />{t.add}</button>
-							<button type="button" className="pl-icon pl-close" aria-expanded={!closed} title={closed ? t.openPanel : t.closePanel} aria-label={closed ? t.openPanel : t.closePanel} onClick={() => setClosed(!closed)}><PanelRightClose /><ChevronDown /></button>
-						</header>
-						<form className="pl-search" role="search" onSubmit={search}>
-							<input value={text} dir={text ? 'auto' : undefined} enterKeyHint="search" autoComplete="off" aria-label={t.searchLabel} placeholder={t.searchHint} onFocus={() => closed && setClosed(false)} onPaste={paste} onChange={e => type(e.target.value)} />
-							{text ? <button type="button" className="pl-icon" title={t.clear} aria-label={t.clear} onClick={() => type('')}><X /></button> : null}
-							<button type="submit" className="pl-icon" title={t.searchGo} aria-label={t.searchGo}>{found?.busy ? <LoaderCircle className="animate-spin" /> : <Search />}</button>
-						</form>
+							<header className="pl-head">
+								<h1>{t.title}</h1>
+								<button type="button" className="pl-text pl-close" aria-expanded={!closed} aria-label={closed ? t.openPanel : t.closePanel} onClick={() => setClosed(!closed)}><PanelRightClose /><ChevronDown /><span>{t.closeShort}</span></button>
+							</header>
+							<div className="pl-tabs" role="tablist" aria-label={t.title}>
+								{[['places', all.length], ['trip', stops.length], ['lines', lines.length]].map(([id, count]) => (
+									<button key={id} type="button" role="tab" id={`pl-tab-${id}`} aria-controls="pl-panel" aria-selected={tab === id} onClick={() => { setTab(id); setClosed(false); }}>{t.tabs[id]}{count ? <small>{count}</small> : null}</button>
+								))}
+							</div>
 						</div>
-						<div className="pl-body nice-scroll" ref={panel}>
-						{found?.locating ? <p className="pl-hint" role="status">{t.locating}</p> : null}
-						{found?.linkFailed ? <p className="pl-hint" role="alert">{t.linkFailed}</p> : null}
-
-						<div className="pl-track">
-							{tracking || status === 'manual' ? (
+						<div className="pl-body nice-scroll" ref={panel} role="tabpanel" id="pl-panel" aria-labelledby={`pl-tab-${tab}`}>
+							<p className="pl-hint">{t.tabHint[tab]}</p>
+							{failed ? (
+								<div className="pl-blank" role="alert"><p>{failed === 'old' ? t.oldServer : t.loadFailed}</p><button type="button" className="pl-btn" onClick={load}>{t.retry}</button></div>
+							) : !places ? (
+								<div className="pl-blank" role="status" aria-label={t.loading}><LoaderCircle className="animate-spin" /></div>
+							) : tab === 'trip' ? (
 								<>
-									<p role="status"><i className={`is-${status}`} aria-hidden />{status === 'on' ? (me.accuracy > 100 ? t.weak(me.accuracy) : t.tracking) : status === 'manual' ? t.manual : status === 'nofix' ? noFix : t.finding}</p>
-									<button type="button" className="pl-text" onClick={() => { setFollow(false); stop(); }}>{t.trackOff}</button>
+									{target ? <NextStop key={target.id} stop={target} after={left[1]} me={me} road={goodRoad} status={status} busy={busy} onTrack={track} onDone={() => setDone(target, true)} t={t} /> : null}
+									{stops.length ? (
+										<section>
+											<div className="pl-sub"><h2>{t.trip}{target ? null : <small>{t.tripDone}</small>}</h2><button type="button" className="pl-text" disabled={busy} onClick={() => setTrip([])}>{t.clearTrip}</button></div>
+											{stops.length > 1 ? (
+												<div className="pl-plan-box">
+													<p aria-live="polite">{t.plan} {plan ? <b>{distanceText(plan.meters, t)}</b> : <LoaderCircle className="animate-spin" />}</p>
+													{plan ? <p className="pl-hint">{plan.straight ? t.planStraight : `${durationText(plan.minutes, t)} ${t.planCar}`}</p> : null}
+													<label><input type="checkbox" checked={back} onChange={e => setBack(e.target.checked)} />{t.back}</label>
+												</div>
+											) : <p className="pl-hint">{t.planOne}</p>}
+											<TripRows plan={plan} back={back} stops={stops} targetId={target?.id} busy={busy} onOpen={open} onMove={(id, step) => setTrip(moved(tripIds, id, step))} onDrop={id => setTrip(tripIds.filter(x => x !== id))} onDone={stop => setDone(stop, !stop.doneAt)} t={t} />
+										</section>
+									) : <div className="pl-blank"><p>{t.tripNothing}</p></div>}
+								</>
+							) : tab === 'lines' ? (
+								<>
+									<button type="button" className="pl-btn is-soft pl-wide" onClick={() => measure(!measuring)}><Ruler />{measuring ? t.measureDone : t.measure}</button>
+									{lines.length ? (
+										<>
+											<ul className="pl-lines">
+												{lines.map(line => (
+													<li key={line.id}>
+														<span><b>{t.lineTo(line.a.name, line.b.name)}</b><small>{line.size ? sizeText(line.size, t) : '…'}</small></span>
+														<button type="button" className="pl-icon" title={t.dropLine} aria-label={`${t.dropLine}: ${t.lineTo(line.a.name, line.b.name)}`} onClick={() => dropLine(line.id)}><X /></button>
+													</li>
+												))}
+											</ul>
+											<div className="pl-sub"><p className="pl-hint">{t.linesNote}</p><button type="button" className="pl-text" onClick={clearLines}>{t.clearLines}</button></div>
+										</>
+									) : <div className="pl-blank"><p>{t.linesEmpty}</p></div>}
 								</>
 							) : (
 								<>
-									<p role={status === 'off' ? undefined : 'alert'}>{status === 'denied' ? t.denied : status === 'nofix' ? noFix : t.trackWhy}</p>
-									<button type="button" className="pl-text" onClick={track}>{t.trackOn}</button>
-								</>
-							)}
-						</div>
-
-						{target ? <NextStop key={target.id} stop={target} after={left[1]} me={me} road={goodRoad} status={status} busy={busy} onTrack={track} onDone={() => setDone(target, true)} t={t} /> : null}
-
-						{failed ? (
-							<div className="pl-blank" role="alert"><p>{failed === 'old' ? t.oldServer : t.loadFailed}</p><button type="button" className="pl-btn" onClick={load}>{t.retry}</button></div>
-						) : !places ? (
-							<div className="pl-blank" role="status" aria-label={t.loading}><LoaderCircle className="animate-spin" /></div>
-						) : (
-							<>
-								{stops.length ? (
-									<section>
-										<div className="pl-sub"><h2>{t.trip}{target ? null : <small>{t.tripDone}</small>}</h2><button type="button" className="pl-text" disabled={busy} onClick={() => setTrip([])}>{t.clearTrip}</button></div>
-										{stops.length > 1 ? (
-											<div className="pl-plan-box">
-												<p aria-live="polite">{t.plan} {plan ? <b>{distanceText(plan.meters, t)}</b> : <LoaderCircle className="animate-spin" />}</p>
-												{plan ? <p className="pl-hint">{plan.straight ? t.planStraight : `${durationText(plan.minutes, t)} ${t.planCar}`}</p> : null}
-												<label><input type="checkbox" checked={back} onChange={e => setBack(e.target.checked)} />{t.back}</label>
-											</div>
-										) : <p className="pl-hint">{t.planOne}</p>}
-										<TripRows plan={plan} back={back} stops={stops} targetId={target?.id} busy={busy} onOpen={open} onMove={(id, step) => setTrip(moved(tripIds, id, step))} onDrop={id => setTrip(tripIds.filter(x => x !== id))} onDone={stop => setDone(stop, !stop.doneAt)} t={t} />
-									</section>
-								) : null}
-
-								<section>
-									<div className="pl-sub">
-										<h2><button type="button" className="pl-fold" aria-expanded={listOpen || Boolean(needle)} onClick={() => setListOpen(!listOpen)}><ChevronDown />{t.saved}{all.length ? <small>{all.length}</small> : null}</button></h2>
-										{all.length && listOpen ? (
-											<div className="pl-pick">
-												<button type="button" aria-pressed={!onlyStars} onClick={() => setOnlyStars(false)}>{t.showAll}</button>
-												<button type="button" aria-pressed={onlyStars} onClick={() => setOnlyStars(true)}><Star />{t.favorites}</button>
-											</div>
-										) : null}
-									</div>
-									{listOpen || needle ? <>
-									{all.length && !stops.length && !needle ? <p className="pl-hint">{t.tripEmpty}</p> : null}
+									<button type="button" className="pl-btn is-soft pl-wide" onClick={() => { const { lat, lng } = me || viewRef.current(); openForm({ lat, lng }); }}><Plus />{t.add}</button>
+									{all.length ? (
+										<div className="pl-pick">
+											<button type="button" aria-pressed={!onlyStars} onClick={() => setOnlyStars(false)}>{t.showAll}</button>
+											<button type="button" aria-pressed={onlyStars} onClick={() => setOnlyStars(true)}><Star />{t.favorites}</button>
+										</div>
+									) : null}
 									{shown.length ? (
 										<ul className="pl-list">
 											{shown.map(place => (
 												<PlaceRow onStar={star} key={place.id} place={place} open={openId === place.id} me={me} busy={busy} onOpen={open} onTrip={p => setTrip(p.tripOrder === null ? [...tripIds, p.id] : tripIds.filter(id => id !== p.id))} onEdit={openForm} onRemove={remove} t={t} />
 											))}
 										</ul>
-									) : needle ? (found ? null : <p className="pl-hint">{t.noMatch}</p>) : onlyStars ? <p className="pl-hint">{t.noFavorites}</p> : (
+									) : onlyStars ? <p className="pl-hint">{t.noFavorites}</p> : (
 										<div className="pl-blank"><b>{t.empty}</b><p>{t.emptyHow}</p></div>
 									)}
-									</> : null}
-									{needle && !found ? <button type="button" className="pl-text" onClick={search}><Search />{t.searchGo}</button> : null}
-									{found?.error ? <p className="pl-hint" role="alert">{t.searchFailed}</p> : null}
-									{found?.items ? (
-										<div aria-live="polite">
-											<div className="pl-sub"><h2>{t.fromMap}</h2></div>
-											{found.items.length ? (
-												<ul className="pl-list">
-													{found.items.map(item => (
-														<li key={item.id}>
-															<button type="button" className="pl-row" onClick={() => openForm({ name: item.name, lat: item.lat, lng: item.lng })}>
-																<span className="pl-face is-gray"><MapPin aria-hidden /></span>
-																<span className="pl-row__two"><b dir="auto">{item.name}</b><small dir="auto">{item.address}</small></span>
-																{me ? <small>{distanceText(metersBetween(me, item), t)}</small> : null}
-															</button>
-														</li>
-													))}
-												</ul>
-											) : <p className="pl-hint">{t.noResults}</p>}
-										</div>
-									) : null}
-								</section>
-							</>
-						)}
+								</>
+							)}
 						</div>
 					</>
 				)}

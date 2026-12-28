@@ -18,6 +18,9 @@ export function durationText(minutes, t) {
 	return [hours && `${hours} ${t.h}`, (minutes % 60 || !hours) && `${minutes % 60} ${t.min}`].filter(Boolean).join(' ');
 }
 
+/** "12 km · 20 min", or "9 km · straight line" when the road is not known. */
+export const sizeText = (size, t) => `${distanceText(size.meters, t)} · ${size.straight ? t.lineStraight : durationText(size.minutes, t)}`;
+
 const latin = text => text.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/،/g, ',').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
 const readable = text => {
 	try {
@@ -140,24 +143,68 @@ export const hasArrived = (meters, accuracy = 0) => meters <= Math.min(120, Math
 
 export const directionsUrl = place => `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}&travelmode=transit`;
 
-async function getJson(url) {
-	const response = await fetch(url, { signal: AbortSignal.timeout(15000), referrerPolicy: 'strict-origin-when-cross-origin' });
+/** The same spot in Google's satellite view, which is sharper than the free pictures here. */
+export const googleSatellite = place => `https://www.google.com/maps/@?api=1&map_action=map&center=${place.lat},${place.lng}&zoom=20&basemap=satellite`;
+
+async function getJson(url, wait = 15000) {
+	const response = await fetch(url, { signal: AbortSignal.timeout(wait), referrerPolicy: 'strict-origin-when-cross-origin' });
 	if (!response.ok) throw new Error(String(response.status));
 	return response.json();
 }
 
-/** Names on OpenStreetMap. Called on submit only: the service does not allow search-as-you-type. */
-export async function searchMap(text, locale, near) {
-	const query = new URLSearchParams({ format: 'jsonv2', limit: '6', 'accept-language': locale, q: text });
-	if (near) query.set('viewbox', [near.lng - 0.6, near.lat + 0.6, near.lng + 0.6, near.lat - 0.6].join(','));
-	const rows = await getJson(`https://nominatim.openstreetmap.org/search?${query}`);
-	return rows.map(row => ({
-		id: row.place_id,
-		name: row.name || row.display_name.split(/[,،]/)[0],
-		address: row.display_name,
-		lat: Number(row.lat),
-		lng: Number(row.lon),
-	}));
+const KIND = { bus_station: 'station', station: 'station', stop: 'station', halt: 'station', platform: 'station', restaurant: 'food', cafe: 'food', fast_food: 'food', fitness_centre: 'gym', sports_centre: 'gym' };
+const AREA = /^(city|town|village|suburb|district|neighbourhood|quarter|locality|hamlet|state|county)$/;
+const AROUND = 2.5; // degrees: about 270 km each way
+
+let suggestBackAt = 0;
+/** The free suggestion service, left alone for two minutes after it fails so typing never hangs on it. */
+async function photon(text, view, more) {
+	if (Date.now() < suggestBackAt) throw new Error('resting');
+	const query = new URLSearchParams({ q: text, limit: '20', lang: 'default', lat: view.lat.toFixed(2), lon: view.lng.toFixed(2), zoom: '9', ...more });
+	try {
+		return (await getJson(`https://photon.komoot.io/api/?${query}`, 5000)).features;
+	} catch (err) {
+		suggestBackAt = Date.now() + 120000;
+		throw err;
+	}
+}
+
+/**
+ * Names over the whole map while he types. The region he works in comes first, areas and stations
+ * before shops that carry the same name; the rest of the world fills what is left.
+ */
+export async function suggest(text, view) {
+	const bbox = [view.lng - AROUND, view.lat - AROUND, view.lng + AROUND, view.lat + AROUND].map(n => n.toFixed(2)).join(',');
+	const near = await photon(text, view, { bbox });
+	const far = near.length < 5 ? await photon(text, view, { limit: '6' }).catch(() => []) : [];
+	const rank = ({ properties: p }) => (AREA.test(p.osm_value) || AREA.test(p.type) || KIND[p.osm_value] === 'station' ? 0 : 1);
+	const away = ({ geometry: { coordinates: [lng, lat] } }) => metersBetween(view, { lat, lng });
+	const other = item => (item.properties.name === text.trim() && away(item) < 80000 ? 0 : 1);
+	const items = [];
+	for (const { geometry, properties: p } of [...near.sort((a, b) => rank(a) - rank(b) || other(a) - other(b) || away(a) - away(b)), ...far]) {
+		const [lng, lat] = geometry.coordinates;
+		const name = p.name || [p.street, p.housenumber].filter(Boolean).join(' ');
+		// A station is on the map many times over: once per platform and stop.
+		if (!name || items.some(x => x.name === name && metersBetween(x, { lat, lng }) < 700)) continue;
+		const address = [...new Set([p.street, p.district, p.city, p.state, p.country])].filter(part => part && part !== name).slice(0, 3).join('، ');
+		items.push({ id: `${p.osm_type}${p.osm_id}`, name, address, lat, lng, icon: KIND[p.osm_value] || (p.osm_key === 'shop' ? 'shop' : 'pin') });
+	}
+	return items.slice(0, 10);
+}
+
+/** The search behind Enter. The second service allows whole searches only, never one per letter typed. */
+export async function searchMap(text, view, locale) {
+	const quick = await suggest(text, view).catch(() => []);
+	if (quick.length) return quick;
+	const ask = more => getJson(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ format: 'jsonv2', limit: '10', 'accept-language': locale, q: text, ...more })}`, 10000);
+	const viewbox = [view.lng - AROUND, view.lat + AROUND, view.lng + AROUND, view.lat - AROUND].join(',');
+	let rows = await ask({ viewbox, bounded: '1' });
+	if (!rows.length) rows = await ask({});
+	const items = rows.map(row => {
+		const [first, ...rest] = row.display_name.split(/[,،]/).map(part => part.trim());
+		return { id: row.place_id, name: row.name || first, address: rest.slice(0, 3).join('، '), lat: Number(row.lat), lng: Number(row.lon), icon: KIND[row.type] || 'pin' };
+	});
+	return items.filter((item, i) => !items.slice(0, i).some(x => x.name === item.name && metersBetween(x, item) < 700));
 }
 
 /** The road through the points in order: total, each leg, and the line to draw. Times are by car without traffic. */
@@ -168,6 +215,42 @@ export async function roadThrough(points) {
 	if (!route) throw new Error('no road');
 	const size = part => ({ meters: part.distance, minutes: Math.max(1, Math.round(part.duration / 60)) });
 	return { ...size(route), legs: route.legs.map(size), line: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]) };
+}
+
+/** Road length and car time from one place to each of the others; null where no road was found. */
+export async function roadLengths(from, others) {
+	const sizes = [];
+	for (let i = 0; i < others.length; i += 80) {
+		const path = [from, ...others.slice(i, i + 80)].map(p => `${p.lng},${p.lat}`).join(';');
+		const data = await getJson(`https://router.project-osrm.org/table/v1/driving/${path}?sources=0&annotations=duration,distance`);
+		data.distances[0].slice(1).forEach((meters, j) => {
+			const seconds = data.durations[0][j + 1];
+			sizes.push(meters === null || seconds === null ? null : { meters, minutes: Math.max(1, Math.round(seconds / 60)) });
+		});
+	}
+	return sizes;
+}
+
+/**
+ * Where each line's label goes: its middle, or further along when that spot is taken.
+ * Works in screen pixels; `taken` holds the centres and half sizes of what is already there.
+ */
+export function labelSpots(lines, taken, half = { x: 96, y: 25 }) {
+	const boxes = [...taken];
+	const clash = p => boxes.filter(b => Math.abs(b.x - p.x) < b.hx + half.x && Math.abs(b.y - p.y) < b.hy + half.y).length;
+	return lines.map(({ a, b }) => {
+		let best = null;
+		// On the line itself first; when lines run side by side, just above or below it.
+		const tries = [0, 1, -1, 2, -2, 3, -3].flatMap(side => [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(part => [part, side * (half.y * 2 + 4)]));
+		for (const [part, side] of tries) {
+			const p = { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part + side };
+			const n = clash(p);
+			if (!best || n < best.n) best = { ...p, n };
+			if (!n) break;
+		}
+		boxes.push({ x: best.x, y: best.y, hx: half.x, hy: half.y });
+		return { x: best.x, y: best.y };
+	});
 }
 
 /** The same shape measured in straight lines, for when the road service does not answer. */
