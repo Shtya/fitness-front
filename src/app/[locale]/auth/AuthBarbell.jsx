@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
-function cssColor(name, fallback) {
-	const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function cssColor(el, name, fallback) {
+	const value = getComputedStyle(el).getPropertyValue(name).trim();
 	return value || fallback;
 }
 
@@ -58,8 +58,8 @@ export default function AuthBarbell({ plates = 0, mode = "idle", className = "" 
 			const big = new THREE.MeshPhysicalMaterial({ roughness: 0.34, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.2 });
 			const small = new THREE.MeshPhysicalMaterial({ roughness: 0.3, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.15 });
 			const recolor = () => {
-				big.color.set(cssColor("--color-primary-600", "#2563eb"));
-				small.color.set(cssColor("--color-primary-300", "#93c5fd"));
+				big.color.set(cssColor(host, "--au-plate-big", "#15181e"));
+				small.color.set(cssColor(host, "--au-plate-small", "#cfe52a"));
 			};
 			recolor();
 
@@ -85,7 +85,8 @@ export default function AuthBarbell({ plates = 0, mode = "idle", className = "" 
 				const g = new THREE.Group();
 				const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 96), mat);
 				body.rotation.z = Math.PI / 2;
-				const rim = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.05, 0.06, 18, 96), mat);
+				// Both sizes wear the accent on the rim.
+				const rim = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.05, 0.06, 18, 96), small);
 				rim.rotation.y = Math.PI / 2;
 				const rim2 = rim.clone();
 				rim.position.x = width / 2;
@@ -136,7 +137,7 @@ export default function AuthBarbell({ plates = 0, mode = "idle", className = "" 
 				camera.aspect = w / h;
 				// Fill the stage with the bar, but keep both collars in frame on narrow hosts.
 				const aspect = w / h;
-				camera.position.z = aspect < 1.6 ? 15.5 : aspect < 2.3 ? 12 : 10.2;
+				camera.position.z = aspect < 1.6 ? 15.5 : aspect < 2.3 ? 12.6 : 11.4;
 				camera.updateProjectionMatrix();
 			};
 			resize();
@@ -196,7 +197,7 @@ export default function AuthBarbell({ plates = 0, mode = "idle", className = "" 
 					const damp = Math.max(0, 1 - since / 0.9);
 					x = reduced ? 0 : Math.sin(since * 38) * 0.35 * damp;
 					rotZ = reduced ? -0.06 : -0.08 * Math.min(1, since * 3) * (0.4 + damp);
-					y = reduced ? -0.25 : -0.3 * Math.min(1, since * 4);
+					y = reduced ? 0 : 0.1 * Math.min(1, since * 4);
 				} else if (s.mode === "success") {
 					y = reduced ? 1.4 : Math.min(6, since * since * 5 + since * 1.2);
 				} else if (!reduced) {

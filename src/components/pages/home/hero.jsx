@@ -138,14 +138,14 @@ export default function Hero() {
 						<a href="#contact-section" className="hm-btn">
 							{t("cta")}
 						</a>
-						<a href="#week-section" className="hm-textlink">
+						<a href="#steps-section" className="hm-textlink">
 							{t("hero.more")}
 						</a>
 					</div>
 				</div>
 				<div className="hm-hero__stage" aria-hidden="true" inert>
 					<div ref={tilt} className="hm-tilt">
-						<Phone name={t("app.nameDefault")} />
+						<Phone />
 					</div>
 					<p className="hm-hero__card">
 						<b>{t.raw("hero.card")[1]}</b>

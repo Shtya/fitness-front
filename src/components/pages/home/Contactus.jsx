@@ -5,8 +5,11 @@ import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
+import { Check } from "lucide-react";
 import api from "@/utils/axios";
+import { BRAND_LOGO_SRC } from "@/lib/brand";
 import Heading from "./Heading";
+import { Frame } from "./Phone";
 import { CLIENTS_EVENT, clientBand } from "./clients";
 
 const COUNTRY_CODES = ["+20", "+966", "+971", "+1", "+44"];
@@ -40,12 +43,17 @@ export default function ContactUs() {
 		register,
 		handleSubmit,
 		setValue,
+		watch,
 		formState: { errors },
 	} = useForm({
 		resolver: yupResolver(schema),
 		mode: "onTouched",
 		defaultValues: { name: "", phone: "", email: "", clients: "", tools: "" },
 	});
+
+	// The three marks on the phone's header, one for each answer we need.
+	const [name, phone, clients] = watch(["name", "phone", "clients"]);
+	const filled = [name.trim().length > 1, /^\d[\d\s\-()]{5,}$/.test(latinDigits(phone)), Boolean(clients)];
 
 	useEffect(() => {
 		const onPick = event => setValue("clients", clientBand(event.detail), { shouldValidate: true });
@@ -98,7 +106,7 @@ export default function ContactUs() {
 	return (
 		<section id="contact-section" className="hm-demo" aria-labelledby="demo-title">
 			<div className="hm-wrap">
-				<div>
+				<div className="hm-demo__say">
 					<Heading id="demo-title">{t("title")}</Heading>
 					<p className="hm-lead">{t("text")}</p>
 					<p className="hm-demo__mail">
@@ -115,63 +123,82 @@ export default function ContactUs() {
 					</p>
 				</div>
 
-				{chat ? (
-					<div className="hm-demo__done" role="status">
-						<h3>{t("doneTitle")}</h3>
-						<p>{t("doneText")}</p>
-						<a href={chat} target="_blank" rel="noopener noreferrer" className="hm-btn">
-							{t("openWa")}
-						</a>
-					</div>
-				) : (
-					<form noValidate onSubmit={handleSubmit(onSubmit)} aria-labelledby="demo-title">
-						<div className="hm-field">
-							<label htmlFor="demo-name">{t("name")}</label>
-							<input {...field("name", { type: "text", autoComplete: "name" })} />
-							{error("name")}
+				<Frame className="hm-ph-demo">
+					<header>
+						<span>
+							<img src={BRAND_LOGO_SRC} alt="" />
+						</span>
+						<p>
+							<b>{t("head")}</b>
+							{t("sub")}
+						</p>
+						<ol aria-hidden="true">
+							{filled.map((ok, i) => (
+								<li key={i} className={ok || chat ? "is-on" : undefined} />
+							))}
+						</ol>
+					</header>
+					{chat ? (
+						<div className="hm-ph-done" role="status">
+							<i>
+								<Check strokeWidth={3} aria-hidden="true" />
+							</i>
+							<h3>{t("doneTitle")}</h3>
+							<p>{t("doneText")}</p>
+							<a href={chat} target="_blank" rel="noopener noreferrer" className="hm-ph-brand hm-ph-send">
+								{t("openWa")}
+							</a>
 						</div>
-						<div className="hm-field">
-							<label htmlFor="demo-phone">{t("phone")}</label>
-							<div className="hm-phonefield" dir="ltr">
-								<select value={code} onChange={e => setCode(e.target.value)} aria-label={t("country")}>
-									{COUNTRY_CODES.map(c => (
-										<option key={c}>{c}</option>
+					) : (
+						<form noValidate onSubmit={handleSubmit(onSubmit)} aria-labelledby="demo-title">
+							<div>
+								<label htmlFor="demo-name">{t("name")}</label>
+								<input {...field("name", { type: "text", autoComplete: "name" })} />
+								{error("name")}
+							</div>
+							<div>
+								<label htmlFor="demo-phone">{t("phone")}</label>
+								<div className="hm-ph-tel" dir="ltr">
+									<select value={code} onChange={e => setCode(e.target.value)} aria-label={t("country")}>
+										{COUNTRY_CODES.map(c => (
+											<option key={c}>{c}</option>
+										))}
+									</select>
+									<input {...field("phone", { type: "tel", autoComplete: "tel-national", placeholder: "10 1234 5678" })} />
+								</div>
+								{error("phone")}
+							</div>
+							<fieldset aria-describedby={errors.clients ? "demo-clients-error" : undefined}>
+								<legend>{t("clients")}</legend>
+								<div className="hm-ph-bands">
+									{BANDS.map(id => (
+										<label key={id}>
+											<input type="radio" value={id} {...register("clients")} />
+											<span>{t(`bands.${id}`)}</span>
+										</label>
 									))}
-								</select>
-								<input {...field("phone", { type: "tel", autoComplete: "tel-national", placeholder: "10 1234 5678" })} />
+								</div>
+								{error("clients")}
+							</fieldset>
+							<div>
+								<label htmlFor="demo-email">
+									{t("email")} <span>({t("optional")})</span>
+								</label>
+								<input {...field("email", { type: "email", autoComplete: "email", dir: "ltr" })} />
+								{error("email")}
 							</div>
-							{error("phone")}
-						</div>
-						<div className="hm-field">
-							<label htmlFor="demo-email">
-								{t("email")} <span className="hm-small">({t("optional")})</span>
-							</label>
-							<input {...field("email", { type: "email", autoComplete: "email", dir: "ltr" })} />
-							{error("email")}
-						</div>
-						<fieldset className="hm-field" aria-describedby={errors.clients ? "demo-clients-error" : undefined}>
-							<legend>{t("clients")}</legend>
-							<div className="hm-bands">
-								{BANDS.map(id => (
-									<label key={id}>
-										<input type="radio" value={id} {...register("clients")} />
-										<span>{t(`bands.${id}`)}</span>
-									</label>
-								))}
+							<div>
+								<label htmlFor="demo-tools">
+									{t("tools")} <span>({t("optional")})</span>
+								</label>
+								<input {...field("tools", { type: "text", placeholder: t("toolsHint"), maxLength: 200 })} />
 							</div>
-							{error("clients")}
-						</fieldset>
-						<div className="hm-field">
-							<label htmlFor="demo-tools">
-								{t("tools")} <span className="hm-small">({t("optional")})</span>
-							</label>
-							<input {...field("tools", { type: "text", placeholder: t("toolsHint"), maxLength: 200 })} />
-						</div>
-						<button type="submit" className="hm-btn">
-							{t("submit")}
-						</button>
-					</form>
-				)}
+							<button type="submit" className="hm-ph-brand hm-ph-send">
+								{t("submit")}
+							</button>
+						</form>
+					)}
+				</Frame>
 			</div>
 		</section>
 	);

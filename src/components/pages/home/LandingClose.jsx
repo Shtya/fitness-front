@@ -14,7 +14,7 @@ export default function LandingClose() {
 					<span>{t("footer.line")}</span>
 				</p>
 				<nav aria-label="So7baFit">
-					<a href="#week-section">{t("nav.week")}</a>
+					<a href="#steps-section">{t("nav.week")}</a>
 					<a href="#pricing-section">{t("nav.pricing")}</a>
 					<Link href="/auth">{t("login")}</Link>
 					<Link href="/privacy">{t("footer.privacy")}</Link>

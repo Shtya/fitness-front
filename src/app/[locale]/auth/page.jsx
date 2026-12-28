@@ -21,10 +21,11 @@ import { readLastRoute } from "@/lib/last-route";
 import { dropSessionTokens, refreshSession, syncSessionCookie } from "@/lib/auth-session";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { archivo } from "@/components/pages/home/fonts";
+import { archivo, arefRuqaa, elMessiri } from "@/components/pages/home/fonts";
 import "./auth.css";
 
 import AuthBarbell from "./AuthBarbell";
+import AuthPlate from "./AuthPlate";
 
 /* ─────────────────────────────────────────────────────────────────────────
    AXIOS INSTANCE
@@ -493,7 +494,7 @@ export default function AuthPage() {
   const tv = useTranslations("auth.v3");
   const locale = useLocale();
   const isRtl = locale === "ar";
-  const { appName, assets, clearTenant } = useTenantTheme();
+  const { appName, assets, clearTenant, tenant } = useTenantTheme();
   const params = useParams();
   const localeParam = params?.locale || locale;
 
@@ -574,14 +575,10 @@ export default function AuthPage() {
 
   return (
     <AuthContext.Provider value={ctxVal}>
-      <div className={`au ${archivo.variable}`} aria-label={t("pageAriaLabel")} dir={isRtl ? "rtl" : "ltr"} lang={locale}>
-        <div className="au-mesh" aria-hidden="true">
-          <span />
-          <span />
-          <span />
+      <div className={`au ${archivo.variable} ${arefRuqaa.variable} ${elMessiri.variable}${tenant?.id ? " is-coach" : ""}`} aria-label={t("pageAriaLabel")} dir={isRtl ? "rtl" : "ltr"} lang={locale}>
+        <div className="au-field-bg" aria-hidden="true">
+          <AuthPlate plates={plates} mode={mode} name={brandName} />
         </div>
-        <div className="au-grain" aria-hidden="true" />
-        <div className="au-floor" aria-hidden="true" />
 
         <div className="au-frame">
           <header className="au-top">

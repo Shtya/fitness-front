@@ -7279,8 +7279,8 @@
 			"login": "Log in",
 			"example": "Names and numbers in the examples are illustrative.",
 			"nav": {
-				"video": "Video",
-				"week": "Your week",
+				"video": "How it works",
+				"week": "Step by step",
 				"app": "Your client's app",
 				"pricing": "Pricing",
 				"faqs": "Questions"
@@ -7291,7 +7291,7 @@
 					"are off."
 				],
 				"lead": "Client photos, measurements and renewals arrive sorted through the week, so you don't spend your day off digging for them in chats. So7baFit is for online coaches who outgrew WhatsApp, a spreadsheet and PDFs.",
-				"more": "See the week, day by day",
+				"more": "See the system, step by step",
 				"weekLabel": "A coach's week: every message went to its day",
 				"days": [
 					{
@@ -7347,28 +7347,64 @@
 				]
 			},
 			"film": {
-				"title": "Watch it at work.",
-				"text": "One client, from the first form to the weekly report.",
-				"play": "Watch the full tour",
-				"length": "7½ minutes, in Arabic",
-				"playerLabel": "So7baFit product video",
+				"title": "Your screen, and your client's.",
+				"text": "What you change on the laptop reaches them on their phone.",
 				"close": "Close",
+				"watch": "Play the video",
 				"chaptersLabel": "Chapters",
-				"chapters": [
-					"Introduction",
-					"The intake form",
-					"The client fills it in",
-					"Reviewing the answers",
-					"Preparing your content",
-					"Adding the client",
-					"The client starts",
-					"Daily follow-up",
-					"The weekly report",
-					"Payments and renewals",
-					"WhatsApp",
-					"The app in your colours",
-					"Extras"
-				]
+				"coach": {
+					"name": "The coach",
+					"text": "From the intake form to your reply on the weekly report.",
+					"parts": [
+						"Intake form",
+						"Workout plan",
+						"All your clients",
+						"Weekly report",
+						"WhatsApp"
+					],
+					"play": "Watch the coach's video",
+					"length": "7½ minutes, in Arabic",
+					"playerLabel": "So7baFit video for coaches",
+					"chapters": [
+						"Introduction",
+						"The intake form",
+						"The client fills it in",
+						"Reviewing the answers",
+						"Preparing your content",
+						"Adding the client",
+						"The client starts",
+						"Daily follow-up",
+						"The weekly report",
+						"Payments and renewals",
+						"WhatsApp",
+						"The app in your colours",
+						"Extras"
+					]
+				},
+				"client": {
+					"name": "The client",
+					"text": "Workouts, meals and messages with you, in one app.",
+					"parts": [
+						"Workout",
+						"Meals",
+						"Chat",
+						"Stats",
+						"Calendar",
+						"Dark mode"
+					],
+					"play": "Watch the app video",
+					"length": "3½ minutes, in Arabic",
+					"playerLabel": "Tour of the client app",
+					"chapters": [
+						"Introduction",
+						"Workout",
+						"Meals",
+						"Your coach",
+						"Progress",
+						"Your day",
+						"Your way"
+					]
+				}
 			},
 			"where": {
 				"title": "Right now, everything lives somewhere else.",
@@ -7398,194 +7434,217 @@
 					}
 				]
 			},
-			"week": {
-				"title": "Six working days. Each one closes something.",
-				"days": [
+			"steps": {
+				"title": "One client, from first message to renewal.",
+				"lead": "These are the real screens, in Arabic (the system also runs in English). Follow Salim step by step, and press any line to see its screen.",
+				"nav": "Steps of the system",
+				"coach": "Your screen",
+				"client": "The client's phone",
+				"list": [
 					{
-						"day": "Saturday",
-						"title": "The client introduces themselves",
-						"text": "Send your form link. They open it on their phone with no account and no download, and fill in weight, goal and injuries. The answers reach you ready to review."
+						"name": "The form",
+						"title": "Know the client before you write a plan",
+						"points": [
+							[
+								"Write your questions once",
+								"Each one has a type: text, number, or choices you write."
+							],
+							[
+								"Send the link",
+								"They open it on their phone and answer. No account, no download."
+							],
+							[
+								"Read the answers on one page",
+								"Weight, goal, injuries, and the food they avoid."
+							]
+						]
 					},
 					{
-						"day": "Sunday",
-						"title": "Write the plan once",
-						"text": "Pick from 110 illustrated exercises or add your own. For meals, type the food and the amount; calories and protein are worked out for you. One plan can serve more than one client."
+						"name": "The plan",
+						"title": "Written once, good for many clients",
+						"points": [
+							[
+								"Pick exercises by picture",
+								"110 are ready, and you can add your own."
+							],
+							[
+								"Set up each day",
+								"Sets, reps and rest, with a note on any exercise."
+							],
+							[
+								"For meals, type food and amount",
+								"Calories and protein are worked out, with the day's total in view."
+							]
+						]
 					},
 					{
-						"day": "Monday",
+						"name": "The client",
+						"title": "Add them and hand over the account on one screen",
+						"points": [
+							[
+								"Details and subscription",
+								"Their coach, membership type, start and end dates."
+							],
+							[
+								"Choose their plans",
+								"Workout and meals, from the ones you already wrote."
+							],
+							[
+								"Send their login",
+								"The message is already written; one press sends it on WhatsApp."
+							]
+						]
+					},
+					{
+						"name": "Follow-up",
 						"title": "They train, you see it",
-						"text": "The client logs weight and reps and runs the rest timer on the same screen. Every set is saved to their file."
-					},
-					{
-						"day": "Tuesday",
-						"title": "WhatsApp on one screen",
-						"text": "Link your number with a QR code and reply from the site. Have an assistant? Hand them specific chats, so it's clear who answers whom.",
-						"note": "In Pro and Elite, or as an add-on to Starter."
-					},
-					{
-						"day": "Wednesday",
-						"title": "Renew before it runs out",
-						"text": "Accounts shows whose subscription is about to end. When they pay, record it, and the subscription extends from its end date.",
-						"note": "In Pro and Elite."
-					},
-					{
-						"day": "Thursday",
-						"title": "Reports come to you",
-						"text": "Set the questions, the day and the hour once. The request goes out by itself every week, and anyone who forgets gets a reminder. You read, write your note, and they read it in the app."
-					}
-				],
-				"art": {
-					"form": {
-						"title": "Salim's form",
-						"rows": [
+						"points": [
 							[
-								"Goal",
-								"Lose fat"
+								"They log the workout",
+								"Weight, reps and the rest timer on one screen."
 							],
 							[
-								"Weight",
-								"91 kg"
+								"And tick off meals",
+								"The day's meals with amounts and calories."
 							],
 							[
-								"Training days",
-								"4 a week"
+								"Their file updates for you",
+								"Weight on a chart, plans and reports."
 							],
 							[
-								"Injuries",
-								"Left knee"
+								"Edit and leave a note",
+								"Change the reps from your side."
 							],
 							[
-								"Won't eat",
-								"Fish"
+								"It reaches them",
+								"The change, with your note under that exercise."
 							]
 						]
 					},
-					"meal": {
-						"title": "Lunch",
-						"kcal": "kcal",
-						"protein": "g protein",
-						"ex": [
+					{
+						"name": "The report",
+						"title": "It comes in by itself every week",
+						"points": [
 							[
-								"Back squat",
-								"4 × 10",
-								"Rest 90 s"
+								"Set the day and hour",
+								"The request goes out by itself, with a reminder for anyone who forgets."
 							],
 							[
-								"Romanian deadlift",
-								"3 × 8",
-								"Rest 90 s"
+								"They send it from the app",
+								"Adherence, weight, measurements and photos."
+							],
+							[
+								"Read it and reply",
+								"They see your reply on the same report page."
+							],
+							[
+								"See who is late",
+								"A list: who sent it, who hasn't yet, who is late."
 							]
-						],
-						"food": "grilled chicken breast",
-						"gram": "g",
-						"more": "Add 50 grams",
-						"less": "Remove 50 grams"
-					},
-					"sets": {
-						"title": "Back squat",
-						"head": [
-							"Set",
-							"kg",
-							"Reps"
-						],
-						"rows": [
-							[
-								"1",
-								"60",
-								"10"
-							],
-							[
-								"2",
-								"60",
-								"10"
-							],
-							[
-								"3",
-								"62.5",
-								"8"
-							]
-						],
-						"rest": "Rest",
-						"time": "0:47"
-					},
-					"chat": {
-						"list": [
-							{
-								"who": "Hana",
-								"text": "The third exercise hurts my shoulder",
-								"to": "Coach Mona"
-							},
-							{
-								"who": "Youssef",
-								"text": "Voice note 1:42",
-								"to": "You"
-							}
-						],
-						"swap": "Change who answers",
-						"people": [
-							"Coach Mona",
-							"You"
 						]
 					},
-					"renew": {
-						"rows": [
+					{
+						"name": "Payments",
+						"title": "Know who is ending before they end",
+						"note": "In Pro and Elite.",
+						"points": [
 							[
-								"Salim",
-								3,
-								"days"
+								"Set up your packages",
+								"Price and length, once."
 							],
 							[
-								"Hana",
-								12,
-								"days"
+								"Record the payment",
+								"Pick the package; the subscription extends from its end date."
 							],
 							[
-								"Youssef",
-								26,
-								"days"
+								"See the days left",
+								"Every client's end date, next to their name."
 							]
-						],
-						"pay": "Record payment",
-						"paid": "Renewed",
-						"day": "days"
+						]
 					},
-					"report": {
-						"sent": "Sent",
-						"waiting": "Not yet",
-						"late": "Late",
-						"label": "This week's reports: 17 sent, 4 not yet, 1 late"
+					{
+						"name": "WhatsApp",
+						"title": "Your number and your team on one screen",
+						"note": "In Pro and Elite, or as an add-on to Starter.",
+						"points": [
+							[
+								"Link your number",
+								"Like WhatsApp Web: a QR code or your phone number."
+							],
+							[
+								"Reply from the site",
+								"Old and new chats in the same place."
+							],
+							[
+								"Hand a chat to an assistant",
+								"Choose who replies, so everyone knows whose chat it is."
+							]
+						]
 					}
-				}
+				]
 			},
 			"friday": {
 				"day": "Friday",
 				"title": "Nothing here.",
-				"text": "That's the point."
+				"text": "Your clients have their plans, and report requests go out by themselves."
 			},
 			"app": {
 				"title": "Your client sees your name.",
 				"text": "Add your name, logo and colours, and the app changes for your clients. Try it: type your name and pick a colour.",
 				"nameLabel": "The name your clients will see",
 				"nameDefault": "Coach Karim",
-				"colorLabel": "Colour",
-				"today": "Today's workout",
-				"exercise": "Back squat",
-				"detail": "4 sets, 90 seconds rest",
-				"head": [
-					"Set",
-					"kg",
-					"Reps"
+				"colorLabel": "Colour"
+			},
+			"phone": {
+				"title": "My Workouts",
+				"subtitle": "Follow your daily plan and log progress easily",
+				"days": [
+					"Sat",
+					"Sun",
+					"Mon",
+					"Tue",
+					"Wed"
 				],
-				"noteFrom": "Note from",
-				"note": "Slow on the way down, back straight.",
+				"exercises": [
+					"Barbell squat",
+					"Leg press",
+					"Leg extension",
+					"Lying leg curl",
+					"Plank"
+				],
+				"set": "Set",
+				"weight": "Weight",
+				"kg": "kg",
+				"reps": "Reps",
+				"done": "Done",
+				"sec": "SEC",
+				"start": "Start",
+				"pause": "Pause",
+				"resume": "Resume",
+				"stop": "Stop the rest timer",
+				"rest": "rest",
+				"tick": "Set {n} done",
+				"less": "Less {what}",
+				"more": "More {what}",
 				"tabs": [
-					"Training",
-					"Food",
+					"Workouts",
 					"Chat",
-					"Report"
+					"Workspace",
+					"Nutrition"
 				],
-				"rest": "Rest",
-				"set": "Mark set {n}"
+				"signIn": {
+					"tagline": "Your personal coach",
+					"step": "Step 2 of 2",
+					"title": "Enter your password",
+					"lead": "One step away from your plan.",
+					"change": "Change",
+					"password": "Password",
+					"forgot": "Forgot password?",
+					"enter": "Log in",
+					"none": "No account yet?",
+					"contact": "Contact your coach",
+					"legal": "Privacy Policy  ·  Terms of Service"
+				}
 			},
 			"price": {
 				"title": "How many clients do you have?",
@@ -7714,7 +7773,9 @@
 				"emailUs": "Or email us at",
 				"hello": "Hello So7baFit, I'd like to book a demo.",
 				"doneText": "Your message is written in WhatsApp. If it didn't open:",
-				"openWa": "Open WhatsApp"
+				"openWa": "Open WhatsApp",
+				"head": "Book a demo",
+				"sub": "We reply on WhatsApp"
 			},
 			"footer": {
 				"line": "Client follow-up for online coaches.",
