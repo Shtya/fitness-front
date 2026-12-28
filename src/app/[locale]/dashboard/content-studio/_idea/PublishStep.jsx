@@ -26,13 +26,13 @@ function Slides({ id, d, onClose }) {
 	);
 }
 
-function Done({ post, onClose }) {
+export function Done({ post, onClose }) {
 	const [url, setUrl] = useState('');
 	const act = useAct();
 	return <Modal open onClose={onClose} title={`نزل على ${PLATFORMS[post.platform]}؟`} hint="سجّلها بعد ما تنشره بإيدك أو تتأكد إنه نزل."><form className="space-y-3" onSubmit={e => { e.preventDefault(); act.mutate({ path: `posts/${post.id}/published`, body: { url }, ok: 'اتسجل إنه اتنشر' }, { onSuccess: onClose }); }}><Field label="رابط البوست (اختياري)">{id => <Input id={id} type="url" dir="ltr" placeholder="https://" value={url} onChange={e => setUrl(e.target.value)} />}</Field><Btn kind="main" type="submit" busy={act.isPending} className="w-full">تم النشر</Btn></form></Modal>;
 }
 
-function Post({ p, setDone }) {
+export function Post({ p, setDone }) {
 	const [edit, setEdit] = useState(false);
 	const [at, setAt] = useState(p.local);
 	const [ask, setAsk] = useState(null);
@@ -41,7 +41,7 @@ function Post({ p, setDone }) {
 	return (
 		<li className="space-y-2 py-3">
 			<div className="flex flex-wrap items-center gap-2 text-sm"><b>{PLATFORMS[p.platform]}</b><Tag tone={p.status === 'published' ? 'ok' : ['failed', 'unknown'].includes(p.status) ? 'danger' : 'info'}>{POST_STATUS[p.status]}</Tag>{p.demo && <Demo />}<span className="text-[13px] text-[var(--cs-soft)]">{dayName(p.local.slice(0, 10))}، {clock(p.local)}، {p.mode === 'manual' ? 'بإيدك' : 'عن طريق Buffer'}</span></div>
-			{p.error && <p className="text-[13px] leading-6 text-[#a8362b] dark:text-[#eba196]">{p.error}</p>}
+			{p.error && <p className="text-[13px] leading-6 text-[var(--cs-bad)]">{p.error}</p>}
 			<div className="flex flex-wrap items-center gap-2">
 				{p.status === 'unknown' && <Btn small onClick={() => act.mutate({ path: `posts/${p.id}/not-published`, ok: 'اتسجل إنه مانزلش' })}>مانزلش</Btn>}
 				{(open || p.status === 'unknown') && <Btn small icon={CheckCircle2} onClick={() => setDone(p)}>{p.status === 'unknown' ? 'نزل فعلًا' : 'تم النشر'}</Btn>}

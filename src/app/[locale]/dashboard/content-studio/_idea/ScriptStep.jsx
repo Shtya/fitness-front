@@ -35,7 +35,7 @@ function Versions({ s, id, onClose, locked }) {
 				<div className="space-y-4">
 					<Field label="قارن النسخة الحالية بـ">{fid => <Select id={fid} value={pick} onChange={e => setPick(e.target.value)} options={s.versions.filter(v => v.id !== s.version.id).map(v => [v.id, `نسخة ${v.no}، ${ORIGIN[v.origin] || ''}، ${dateTime(v.created_at)}`])} />}</Field>
 					<p className="text-xs text-[var(--cs-soft)]">المشطوب كان في نسخة {old.no}، والمظلل جديد في نسخة {now.no}.</p>
-					<p className="rounded-xl bg-[var(--cs-tint)] p-4 text-sm leading-8">{diff(old.text, now.text).map(([k, w], i) => <span key={i}>{k === 'gone' ? <del className="text-[#a8362b] dark:text-[#eba196]">{w}</del> : k === 'new' ? <ins className="rounded bg-[#dbe6bd] px-0.5 no-underline dark:bg-[#46542a]">{w}</ins> : w} </span>)}</p>
+					<p className="rounded-xl bg-[var(--cs-tint)] p-4 text-sm leading-8">{diff(old.text, now.text).map(([k, w], i) => <span key={i}>{k === 'gone' ? <del className="text-[var(--cs-bad)]">{w}</del> : k === 'new' ? <ins className="rounded bg-[var(--ui-accent-soft)] px-0.5 no-underline">{w}</ins> : w} </span>)}</p>
 					<Btn kind="main" icon={Undo2} busy={act.isPending} disabled={locked} onClick={() => act.mutate({ path: `ideas/${id}/script/restore/${old.id}`, ok: `رجعنا لنسخة ${old.no}` }, { onSuccess: onClose })}>ارجع لنسخة {old.no}</Btn>
 				</div>
 			)}
@@ -52,7 +52,7 @@ function SceneCard({ s, n, total, set, move, remove, sources, issues }) {
 	const locked = s.role === 'ayah' || s.role === 'hadith';
 	const kind = locked ? sources.filter(x => x.kind === s.role) : [];
 	return (
-		<li className={cn('cs-card p-3 sm:p-4', issues.some(i => i.level === 'block') && 'border-[#d18a80]')}>
+		<li className={cn('cs-card p-3 sm:p-4', issues.some(i => i.level === 'block') && 'border-[var(--ui-danger)]')}>
 			<div className="mb-2 flex items-center gap-1">
 				<Select aria-label={`نوع المشهد ${n + 1}`} className="w-40" value={s.role} disabled={s.role === 'hook'} onChange={e => { const role = e.target.value; const first = sources.find(x => x.kind === role); set({ ...s, role, sourceId: ['ayah', 'hadith'].includes(role) ? first?.id || null : null, ...(role === 'hadith' ? { say: first?.body || '' } : role === 'ayah' ? { say: '' } : locked ? { say: '' } : {}) }); }}
 					options={Object.entries(ROLE).filter(([r]) => (s.role === 'hook' ? r === 'hook' : r !== 'hook') && (!['ayah', 'hadith'].includes(r) || r === s.role || sources.some(x => x.kind === r)))} />
@@ -68,12 +68,14 @@ function SceneCard({ s, n, total, set, move, remove, sources, issues }) {
 				{!locked && <Input aria-label="نص الشاشة" value={s.show} maxLength={240} onChange={e => set({ ...s, show: e.target.value })} placeholder="نص الشاشة" />}
 				<Input aria-label="كلمات البحث عن لقطة بالإنجليزي" dir="ltr" value={s.query} maxLength={80} onChange={e => set({ ...s, query: e.target.value })} placeholder="footage search, English" />
 			</div>
-			{issues.map((i, k) => <p key={k} className={cn('mt-2 text-[13px] leading-6', i.level === 'block' ? 'text-[#a8362b] dark:text-[#eba196]' : 'text-[#8a5510] dark:text-[#f1cb90]')}>{i.message}</p>)}
+			{issues.map((i, k) => <p key={k} className={cn('mt-2 text-[13px] leading-6', i.level === 'block' ? 'text-[var(--cs-bad)]' : 'text-[var(--cs-warn)]')}>{i.message}</p>)}
 		</li>
 	);
 }
 
-function Editor({ id, d, s, locked, next }) {
+function Editor({ id, d, s: raw, locked, next, flow }) {
+	// In the one-page flow the sources are reviewed together with the text, on the page itself.
+	const s = useMemo(() => (flow ? { ...raw, issues: raw.issues.filter(i => i.code !== 'source_pending') } : raw), [flow, raw]);
 	const [c, set] = useState(s.content);
 	const [platform, setPlatform] = useState('tiktok');
 	const [versions, setVersions] = useState(false);
@@ -108,7 +110,7 @@ function Editor({ id, d, s, locked, next }) {
 				<div role="radiogroup" aria-label="جملة البداية" className="space-y-2">{c.hooks.map((h, n) => <div key={n} className="flex items-center gap-2"><input type="radio" name="hook" className="size-5 shrink-0 accent-[var(--cs-olive)]" checked={c.hook === n} disabled={locked} onChange={() => hook(n)} aria-label={`البداية ${n + 1}`} /><Area rows={2} value={h} maxLength={240} disabled={locked} aria-label={`نص البداية ${n + 1}`} onChange={e => (c.hook === n ? hook(n, e.target.value) : set({ ...c, hooks: c.hooks.map((x, k) => (k === n ? e.target.value : x)) }))} /></div>)}</div>
 			</Panel>
 			<Panel title="النص" actions={<Btn small kind="quiet" icon={History} onClick={() => setVersions(true)}>{s.versions.length} نسخة</Btn>}>
-				<p className={cn('mb-3 text-sm', words < 60 || words > 90 ? 'text-[#8a5510] dark:text-[#f1cb90]' : 'text-[var(--cs-soft)]')}><b>{words}</b> كلمة، حوالي <b>{secs}</b> ثانية{words < 60 ? '. المطلوب 60 لـ90 كلمة.' : words > 90 ? '. أطول من 90 كلمة.' : ''}</p>
+				<p className={cn('mb-3 text-sm', words < 60 || words > 90 ? 'text-[var(--cs-warn)]' : 'text-[var(--cs-soft)]')}><b>{words}</b> كلمة، حوالي <b>{secs}</b> ثانية{words < 60 ? '. المطلوب 60 لـ90 كلمة.' : words > 90 ? '. أطول من 90 كلمة.' : ''}</p>
 				<fieldset disabled={locked || act.isPending} className="min-w-0">
 					<div className="cs-scroll mb-3 flex gap-2 overflow-x-auto">{ACTIONS.map(([a, t]) => <Btn key={a} small busy={busy('/generate') && act.variables.body.action === a} onClick={() => guard(() => run(a))}>{t}</Btn>)}</div>
 					<ol className="space-y-3">{c.scenes.map((x, n) => <SceneCard key={x.id || `n${n}`} s={x} n={n} total={c.scenes.length} sources={d.sources} set={v => scene(n, v)} move={by => move(n, by)} remove={() => set({ ...c, scenes: c.scenes.filter((_, k) => k !== n) })} issues={dirty ? [] : s.issues.filter(i => i.scene && i.scene === x.id)} />)}</ol>
@@ -125,12 +127,13 @@ function Editor({ id, d, s, locked, next }) {
 				{blocks.length > 0 && <Note tone="danger" className="mb-2">مايتوافقش عليه قبل ما تتحل: {[...new Set(blocks.map(b => b.message))].join(' ')}</Note>}
 				{loose.filter(i => i.level === 'warn').map((i, k) => <Note key={k} tone="warn" className="mb-2">{i.message}</Note>)}
 				{s.version.review && <Note tone={s.version.review.notes.length ? 'gold' : 'ok'}>{s.version.review.notes.length ? <ul className="list-disc ps-4">{s.version.review.notes.map((n, k) => <li key={k}>{n}</li>)}</ul> : 'كل جملة ليها أصل في المصدر.'} {s.version.review.demo && <Demo />}</Note>}
-				{need && (
+				{need && !flow && (
 					<div className="mt-3 space-y-2">{[...new Map(warns.map(w => [w.code, w])).values()].map(w => <label key={w.code} className="flex cursor-pointer items-start gap-3 text-sm leading-6"><input type="checkbox" checked={agree.includes(w.code)} onChange={() => setAgree(agree.includes(w.code) ? agree.filter(x => x !== w.code) : [...agree, w.code])} />شفت التنبيه ده وموافق: {w.message}</label>)}</div>
 				)}
 			</Panel>
 			<div className="cs-card sticky bottom-2 z-10 flex flex-wrap items-center gap-2 p-3 shadow-lg">
-				{dirty ? <><Btn kind="main" icon={Save} busy={busy('')} className="flex-1" onClick={save}>احفظ التعديل</Btn><Btn onClick={() => set(s.content)}>تراجع</Btn>{s.approved && <p className="w-full text-xs text-[#8a5510] dark:text-[#f1cb90]">الحفظ هيلغي الموافقة على النص والفيديو.</p>}</>
+				{dirty ? <><Btn kind="main" icon={Save} busy={busy('')} className="flex-1" onClick={save}>احفظ التعديل</Btn><Btn onClick={() => set(s.content)}>تراجع</Btn>{s.approved && <p className="w-full text-xs text-[var(--cs-warn)]">الحفظ هيلغي الموافقة على النص والفيديو.</p>}</>
+					: flow ? <Btn kind="main" className="w-full" onClick={next}>خلصت</Btn>
 					: s.approved ? <><span className="flex flex-1 items-center gap-2 text-sm font-bold"><CheckCircle2 className="size-5 text-[var(--cs-olive)]" aria-hidden />وافقت على النص</span>{!locked && <Btn small kind="quiet" busy={busy('/unapprove')} onClick={() => act.mutate({ path: `ideas/${id}/script/unapprove` })}>الغي الموافقة</Btn>}<Btn kind="main" onClick={() => next('voice')}>كمّل للصوت</Btn></>
 						: <>{(blocks.length > 0 || warns.some(w => !agree.includes(w.code))) && <button type="button" className="min-h-9 w-full text-sm font-bold underline underline-offset-4" onClick={() => document.getElementById('cs-check')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>{blocks.length ? 'في حاجة لازم تتصلح الأول. شوفها' : 'في تنبيه محتاج رأيك الأول. شوفه'}</button>}<Btn kind="main" icon={CheckCircle2} className="w-full" busy={busy('/approve')} disabled={blocks.length > 0 || warns.some(w => !agree.includes(w.code))} onClick={() => act.mutate({ path: `ideas/${id}/script/approve`, body: { versionId: s.version.id, acknowledge: agree }, ok: 'وافقت على النص' })}>أوافق على النص</Btn></>}
 			</div>
@@ -140,13 +143,13 @@ function Editor({ id, d, s, locked, next }) {
 	);
 }
 
-export default function ScriptStep({ id, d, next }) {
+export default function ScriptStep({ id, d, next, flow }) {
 	const s = useCs(`ideas/${id}/script`);
 	const act = useAct();
 	const ready = d.sources.length > 0 && d.sources.every(x => x.status === 'reviewed');
 	return (
 		<Load q={s}>
-			{v => v.version ? <Editor id={id} d={d} s={v} locked={d.idea.stage === 'published'} next={next} /> : (
+			{v => v.version ? <Editor id={id} d={d} s={v} locked={d.idea.stage === 'published'} next={next} flow={flow} /> : (
 				<Panel>
 					{ready ? <Empty icon={PenLine} title="المصدر جاهز" text="الـAI هيكتب من المصادر المتراجعة بس، وإنت تعدّل وتوافق." action={<div className="flex flex-wrap justify-center gap-2">
 						<Btn kind="main" busy={act.isPending} onClick={() => act.mutate({ path: `ideas/${id}/script/generate`, body: { action: 'write' } }, { onSuccess: r => !r.enough && toast.error(r.message, { duration: 9000 }) })}>اكتب السكريبت</Btn>

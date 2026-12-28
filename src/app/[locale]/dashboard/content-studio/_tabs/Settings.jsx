@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Download, OctagonX, PlugZap, Smartphone } from 'lucide-react';
+import { ArrowRight, Download, OctagonX, PlugZap, Smartphone } from 'lucide-react';
 import { saveFile, useAct, useCs } from '../_lib/api';
 import { CATEGORIES, dateTime, PLATFORMS, usd } from '../_lib/constants';
-import { Area, Btn, Confirm, Demo, Field, Input, Load, Note, Panel, Segment, Select, Tag } from '../_components/ui';
+import { Area, Btn, Confirm, Demo, Field, IconBtn, Input, Load, Note, Panel, Segment, Select, Tag } from '../_components/ui';
 import MediaPicker, { Thumb } from '../_components/MediaPicker';
 
-const NEXT = { claude: 'Claude', elevenlabs: 'ElevenLabs' };
+const MORE = [['ideas', 'كل الأفكار والأرشيف'], ['calendar', 'التقويم'], ['results', 'الأداء'], ['sources', 'كل المصادر'], ['media', 'الوسائط'], ['series', 'السلاسل'], ['bank', 'بدايات وأسئلة'], ['launch', 'براند الزيت']];
+const NEXT = { gemini: 'Gemini (مجاني)', claude: 'Claude', elevenlabs: 'ElevenLabs' };
 /** Shared form shell: local copy, one save button that appears with the first change. */
 function useDraft(value) {
 	const [v, set] = useState(value);
@@ -83,7 +84,7 @@ function Log({ open }) {
 	return <Panel title="السجل" hint="مين عمل إيه وإمتى. آخر 100 حركة."><Load q={q}>{l => <ol className="max-h-[32rem] divide-y divide-[var(--cs-line)] overflow-auto">{l.map(a => <li key={a.id} className="flex flex-wrap gap-x-3 py-2 text-[13px] leading-6"><time className="w-32 text-[var(--cs-soft)]">{dateTime(a.created_at)}</time><span className="min-w-0 flex-1 basis-48"><b>{a.actor}</b> {ACTION[a.action] || <span dir="ltr">{a.action}</span>}{a.title && <> <button type="button" className="underline underline-offset-2" onClick={() => open(a.target)}>{a.title}</button></>}</span></li>)}</ol>}</Load></Panel>;
 }
 
-export default function Settings({ open }) {
+export default function Settings({ open, go, back }) {
 	const q = useCs('settings');
 	const [tab, setTab] = useState('services');
 	const [ask, setAsk] = useState(null);
@@ -95,8 +96,9 @@ export default function Settings({ open }) {
 				const s = d.settings;
 				return (
 					<>
+						<header className="flex items-center gap-1"><IconBtn label="رجوع" icon={ArrowRight} onClick={back} className="-ms-2" /><h2 className="text-xl font-extrabold">الإعدادات</h2></header>
 						<Panel title={s.emergency ? 'إيقاف الطوارئ شغال' : 'إيقاف الطوارئ'} hint="بيوقف كل التوليد والنشر الآلي فورًا، وبيسحب من Buffer اللي لسه مانزلش." actions={<Btn kind={s.emergency ? 'main' : 'danger'} icon={OctagonX} busy={act.isPending && act.variables?.path === 'emergency'} onClick={() => (s.emergency ? setAsk({ title: 'ترجّع الشغل؟', text: 'البوستات المعتمدة اللي ميعادها لسه قريب هتكمل نشر.', yes: 'رجّع الشغل', kind: 'main', run: () => act.mutate({ path: 'emergency', body: { on: false }, ok: 'الشغل رجع' }) }) : act.mutate({ path: 'emergency', body: { on: true }, ok: 'كل حاجة وقفت' }))}>{s.emergency ? 'رجّع الشغل' : 'وقّف كل حاجة'}</Btn>} />
-						<Segment label="قسم الإعدادات" value={tab} onChange={setTab} options={[['services', 'الخدمات'], ['spend', 'الصرف والخطة'], ['brand', 'البراند'], ['prompts', 'تعليمات الـAI'], ['backup', 'النسخ والسجل']]} />
+						<Segment label="قسم الإعدادات" value={tab} onChange={setTab} options={[['services', 'الخدمات'], ['spend', 'الصرف والخطة'], ['brand', 'البراند'], ['prompts', 'تعليمات الـAI'], ['backup', 'النسخ والسجل'], ['more', 'أقسام تانية']]} />
 						{tab === 'services' && <div className="grid items-start gap-4 lg:grid-cols-2"><Services list={d.services} /><Channels s={s} /></div>}
 						{tab === 'spend' && (
 							<div className="grid items-start gap-4 lg:grid-cols-2">
@@ -110,6 +112,7 @@ export default function Settings({ open }) {
 								</div>
 							</div>
 						)}
+						{tab === 'more' && <Panel title="أقسام تانية" hint="مش محتاجها عشان تعمل فيديو. موجودة لو احتجتها."><div className="flex flex-wrap gap-2">{MORE.map(([k, t]) => <Btn key={k} onClick={() => go(k)}>{t}</Btn>)}</div></Panel>}
 						{tab === 'brand' && <Brand s={s} />}
 						{tab === 'prompts' && <Panel title="تعليمات الـAI" hint="القواعد الدينية والصحية ثابتة في السيرفر وبتتضاف فوق التعليمات دي دايمًا.">{d.prompts.map(p => <Prompt key={p.key} p={p} />)}</Panel>}
 						{tab === 'backup' && <>

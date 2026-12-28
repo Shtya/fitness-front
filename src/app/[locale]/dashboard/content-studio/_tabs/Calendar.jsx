@@ -31,7 +31,7 @@ function Day({ hide, d, today, items, open, month, dim, removeOccasion }) {
 	return (
 		<section ref={setNodeRef} aria-label={dayName(d.day)} className={cn('rounded-xl border p-2', month ? 'min-h-28' : 'min-h-24', d.day === today ? 'border-[var(--cs-olive)]' : 'border-[var(--cs-line)]', friday ? 'bg-[var(--cs-tint)]' : 'bg-[var(--cs-card)]', (past || dim) && 'opacity-60', isOver && 'outline-2 outline-[var(--cs-olive)]')}>
 			<header className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><b className="text-[13px]">{month ? <><span className="sm:hidden">{NAMES[weekday(d.day)]} </span>{Number(d.day.slice(8))}</> : `${NAMES[weekday(d.day)]} ${dayShort(d.day)}`}</b><span className="text-[var(--cs-soft)]">{d.hijri.label}</span></header>
-			{d.occasions.filter(o => o.key !== 'friday' && !hide.includes(o.key)).map(o => <p key={o.key + (o.id || '')} className="mb-1 flex items-center justify-between gap-1 text-[11px] font-bold leading-5 text-[#8a6a1f] dark:text-[var(--cs-gold)]">{o.title}{o.id && <button type="button" aria-label={`امسح ${o.title}`} onClick={() => removeOccasion(o.id)} className="grid size-7 place-items-center"><Trash2 className="size-3" aria-hidden /></button>}</p>)}
+			{d.occasions.filter(o => o.key !== 'friday' && !hide.includes(o.key)).map(o => <p key={o.key + (o.id || '')} className="mb-1 flex items-center justify-between gap-1 text-[11px] font-bold leading-5 text-[var(--cs-warn)]">{o.title}{o.id && <button type="button" aria-label={`امسح ${o.title}`} onClick={() => removeOccasion(o.id)} className="grid size-7 place-items-center"><Trash2 className="size-3" aria-hidden /></button>}</p>)}
 			<div className="space-y-1.5">{items.map(x => <Item key={x.type + x.id} x={x} open={open} />)}</div>
 		</section>
 	);
@@ -75,7 +75,7 @@ export default function Calendar({ open }) {
 					const long = Object.entries(seen).filter(([, o]) => o.n > 4);
 					return (
 						<DndContext collisionDetection={underPointer} sensors={sensors} onDragStart={e => setDrag(e.active.data.current)} onDragCancel={() => setDrag(null)} onDragEnd={drop}>
-							{long.length > 0 && <p className="mb-2 text-[13px] font-bold text-[#8a6a1f] dark:text-[var(--cs-gold)]">{long.map(l => l[1].title).join('، ')}</p>}
+							{long.length > 0 && <p className="mb-2 text-[13px] font-bold text-[var(--cs-warn)]">{long.map(l => l[1].title).join('، ')}</p>}
 							{view === 'month' && <div className="hidden grid-cols-7 gap-2 text-center text-xs font-bold text-[var(--cs-soft)] sm:grid" aria-hidden>{[6, 0, 1, 2, 3, 4, 5].map(n => <span key={n}>{NAMES[n]}</span>)}</div>}
 							<div className={cn('grid gap-2', view === 'week' ? 'sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7' : 'sm:grid-cols-7')}>{d.days.map(x => <Day key={x.day} hide={long.map(l => l[0])} d={x} today={d.today} month={view === 'month'} dim={view === 'month' && x.day.slice(0, 7) !== first.slice(0, 7)} items={on(x.day)} open={open} removeOccasion={id => act.mutate({ method: 'delete', path: `occasions/${id}` })} />)}</div>
 							<Tray>{d.tray.length ? <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{d.tray.map(t => <Item key={t.id} x={{ ...t, type: 'plan' }} open={open} />)}</div> : <Empty title="مفيش محتوى مستني يوم" text="أول ما توافق على نص هيظهر هنا." />}</Tray>

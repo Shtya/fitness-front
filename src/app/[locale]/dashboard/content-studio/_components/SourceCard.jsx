@@ -25,7 +25,7 @@ export default function SourceCard({ s, ideaId, openIdea }) {
 			</header>
 			{s.kind === 'ayah' ? <Ayah source={s} /> : s.body && <p className="whitespace-pre-line break-words text-sm leading-7">{s.body}</p>}
 			{s.kind !== 'ayah' && [s.narrator && `الراوي: ${s.narrator}`, s.reference && `المصدر: ${s.reference}`, s.grade && `الدرجة: ${s.grade}`].filter(Boolean).map(t => <p key={t} className="text-[13px] leading-6 text-[var(--cs-soft)]">{t}</p>)}
-			{gaps.length > 0 && <p className="text-[13px] font-bold leading-6 text-[#8a5510] dark:text-[#f1cb90]">ناقص: {gaps.join('، ')}</p>}
+			{gaps.length > 0 && <p className="text-[13px] font-bold leading-6 text-[var(--cs-warn)]">ناقص: {gaps.join('، ')}</p>}
 			{s.ideas?.length > 0 && <p className="text-[13px] leading-6 text-[var(--cs-soft)]">مربوط بـ: {s.ideas.map((i, k) => <span key={i.id}>{k ? '، ' : ''}<button type="button" className="underline underline-offset-4" onClick={() => openIdea?.(i.id)}>{i.title}</button></span>)}</p>}
 			<div className="flex flex-wrap items-center gap-2">
 				{ok ? <Btn small kind="quiet" icon={Undo2} busy={act.isPending} onClick={() => act.mutate({ path: `sources/${s.id}/review`, body: { reviewed: false } })}>رجّعه "لسه"</Btn>

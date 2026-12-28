@@ -32,7 +32,7 @@ export default function Home({ home, open, go, add }) {
 								<Panel title="محتاج حل">
 									{h.failed.map(f => (
 										<div key={f.id} className="flex flex-wrap items-center gap-3 border-t border-[var(--cs-line)] py-3 first:border-0 first:pt-0">
-											<AlertTriangle className="size-5 text-[#a8362b]" aria-hidden />
+											<AlertTriangle className="size-5 text-[var(--cs-bad)]" aria-hidden />
 											<div className="min-w-0 flex-1 basis-48"><button type="button" onClick={() => open(f.id)} className="text-start text-sm font-bold underline-offset-4 hover:underline">{f.title}</button><p className="text-[13px] leading-6 text-[var(--cs-soft)]">{f.failure.step}: {f.failure.reason}</p></div>
 											<Btn small icon={RotateCcw} busy={act.isPending && act.variables?.path === `ideas/${f.id}/retry`} onClick={() => act.mutate({ path: `ideas/${f.id}/retry`, ok: 'بنجرب تاني' })}>جرّب تاني</Btn>
 										</div>
