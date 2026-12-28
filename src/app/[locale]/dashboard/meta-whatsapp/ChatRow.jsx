@@ -1,19 +1,21 @@
 import { useRef } from 'react';
-import { EllipsisVertical, Star } from 'lucide-react';
-import { careWindowLeftMs, formatListStamp } from './mw-helpers';
+import { Check, EllipsisVertical, Star } from 'lucide-react';
+import { careWindowLeftMs, formatListStamp, formatWindowLeft } from './mw-helpers';
+import { plainText } from './send-many';
 import { StatusTicks } from './mw-media';
 import { Avatar, IconBtn } from './mw-ui';
 
 const LONG_PRESS_MS = 480;
 const SHOWN_LABELS = 2;
 
-export default function ChatRow({ chat, labels = [], isActive, menuOpen, onOpen, onMenu, locale, t }) {
+export default function ChatRow({ chat, labels = [], isActive, menuOpen, showLeft, picking, picked, onPick, onOpen, onMenu, locale, t }) {
 	const press = useRef({ timer: 0, x: 0, y: 0, fired: false });
 	const name = chat.displayName || chat.businessName || chat.waId;
 	const preview = String(chat.lastMessagePreview || '')
 		.replace(/^\[template:(.*)\]$/, '$1')
 		.replace(/^Template:\s*/i, '');
 	const mine = labels.filter(l => chat.labelIds?.includes(l.id));
+	const left = careWindowLeftMs(chat.lastInboundAt);
 	const cancelPress = () => clearTimeout(press.current.timer);
 
 	return (
@@ -58,20 +60,24 @@ export default function ChatRow({ chat, labels = [], isActive, menuOpen, onOpen,
 		>
 			<button
 				type="button"
-				className={`mw-row ${isActive ? 'is-active' : ''} ${chat.unreadCount > 0 ? 'is-unread' : ''}`}
+				className={`mw-row ${isActive ? 'is-active' : ''} ${picked ? 'is-picked' : ''} ${chat.unreadCount > 0 ? 'is-unread' : ''}`}
 				aria-current={isActive || undefined}
-				onClick={() => onOpen(chat.id)}
+				aria-pressed={picking ? picked : undefined}
+				onClick={e => (picking || e.ctrlKey || e.metaKey ? onPick(chat) : onOpen(chat.id))}
 			>
-				<Avatar name={name} size={50} leftMs={careWindowLeftMs(chat.lastInboundAt)} />
+				<span className="mw-row__face">
+					<Avatar name={name} size={50} leftMs={left} />
+					{picking ? <span className={`mw-pick ${picked ? 'is-on' : ''}`}>{picked ? <Check /> : null}</span> : null}
+				</span>
 				<span className="mw-row__body">
 					<span className="mw-row__line">
 						<bdi className="mw-row__name">{name}</bdi>
-						<span className="mw-row__time">{formatListStamp(chat.lastMessageAt, locale, t)}</span>
+						<span className="mw-row__time">{showLeft ? (left > 0 ? t.timeLeft(formatWindowLeft(left, t)) : t.windowClosed) : formatListStamp(chat.lastMessageAt, locale, t)}</span>
 					</span>
 					<span className="mw-row__line">
 						<span className="mw-row__last">
 							{chat.lastMessageStatus ? <StatusTicks status={chat.lastMessageStatus} t={t} /> : null}
-							<bdi className="mw-row__sub">{preview || chat.waId}</bdi>
+							<bdi className="mw-row__sub">{plainText(preview) || chat.waId}</bdi>
 						</span>
 						<span className="flex flex-none items-center gap-1.5">
 							{chat.isFavorite ? <Star className="h-3.5 w-3.5 fill-current" style={{ color: '#e0a100' }} /> : null}

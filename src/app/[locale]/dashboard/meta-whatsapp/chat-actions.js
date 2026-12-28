@@ -1,4 +1,4 @@
-import { ExternalLink, LayoutTemplate, Mail, MailOpen, Phone, Star, StarOff, Tags, UserRound, X } from 'lucide-react';
+import { CircleCheckBig, ExternalLink, LayoutTemplate, Mail, MailOpen, Phone, Star, StarOff, Tags, UserRound, X } from 'lucide-react';
 
 /**
  * Everything the chat menu can do (right click, long press, or the ⋮ button).
@@ -10,6 +10,13 @@ import { ExternalLink, LayoutTemplate, Mail, MailOpen, Phone, Star, StarOff, Tag
  *   group  a line is drawn between groups; danger: true paints it red
  */
 export const CHAT_ACTIONS = [
+	{
+		id: 'pick',
+		group: 'state',
+		label: (_, t) => t.pickChat,
+		icon: () => CircleCheckBig,
+		run: (chat, does) => does.pick(chat),
+	},
 	{
 		id: 'unread',
 		group: 'state',

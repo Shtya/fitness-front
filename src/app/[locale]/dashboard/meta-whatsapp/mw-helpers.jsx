@@ -469,6 +469,21 @@ export function splitTextWithRichParts(text) {
 	return parts.length ? parts : [{ type: 'text', value: raw }];
 }
 
+const STYLE_TAGS = { '*': 'strong', _: 'em', '~': 'del' };
+
+/** WhatsApp's own marks: *bold*, _italic_, ~crossed out~. */
+function whatsAppStyles(text) {
+	return text.split(/((?<![\p{L}\p{N}])([*_~])(?=\S)[^\n]*?\S\2(?![\p{L}\p{N}]))/u).reduce((out, part, i) => {
+		// split() yields: plain, styled, its mark, plain, …
+		if (i % 3 === 0) out.push(part);
+		else if (i % 3 === 1) {
+			const Tag = STYLE_TAGS[part[0]];
+			out.push(<Tag key={i}>{part.slice(1, -1)}</Tag>);
+		}
+		return out;
+	}, []);
+}
+
 export function RichMessageText({ text, className = '', onPhoneClick }) {
 	const parts = splitTextWithRichParts(text);
 	return (
@@ -507,7 +522,7 @@ export function RichMessageText({ text, className = '', onPhoneClick }) {
 						</button>
 					);
 				}
-				return <span key={`t-${i}`}>{p.value}</span>;
+				return <span key={`t-${i}`}>{whatsAppStyles(p.value)}</span>;
 			})}
 		</span>
 	);
@@ -966,9 +981,54 @@ export function isSuccessFlash(flash, t) {
 			t.templateCopied,
 			t.favoriteUpdated,
 			t.copied,
+			t.sentToMany,
 			t.fastReplySaved,
 			t.fastReplyDeleted,
 			t.openPhoneFromChat,
 		].includes(flash)
 	);
+}
+
+/** Everything the server and Meta said about a failed request, on one line. */
+export function readApiError(err, fallback) {
+	const data = err?.response?.data;
+	const status = err?.response?.status;
+	const parts = [];
+
+	const push = value => {
+		const s = String(value || '').trim();
+		if (s && !parts.includes(s)) parts.push(s);
+	};
+
+	const walk = value => {
+		if (value == null) return;
+		if (typeof value === 'string') {
+			push(value);
+			return;
+		}
+		if (Array.isArray(value)) {
+			value.forEach(walk);
+			return;
+		}
+		if (typeof value === 'object') {
+			walk(value.message);
+			walk(value.details);
+			walk(value.error_user_msg);
+			walk(value.error_user_title);
+			walk(value.error);
+			if (value.error_data) walk(value.error_data.details);
+		}
+	};
+
+	walk(data?.message);
+	walk(data?.error);
+	walk(data?.details);
+	if (!parts.length) walk(data);
+
+	if (!parts.length) return fallback;
+	const joined = parts.join(' — ');
+	if (status && status !== 400 && !joined.includes(String(status))) {
+		return `${joined} (HTTP ${status})`;
+	}
+	return joined;
 }

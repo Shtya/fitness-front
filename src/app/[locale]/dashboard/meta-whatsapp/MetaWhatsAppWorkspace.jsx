@@ -5,10 +5,14 @@ import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { motion } from 'framer-motion';
 import {
+	ArrowDownWideNarrow,
 	ArrowLeft,
+	ArrowUpNarrowWide,
 	Bell,
 	BellOff,
 	BookOpen,
+	CircleCheckBig,
+	Copy,
 	EllipsisVertical,
 	History,
 	LayoutTemplate,
@@ -60,6 +64,7 @@ import {
 	normalizeMessagesPayload,
 	normalizeWaPhone,
 	randomVerifyToken,
+	readApiError,
 	resolveWebhookUrl,
 	templateButtons,
 	templateFooterText,
@@ -78,6 +83,9 @@ import LabelsDialog from './LabelsDialog';
 import ChatMenu from './ChatMenu';
 import ChatRow from './ChatRow';
 import Composer from './Composer';
+import SendToChats from './SendToChats';
+import { loadPriceReplies } from './price-reply';
+import { plainText, sortByWindowLeft } from './send-many';
 import SettingsPane from './SettingsPane';
 import TemplateEditor from './TemplateEditor';
 import ReadyTemplates from './ReadyTemplates';
@@ -87,6 +95,7 @@ import UsagePane from './UsagePane';
 import './meta-whatsapp.css';
 
 const MEDIA_HEADERS = ['IMAGE', 'VIDEO', 'DOCUMENT'];
+const NONE_PICKED = new Set();
 const EMPTY_COMPOSER = { draft: '', attachments: [] };
 
 function TemplateItemBubble({ item }) {
@@ -144,6 +153,11 @@ export default function MetaWhatsAppWorkspace() {
 	});
 	const [labels, setLabels] = useState(null); // null: this server has no categories yet
 	const [labelsOpen, setLabelsOpen] = useState(null); // { chat } — no chat means all categories
+	const [sort, setSort] = useState(''); // time left of the 24h window: '' | 'least' | 'most'
+	const [pickedChats, setPickedChats] = useState(null); // Map id -> chat; null: not selecting
+	const [pickedIds, setPickedIds] = useState(NONE_PICKED); // messages of the open chat
+	const [sendTo, setSendTo] = useState(null); // { chats } or { messages }
+	const [priceReplies, setPriceReplies] = useState([]);
 	const [listLoading, setListLoading] = useState(false);
 	const [conversations, setConversations] = useState([]);
 	const [activeId, setActiveId] = useState(null);
@@ -521,7 +535,61 @@ export default function MetaWhatsAppWorkspace() {
 	function onFilterChange(nextFilter) {
 		if (nextFilter === filter) return;
 		setFilter(nextFilter);
+		if (nextFilter === 'all') setSort('');
 		void loadConversations(qRef.current, nextFilter, { silent: false });
+	}
+
+	/** Every chat with time left is in the "open window" list, so that is what gets sorted when nothing is filtered. */
+	function onSortChange(next) {
+		setSort(next);
+		if (next && filter === 'all') onFilterChange('window24h');
+	}
+
+	const shownChats = useMemo(() => sortByWindowLeft(conversations, sort, careWindowLeftMs), [conversations, sort]);
+
+	const pickChat = useCallback(
+		chat =>
+			setPickedChats(current => {
+				const next = new Map(current);
+				if (!next.delete(chat.id)) next.set(chat.id, chat);
+				return next;
+			}),
+		[],
+	);
+
+	function pickMessages(list) {
+		if (recording) return;
+		setPickedIds(current => {
+			const next = new Set(current);
+			const add = !list.every(m => next.has(m.id));
+			list.forEach(m => (add ? next.add(m.id) : next.delete(m.id)));
+			return next;
+		});
+	}
+	const pickedMessages = messages.filter(m => pickedIds.has(m.id));
+
+	useEffect(() => setPickedIds(NONE_PICKED), [activeId]);
+
+	const isPicking = Boolean(pickedChats || pickedIds.size);
+	useEffect(() => {
+		if (!isPicking) return undefined;
+		const onKey = e => {
+			if (e.key !== 'Escape' || document.querySelector('.mw-veil')) return;
+			setPickedChats(null);
+			setPickedIds(NONE_PICKED);
+		};
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, [isPicking]);
+
+	async function onSentToChats(finished) {
+		if (finished) {
+			setSendTo(null);
+			setPickedChats(null);
+			setPickedIds(NONE_PICKED);
+			setFlash(t.sentToMany);
+		}
+		await Promise.all([activeIdRef.current && loadMessages(activeIdRef.current), loadConversations()]).catch(() => {});
 	}
 
 	function missingConnectionFields(nextStatus = status, nextForm = form) {
@@ -536,48 +604,7 @@ export default function MetaWhatsAppWorkspace() {
 		return missing;
 	}
 
-	function apiErrorMessage(err, fallback = t.loadError) {
-		const data = err?.response?.data;
-		const status = err?.response?.status;
-		const parts = [];
-
-		const push = value => {
-			const s = String(value || '').trim();
-			if (s && !parts.includes(s)) parts.push(s);
-		};
-
-		const walk = value => {
-			if (value == null) return;
-			if (typeof value === 'string') {
-				push(value);
-				return;
-			}
-			if (Array.isArray(value)) {
-				value.forEach(walk);
-				return;
-			}
-			if (typeof value === 'object') {
-				walk(value.message);
-				walk(value.details);
-				walk(value.error_user_msg);
-				walk(value.error_user_title);
-				walk(value.error);
-				if (value.error_data) walk(value.error_data.details);
-			}
-		};
-
-		walk(data?.message);
-		walk(data?.error);
-		walk(data?.details);
-		if (!parts.length) walk(data);
-
-		if (!parts.length) return fallback;
-		const joined = parts.join(' — ');
-		if (status && status !== 400 && !joined.includes(String(status))) {
-			return `${joined} (HTTP ${status})`;
-		}
-		return joined;
-	}
+	const apiErrorMessage = (err, fallback = t.loadError) => readApiError(err, fallback);
 
 	async function persistConfig() {
 		const payload = {
@@ -762,6 +789,7 @@ export default function MetaWhatsAppWorkspace() {
 
 	/** What the entries in chat-actions.js can call. */
 	const chatMenuDoes = {
+		pick: pickChat,
 		setUnread: setChatUnread,
 		toggleFavorite,
 		editLabels: chat => setLabelsOpen({ chat }),
@@ -905,7 +933,27 @@ export default function MetaWhatsAppWorkspace() {
 	async function openQuickReplies() {
 		setQuickRepliesOpen(true);
 		setQuickReplyFormOpen(false);
+		void loadPriceReplies(locale)
+			.then(setPriceReplies)
+			.catch(() => {});
 		await loadQuickReplies();
+	}
+
+	/** Goes out as it is; whatever is being written stays in the box. */
+	async function sendQuickReply(reply) {
+		const chatId = activeId;
+		if (!chatId || sending) return;
+		setSending(true);
+		stickToBottomRef.current = true;
+		try {
+			await metaWhatsAppApi.sendText({ conversationId: chatId, text: reply.body });
+			setQuickRepliesOpen(false);
+		} catch (err) {
+			setFlash(apiErrorMessage(err, t.sendError));
+		} finally {
+			setSending(false);
+		}
+		await Promise.all([loadMessages(chatId), loadConversations()]).catch(() => {});
 	}
 
 	function insertQuickReply(reply) {
@@ -1525,6 +1573,7 @@ export default function MetaWhatsAppWorkspace() {
 			setVerifyTemplate(null);
 		}, []),
 		replies: useCallback(() => setQuickRepliesOpen(false), []),
+		sendTo: useCallback(() => setSendTo(null), []),
 		phone: useCallback(() => {
 			setPhoneOpen(false);
 			setPhoneError(null);
@@ -1626,11 +1675,14 @@ export default function MetaWhatsAppWorkspace() {
 				<div className={`mw-split ${activeId ? 'has-detail' : ''}`}>
 					<section className="mw-side">
 						<div className="mw-side__head">
-							<div className="flex items-center gap-2">
-								<label className="mw-search flex-1">
+							<div className="flex items-center gap-1">
+								<label className="mw-search min-w-0 flex-1">
 									<Search />
 									<input className="mw-input" value={q} onChange={e => onSearchChange(e.target.value)} placeholder={t.search} aria-label={t.search} />
 								</label>
+								<IconBtn label={t.pickChats} aria-pressed={Boolean(pickedChats)} className={pickedChats ? 'is-on' : ''} onClick={() => setPickedChats(current => (current ? null : new Map()))}>
+									<CircleCheckBig />
+								</IconBtn>
 								<IconBtn
 									label={t.newChat}
 									className="is-on"
@@ -1666,7 +1718,7 @@ export default function MetaWhatsAppWorkspace() {
 										if (e.key === 'Escape') setFilterMenuOpen(false);
 									}}
 								>
-									<IconBtn label={t.moreFilters} aria-haspopup="menu" aria-expanded={filterMenuOpen} className={extraFilter ? 'is-on' : ''} onClick={() => setFilterMenuOpen(open => !open)}>
+									<IconBtn label={t.moreFilters} aria-haspopup="menu" aria-expanded={filterMenuOpen} className={extraFilter || sort ? 'is-on' : ''} onClick={() => setFilterMenuOpen(open => !open)}>
 										<ListFilter />
 									</IconBtn>
 									{filterMenuOpen ? (
@@ -1687,10 +1739,35 @@ export default function MetaWhatsAppWorkspace() {
 													<b>{filterCounts[f.id]}</b>
 												</button>
 											))}
+											<p className="mw-menu__head">{t.sortBy}</p>
+											{['least', 'most'].map(id => (
+												<button
+													key={id}
+													type="button"
+													role="menuitemradio"
+													aria-checked={sort === id}
+													onClick={() => {
+														onSortChange(sort === id ? '' : id);
+														setFilterMenuOpen(false);
+													}}
+												>
+													{id === 'least' ? t.sortLeast : t.sortMost}
+													{id === 'least' ? <ArrowUpNarrowWide /> : <ArrowDownWideNarrow />}
+												</button>
+											))}
 										</div>
 									) : null}
 								</div>
 							</div>
+							{sort ? (
+								<div className="mw-sort">
+									<button type="button" className="mw-label is-filter" aria-pressed onClick={() => onSortChange(sort === 'least' ? 'most' : 'least')}>
+										{sort === 'least' ? <ArrowUpNarrowWide /> : <ArrowDownWideNarrow />}
+										{sort === 'least' ? t.sortLeast : t.sortMost}
+									</button>
+									<IconBtn label={t.sortOff} onClick={() => onSortChange('')}><X /></IconBtn>
+								</div>
+							) : null}
 							{labels ? (
 								<div className="mw-labelbar">
 									<div className="mw-labelbar__list">
@@ -1723,13 +1800,17 @@ export default function MetaWhatsAppWorkspace() {
 									{{ replied: t.noRepliedHint, unreplied: t.noUnrepliedHint, window24h: t.noWindowHint }[filter] || (filter.startsWith('label:') ? t.noLabelHint : t.noConversationsHint)}
 								</Empty>
 							) : (
-								conversations.map(c => (
+								shownChats.map(c => (
 									<ChatRow
 										key={c.id}
 										chat={c}
 										labels={labels || undefined}
 										isActive={activeId === c.id}
 										menuOpen={chatMenu?.chat.id === c.id}
+										showLeft={Boolean(sort) || filter === 'window24h'}
+										picking={Boolean(pickedChats)}
+										picked={Boolean(pickedChats?.has(c.id))}
+										onPick={pickChat}
 										onOpen={id => void selectConversation(id)}
 										onMenu={openChatMenu}
 										locale={locale}
@@ -1738,6 +1819,27 @@ export default function MetaWhatsAppWorkspace() {
 								))
 							)}
 						</div>
+						{pickedChats ? (
+							<div className="mw-picked" role="toolbar" aria-label={t.pickChats}>
+								<IconBtn label={t.cancelPick} onClick={() => setPickedChats(null)}><X /></IconBtn>
+								<strong aria-live="polite">{pickedChats.size ? t.pickedChats(pickedChats.size) : t.pickChatsHint}</strong>
+								<Btn
+									className="is-quiet is-small"
+									onClick={() => setPickedChats(new Map(shownChats.every(c => pickedChats.has(c.id)) ? [] : [...pickedChats, ...shownChats.map(c => [c.id, c])]))}
+								>
+									{shownChats.length && shownChats.every(c => pickedChats.has(c.id)) ? t.unpickAll : t.pickAll}
+								</Btn>
+								{pickedChats.size ? (
+									<Btn
+										className="is-primary is-small"
+										icon={SendHorizontal}
+										onClick={() => setSendTo({ chats: [...pickedChats.values()].map(c => conversations.find(row => row.id === c.id) || c) })}
+									>
+										{t.messageThem}
+									</Btn>
+								) : null}
+							</div>
+						) : null}
 					</section>
 
 					<section
@@ -1811,6 +1913,8 @@ export default function MetaWhatsAppWorkspace() {
 										messages={messages}
 										templates={templates}
 										translations={messageTranslations}
+										picked={pickedIds}
+										onPick={pickMessages}
 										onTranslate={toggleMessageTranslation}
 										onPhoneClick={openChatFromPhoneNumber}
 										onOpenMedia={openMedia}
@@ -1820,6 +1924,25 @@ export default function MetaWhatsAppWorkspace() {
 								</div>
 								{dragging ? <div className="mw-drop">{t.dropHere}</div> : null}
 								<div className="mw-compose-wrap">
+									{pickedMessages.length ? (
+										<div className="mw-compose mw-picked" role="toolbar" aria-label={t.pickMessage}>
+											<IconBtn label={t.cancelPick} onClick={() => setPickedIds(NONE_PICKED)}><X /></IconBtn>
+											<strong aria-live="polite">{t.pickedChats(pickedMessages.length)}</strong>
+											<Btn
+												className="is-quiet is-small"
+												icon={Copy}
+												title={t.copyText}
+												aria-label={t.copyText}
+												onClick={() => {
+													void chatMenuDoes.copy(pickedMessages.map(m => getMessageTranslateText(m, templates)).filter(Boolean).join('\n\n'));
+													setPickedIds(NONE_PICKED);
+												}}
+											>
+												<span className="mw-hide-sm">{t.copyText}</span>
+											</Btn>
+											<Btn className="is-primary is-small" icon={SendHorizontal} onClick={() => setSendTo({ messages: pickedMessages })}>{t.sendToChat}</Btn>
+										</div>
+									) : (
 									<Composer
 										t={t}
 										chatId={activeId}
@@ -1841,11 +1964,23 @@ export default function MetaWhatsAppWorkspace() {
 										onCancelRecording={cancelRecording}
 										onStopRecording={stopRecording}
 									/>
+									)}
 								</div>
 							</>
 						)}
 					</section>
 				</div>
+			) : null}
+
+			{sendTo ? (
+				<SendToChats
+					{...sendTo}
+					templates={templates}
+					skipId={activeId}
+					onSent={finished => void onSentToChats(finished)}
+					onClose={closeDialogs.sendTo}
+					t={t}
+				/>
 			) : null}
 
 			{labelsOpen && labels ? (
@@ -2129,20 +2264,21 @@ export default function MetaWhatsAppWorkspace() {
 						</>
 					) : quickRepliesLoading ? (
 						<div className="mw-empty"><Spinner /></div>
-					) : !quickReplies.length ? (
+					) : !quickReplies.length && !priceReplies.length ? (
 						<Empty>{t.fastReplyEmpty}</Empty>
 					) : (
 						<div className="-mx-3">
-							{quickReplies.map(reply => (
+							{[...priceReplies.map(r => ({ ...r, title: t.priceReply[r.lang], tag: t.priceReplyTag })), ...quickReplies].map(reply => (
 								<div key={reply.id} className="mw-reply">
 									<button type="button" onClick={() => insertQuickReply(reply)}>
 										<span className="flex items-center gap-2 text-[14px] font-semibold">
 											{reply.title}
-											{reply.isDefault ? <span className="mw-tag">{t.quickRepliesDefault}</span> : null}
+											{reply.tag || reply.isDefault ? <span className="mw-tag">{reply.tag || t.quickRepliesDefault}</span> : null}
 										</span>
-										<p dir="auto">{reply.body}</p>
+										<p dir="auto">{plainText(reply.body)}</p>
 									</button>
-									{!reply.isDefault ? <IconBtn label={t.fastReplyDelete} className="is-danger" onClick={() => void deleteQuickReply(reply.id)}><Trash2 /></IconBtn> : null}
+									<IconBtn label={t.sendNow} className="is-on" disabled={sending} onClick={() => void sendQuickReply(reply)}><SendHorizontal className="mw-flip" /></IconBtn>
+									{!reply.isDefault && !reply.tag ? <IconBtn label={t.fastReplyDelete} className="is-danger" onClick={() => void deleteQuickReply(reply.id)}><Trash2 /></IconBtn> : null}
 								</div>
 							))}
 						</div>

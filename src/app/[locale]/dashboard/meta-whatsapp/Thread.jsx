@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Languages, LoaderCircle, MessageCircle } from 'lucide-react';
+import { CircleCheckBig, Languages, LoaderCircle, MessageCircle } from 'lucide-react';
 import {
 	RichMessageText,
 	TemplateActionButtons,
@@ -12,6 +12,7 @@ import {
 	resolveTemplateMessageParts,
 	withDayMarkers,
 } from './mw-helpers';
+import { canResend } from './SendToChats';
 import { ImageGridBubble, MediaBubble, StatusTicks } from './mw-media';
 
 function MessageBody({ m, type, templateParts, unsupported, onPhoneClick, onOpenMedia, t }) {
@@ -43,7 +44,29 @@ function MessageBody({ m, type, templateParts, unsupported, onPhoneClick, onOpen
 	);
 }
 
-function Message({ m, continued, isLastMine, templates, translation, onTranslate, onPhoneClick, onOpenMedia, locale, t }) {
+/** Ctrl+click picks a message; once one is picked, a plain click picks too. */
+function pickProps(messages, picked, onPick) {
+	const usable = messages.filter(canResend);
+	return {
+		'data-picked': (usable.length > 0 && usable.every(m => picked.has(m.id))) || undefined,
+		onClickCapture: e => {
+			if (!usable.length || !(picked.size || e.ctrlKey || e.metaKey)) return;
+			e.preventDefault();
+			e.stopPropagation();
+			onPick(usable);
+		},
+	};
+}
+
+function PickButton({ onPick, t }) {
+	return (
+		<button type="button" className="mw-icon-btn mw-msg__tool" onClick={onPick} title={t.pickMessage} aria-label={t.pickMessage}>
+			<CircleCheckBig />
+		</button>
+	);
+}
+
+function Message({ m, continued, isLastMine, templates, translation, picked, onPick, onTranslate, onPhoneClick, onOpenMedia, locale, t }) {
 	const mine = m.direction === 'outbound';
 	const type = String(m.messageType || '').toLowerCase();
 	const isSticker = type === 'sticker';
@@ -59,7 +82,7 @@ function Message({ m, continued, isLastMine, templates, translation, onTranslate
 	const visualMedia = m.hasMedia && (type === 'image' || type === 'video');
 
 	return (
-		<div className={`mw-msg ${mine ? 'is-mine' : ''} ${continued ? 'is-continued' : ''}`}>
+		<div className={`mw-msg ${mine ? 'is-mine' : ''} ${continued ? 'is-continued' : ''}`} {...pickProps([m], picked, onPick)}>
 			<div className="mw-msg__line">
 				<div className={`mw-bubble ${isSticker ? 'is-bare' : ''}`}>
 					<div className={isSticker ? '' : `mw-bubble__pad ${visualMedia ? 'has-media' : ''}`}>
@@ -84,6 +107,7 @@ function Message({ m, continued, isLastMine, templates, translation, onTranslate
 						{translation?.loading ? <LoaderCircle className="animate-spin" /> : <Languages />}
 					</button>
 				) : null}
+				{canResend(m) ? <PickButton onPick={() => onPick([m])} t={t} /> : null}
 			</div>
 			{translation?.open && !translation.loading ? (
 				<div className="mw-translation" dir={translation.targetLang === 'ar' ? 'rtl' : 'ltr'}>
@@ -94,7 +118,7 @@ function Message({ m, continued, isLastMine, templates, translation, onTranslate
 	);
 }
 
-export default function Thread({ messages, templates, translations, onTranslate, onPhoneClick, onOpenMedia, locale, t }) {
+export default function Thread({ messages, templates, translations, picked, onPick, onTranslate, onPhoneClick, onOpenMedia, locale, t }) {
 	const rows = useMemo(() => withDayMarkers(buildChatRows(messages), locale, t), [messages, locale, t]);
 	const lastMineId = useMemo(() => messages.findLast(m => m.direction === 'outbound')?.id, [messages]);
 	return rows.map(row => {
@@ -102,8 +126,11 @@ export default function Thread({ messages, templates, translations, onTranslate,
 		if (row.kind === 'image_grid') {
 			const mine = row.direction === 'outbound';
 			return (
-				<div key={row.key} className={`mw-msg ${mine ? 'is-mine' : ''} ${row.continued ? 'is-continued' : ''}`}>
-					<ImageGridBubble messages={row.messages} mine={mine} withText={row.messages.some(m => m.id === lastMineId)} t={t} locale={locale} onOpenMedia={onOpenMedia} />
+				<div key={row.key} className={`mw-msg ${mine ? 'is-mine' : ''} ${row.continued ? 'is-continued' : ''}`} {...pickProps(row.messages, picked, onPick)}>
+					<div className="mw-msg__line">
+						<ImageGridBubble messages={row.messages} mine={mine} withText={row.messages.some(m => m.id === lastMineId)} t={t} locale={locale} onOpenMedia={onOpenMedia} />
+						<PickButton onPick={() => onPick(row.messages.filter(canResend))} t={t} />
+					</div>
 				</div>
 			);
 		}
@@ -115,6 +142,8 @@ export default function Thread({ messages, templates, translations, onTranslate,
 				isLastMine={row.message.id === lastMineId}
 				templates={templates}
 				translation={translations[row.message.id]}
+				picked={picked}
+				onPick={onPick}
 				onTranslate={onTranslate}
 				onPhoneClick={onPhoneClick}
 				onOpenMedia={onOpenMedia}

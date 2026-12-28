@@ -156,11 +156,12 @@ export const metaWhatsAppApi = {
 			})
 			.then(r => r.data);
 	},
-	async mediaBlobUrl(mediaPath) {
-		if (!mediaPath) return null;
+	async mediaBlob(mediaPath) {
 		const path = mediaPath.startsWith('/') ? mediaPath : `/${mediaPath}`;
-		const res = await api.get(path, { responseType: 'blob' });
-		return URL.createObjectURL(res.data);
+		return (await api.get(path, { responseType: 'blob' })).data;
+	},
+	async mediaBlobUrl(mediaPath) {
+		return mediaPath ? URL.createObjectURL(await this.mediaBlob(mediaPath)) : null;
 	},
 	labels(signal) {
 		return api.get('/meta-whatsapp/labels', { signal }).then(r => r.data);
