@@ -44,26 +44,61 @@ html[data-theme-mode='dark'] .cs { --cs-on: #0a0d13; color-scheme: dark; }
 .cs-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ui-ink-4); }
 .cs-dot.is-you { background: var(--ui-warn); }
 .cs-dot.is-work { background: var(--ui-accent); animation: cs-pulse 1.4s ease-in-out infinite; }
+.cs-dot.is-plan { background: transparent; box-shadow: inset 0 0 0 2px var(--ui-accent); }
 .cs-dot.is-done { background: var(--ui-ok); }
 .cs-dot.is-fail { background: var(--ui-danger); }
 @keyframes cs-pulse { 50% { opacity: 0.35; } }
 
-.cs-idea { border: 1px solid var(--ui-line-strong); border-radius: 16px; background: var(--ui-surface); }
-.cs-idea:focus-within { border-color: var(--ui-accent); box-shadow: 0 0 0 3px var(--ui-accent-soft); }
-.cs .cs-idea textarea { display: block; width: 100%; min-height: 84px; padding: 12px 14px 6px; border: 0; background: none; font-size: 15px; line-height: 1.7; resize: none; outline: none; }
-.cs-idea textarea::placeholder { color: var(--ui-ink-3); }
+.cs-nav { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 42px; padding: 0 11px; border-radius: 11px; font-weight: 600; text-align: start; color: var(--ui-ink-2); }
+.cs-nav:hover { background: var(--ui-hover); }
+.cs-nav[aria-current] { background: var(--ui-accent-soft); color: var(--ui-ink); }
 
-/* ── The line of agents ── */
-.cs-line { position: relative; }
-.cs-step { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
-.cs-step:not(:last-child)::before { content: ''; position: absolute; top: 44px; bottom: 4px; inset-inline-start: 19px; width: 2px; border-radius: 2px; background: var(--ui-line-strong); }
-.cs-step.is-done:not(:last-child)::before { background: var(--ui-ok); }
-.cs-step__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ui-surface-2); color: var(--ui-ink-3); box-shadow: inset 0 0 0 1px var(--ui-line); }
-.cs-step__icon svg { width: 19px; height: 19px; }
-.cs-step.is-done .cs-step__icon { background: color-mix(in srgb, var(--ui-ok) 14%, transparent); color: var(--cs-good); box-shadow: none; }
-.cs-step.is-work .cs-step__icon, .cs-step.is-you .cs-step__icon { background: var(--ui-accent); color: var(--cs-on); box-shadow: none; }
-.cs-step.is-fail .cs-step__icon { background: color-mix(in srgb, var(--ui-danger) 14%, transparent); color: var(--cs-bad); box-shadow: none; }
-.cs-step.is-wait .cs-step__name { color: var(--ui-ink-3); }
+/* ── The line of work ── */
+.cs-map { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cs-map__item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; text-align: center; }
+.cs-map__box { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 12px 6px 10px; border-radius: 16px; }
+button.cs-map__box:hover { background: var(--ui-hover); }
+button.cs-map__box[aria-current] { background: var(--ui-accent-soft); }
+.cs-map__icon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 6px; border-radius: 50%; background: var(--ui-surface-2); color: var(--ui-ink-2); box-shadow: inset 0 0 0 1px var(--ui-line-strong); }
+.cs-map__icon svg { width: 20px; height: 20px; }
+.cs-map__name { font-size: 15px; line-height: 1.6; }
+.cs-map__say { font-size: 12.5px; font-weight: 600; color: var(--cs-soft); }
+.cs-map__gives { padding-inline: 4px; font-size: 12.5px; line-height: 1.65; color: var(--cs-soft); }
+.cs-map__who { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 8px; min-height: 28px; font-size: 12.5px; color: var(--ui-ink-2); }
+.cs-map__who button { min-height: 28px; font-weight: 700; color: var(--ui-accent-strong); }
+.cs-map__next { position: absolute; z-index: 1; top: 25px; inset-inline-end: -10px; width: 20px; height: 20px; color: var(--ui-ink-4); }
+.cs-map__item.is-done .cs-map__icon { background: color-mix(in srgb, var(--ui-ok) 14%, transparent); color: var(--cs-good); box-shadow: none; }
+.cs-map__item.is-done .cs-map__next { color: var(--cs-good); }
+.cs-map__item.is-you .cs-map__icon, .cs-map__item.is-work .cs-map__icon, .cs-map__item.is-next .cs-map__icon, .cs-map__item.is-plan .cs-map__icon { background: var(--ui-accent); color: var(--cs-on); box-shadow: none; }
+.cs-map__item.is-you .cs-map__say { color: var(--ui-accent-strong); }
+.cs-map__item.is-fail .cs-map__icon { background: color-mix(in srgb, var(--ui-danger) 14%, transparent); color: var(--cs-bad); box-shadow: none; }
+.cs-map__item.is-fail .cs-map__say { color: var(--cs-bad); }
+.cs-map__item.is-skip .cs-map__name { color: var(--cs-soft); text-decoration: line-through; }
+
+.cs-now { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 13px 16px; border-radius: 14px; background: var(--ui-surface-2); }
+.cs-now.is-you { background: var(--ui-accent-soft); }
+.cs-now.is-fail { background: color-mix(in srgb, var(--ui-danger) 10%, var(--ui-surface)); }
+.cs-now.is-done { background: color-mix(in srgb, var(--ui-ok) 11%, var(--ui-surface)); }
+
+/* Takes, works, gives */
+.cs-strip { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 13.5px; line-height: 1.7; }
+.cs-strip > div { flex: 1; min-width: 0; }
+.cs-strip > svg { flex: none; width: 18px; height: 18px; color: var(--ui-ink-4); }
+.cs-strip dt { font-size: 12px; color: var(--cs-soft); }
+.cs-strip dd { margin: 0; font-weight: 600; }
+
+.cs-way { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--ui-line-strong); border-radius: 16px; text-align: start; }
+.cs-way > svg { flex: none; margin-top: 3px; color: var(--ui-ink-3); }
+.cs-way:hover { background: var(--ui-hover); }
+.cs-way[aria-checked='true'] { border-color: var(--ui-accent); background: var(--ui-accent-soft); box-shadow: inset 0 0 0 1px var(--ui-accent); }
+.cs-way[aria-checked='true'] > svg { color: var(--ui-accent-strong); }
+
+.cs-post { overflow: hidden; margin-top: 12px; border: 1px solid var(--ui-line-strong); border-radius: 16px; }
+.cs-post video, .cs-post [role='status'] { max-width: none; border-radius: 0; }
+
+.cs-days > li { display: flex; gap: 14px; border-top: 1px solid var(--cs-line); }
+.cs-days > li:first-child { border-top: 0; }
+.cs-days h3 { flex: none; width: 118px; padding-block: 13px; font-size: 13.5px; font-weight: 700; line-height: 1.6; }
 
 .cs-drop { display: grid; justify-items: center; gap: 4px; width: 100%; padding: 20px; border: 1.5px dashed var(--ui-line-strong); border-radius: 14px; text-align: center; }
 .cs-drop:hover, .cs-drop.is-over { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
@@ -90,6 +125,17 @@ textarea.cs-input { line-height: 1.9; resize: vertical; }
 	.cs-shell.has-main .cs-side { display: none; }
 	.cs-shell:not(.has-main) .cs-main { display: none; }
 	.cs-input { font-size: 16px; }
-	.cs .cs-idea textarea { font-size: 16px; }
+}
+@media (max-width: 639px) {
+	.cs-map__box { padding: 8px 2px; }
+	.cs-map__icon { width: 40px; height: 40px; }
+	.cs-map__name { font-size: 13.5px; }
+	.cs-map__gives { display: none; }
+	.cs-map__next { top: 19px; width: 16px; height: 16px; inset-inline-end: -8px; }
+	.cs-strip { flex-direction: column; align-items: stretch; gap: 6px; }
+	.cs-strip > svg { display: none; }
+	.cs-strip > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); }
+	.cs-days > li { flex-direction: column; gap: 0; }
+	.cs-days h3 { width: auto; padding-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .cs-dot.is-work { animation: none; } }
