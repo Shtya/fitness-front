@@ -80,6 +80,7 @@ import ChatRow from './ChatRow';
 import Composer from './Composer';
 import SettingsPane from './SettingsPane';
 import TemplateEditor from './TemplateEditor';
+import ReadyTemplates from './ReadyTemplates';
 import TemplatesPane, { templateKey } from './TemplatesPane';
 import Thread from './Thread';
 import UsagePane from './UsagePane';
@@ -161,12 +162,8 @@ export default function MetaWhatsAppWorkspace() {
 	const [templates, setTemplates] = useState([]);
 	const [templatesLoading, setTemplatesLoading] = useState(false);
 	const [templatesError, setTemplatesError] = useState(null);
-	const [templatesMode, setTemplatesMode] = useState('list'); // list | create | seed | library
-	const [seedTemplates, setSeedTemplates] = useState([]);
-	const [seedNote, setSeedNote] = useState('');
-	const [seedSelected, setSeedSelected] = useState({});
-	const [seedLoading, setSeedLoading] = useState(false);
-	const [seedSubmitting, setSeedSubmitting] = useState(false);
+	const [templatesMode, setTemplatesMode] = useState('list'); // list | create
+	const [readyOpen, setReadyOpen] = useState(false);
 	const [libraryItems, setLibraryItems] = useState([]);
 	const [libraryVerification, setLibraryVerification] = useState([]);
 	const [libraryLoading, setLibraryLoading] = useState(false);
@@ -1191,96 +1188,6 @@ export default function MetaWhatsAppWorkspace() {
 		});
 	}
 
-	async function loadSeedTemplates() {
-		setSeedLoading(true);
-		setTemplatesError(null);
-		try {
-			const data = await metaWhatsAppApi.seedTemplates();
-			const rows = Array.isArray(data?.templates) ? data.templates : [];
-			setSeedTemplates(rows);
-			setSeedNote(data?.note || '');
-			const next = {};
-			rows.forEach(row => {
-				next[row.key] = true;
-			});
-			setSeedSelected(next);
-			setTemplatesMode('seed');
-		} catch (err) {
-			setTemplatesError(apiErrorMessage(err, t.templateLoadError));
-		} finally {
-			setSeedLoading(false);
-		}
-	}
-
-	async function submitSeedTemplates(all = false) {
-		const keys = all
-			? seedTemplates.map(s => s.key)
-			: Object.keys(seedSelected).filter(k => seedSelected[k]);
-		if (!keys.length) {
-			setFlash(t.templatePick);
-			return;
-		}
-		setSeedSubmitting(true);
-		setFlash(null);
-		setTemplatesError(null);
-		try {
-			const data = await metaWhatsAppApi.submitSeedTemplates({ keys });
-			const failed = data?.results?.filter(r => !r.ok) || [];
-			if (failed.length) {
-				setFlash(
-					failed.map(f => `${f.name}: ${f.error || 'failed'}`).join(' | ') ||
-						t.sendError,
-				);
-			} else {
-				setFlash(
-					`${t.seedSubmitted} (${data?.submitted || keys.length}) — pending Meta review`,
-				);
-			}
-			await loadTemplates();
-		} catch (err) {
-			setFlash(apiErrorMessage(err, t.sendError));
-		} finally {
-			setSeedSubmitting(false);
-		}
-	}
-
-	async function cloneOutreachAsUtility() {
-		setSeedSubmitting(true);
-		setFlash(null);
-		setTemplatesError(null);
-		try {
-			const data = await metaWhatsAppApi.cloneTemplates({
-				names: ['so7ba_fitness_outreach_ar', 'so7ba_fitness_outreach_en'],
-				category: 'UTILITY',
-				nameMap: {
-					so7ba_fitness_outreach_ar: 'so7ba_fitness_util_ar',
-					so7ba_fitness_outreach_en: 'so7ba_fitness_util_en',
-				},
-			});
-			const failed = data?.results?.filter(r => !r.ok) || [];
-			if (failed.length) {
-				setFlash(
-					failed
-						.map(f => `${f.sourceName}: ${f.error || 'failed'}`)
-						.join(' | ') || t.sendError,
-				);
-			} else {
-				const names = (data?.results || [])
-					.filter(r => r.ok)
-					.map(r => r.newName)
-					.join(', ');
-				setFlash(
-					`${t.cloneAsUtilityOk}${names ? `: ${names}` : ''} — pending Meta review`,
-				);
-			}
-			await loadTemplates();
-		} catch (err) {
-			setFlash(apiErrorMessage(err, t.sendError));
-		} finally {
-			setSeedSubmitting(false);
-		}
-	}
-
 	async function loadMetaLibrary(search = librarySearch) {
 		setLibraryOpen(true);
 		setLibraryLoading(true);
@@ -1611,6 +1518,7 @@ export default function MetaWhatsAppWorkspace() {
 	}	const closeDialogs = {
 		labels: useCallback(() => setLabelsOpen(null), []),
 		library: useCallback(() => setLibraryOpen(false), []),
+		ready: useCallback(() => setReadyOpen(false), []),
 		template: useCallback(() => setSendTemplateOpen(false), []),
 		verify: useCallback(() => {
 			setVerifyOpen(false);
@@ -1999,6 +1907,7 @@ export default function MetaWhatsAppWorkspace() {
 						resetCreateTemplate();
 						setTemplatesMode('create');
 					}}
+					onReady={() => setReadyOpen(true)}
 					onLibrary={() => void loadMetaLibrary()}
 					onUse={openVerifySend}
 					onEdit={openEditTemplate}
@@ -2027,6 +1936,8 @@ export default function MetaWhatsAppWorkspace() {
 					onToggleSound={toggleSound}
 				/>
 			) : null}
+
+			{readyOpen ? <ReadyTemplates t={t} isAr={isAr} templates={templates} onSubmitted={() => void loadTemplates()} onClose={closeDialogs.ready} /> : null}
 
 			{libraryOpen ? (
 				<Dialog wide title={t.metaLibrary} hint={t.metaLibraryHint} closeLabel={t.errorDismiss} onClose={closeDialogs.library}>

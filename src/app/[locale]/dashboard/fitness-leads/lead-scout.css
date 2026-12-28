@@ -370,3 +370,8 @@ select.ls-input option { background: var(--ui-surface); color: var(--ui-ink); }
 @media (prefers-reduced-motion: reduce) {
 	.ls *, .ls *::after { animation: none !important; transition: none !important; }
 }
+
+.ls-sub { margin-top: 10px; }
+.ls-btn.is-stop { background: color-mix(in srgb, var(--ui-danger) 11%, transparent); box-shadow: none; color: var(--ui-danger); }
+.ls-btn.is-stop:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-danger) 18%, transparent); }
+.ls-list__more { display: grid; place-items: center; height: 64px; color: var(--ui-ink-3); }

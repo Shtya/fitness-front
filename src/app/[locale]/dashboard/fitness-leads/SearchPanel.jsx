@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { KeyRound, LoaderCircle, Plus, Search, Sparkles, X } from 'lucide-react';
+import { CircleStop, KeyRound, LoaderCircle, Plus, Search, Sparkles, X } from 'lucide-react';
 import MarkdownMessage from '../ai-free/MarkdownMessage';
-import { DEFAULT_KEYWORDS, MORE_KEYWORDS } from './lead-utils';
+import { DEFAULT_KEYWORDS, MORE_KEYWORDS, NO_LIMIT, mostRequests } from './lead-utils';
 
-const LIMITS = [30, 60, 120, 300];
+const LIMITS = [120, 300, 1000, 3000, NO_LIMIT];
 
-function Tags({ label, hint, values, onChange, placeholder, suggestions, t }) {
+function Tags({ label, hideLabel, hint, values, onChange, placeholder, suggestions, t }) {
 	const [draft, setDraft] = useState('');
 	const inputRef = useRef(null);
 	const unused = suggestions.filter(s => !values.includes(s)).slice(0, 8);
@@ -15,8 +15,8 @@ function Tags({ label, hint, values, onChange, placeholder, suggestions, t }) {
 		setDraft('');
 	};
 	return (
-		<div className="ls-field">
-			<div className="ls-label">{label}</div>
+		<div className={hideLabel ? 'ls-sub' : 'ls-field'}>
+			{hideLabel ? null : <div className="ls-label">{label}</div>}
 			<div className="ls-tags" onClick={e => e.target === e.currentTarget && inputRef.current?.focus()}>
 				{values.map(item => (
 					<span key={item} className="ls-tag">
@@ -71,12 +71,14 @@ function Toggle({ checked, onChange, label, hint }) {
 	);
 }
 
-export default function SearchPanel({ form, onForm, options, ai, intentRef, keyMissing, onKeys, busy, onStart, isAr, t }) {
+export default function SearchPanel({ form, onForm, options, ai, intentRef, keyMissing, onKeys, busy, live, stopping, onStop, onStart, isAr, t }) {
 	const country = options?.countries?.find(c => c.key === form.countryKey);
 	const keywords = [...DEFAULT_KEYWORDS, ...MORE_KEYWORDS[isAr ? 'ar' : 'en']];
 	const newKeywords = ai.keywords.filter(k => !form.categories.includes(k));
 	const addKeywords = list => onForm({ categories: [...form.categories, ...list] });
-	const ready = form.cities.length > 0 && form.categories.length > 0;
+	const cities = country?.cities || [];
+	const requests = mostRequests(form, options);
+	const ready = (form.allCities || form.cities.length > 0) && form.categories.length > 0;
 
 	return (
 		<form
@@ -160,35 +162,55 @@ export default function SearchPanel({ form, onForm, options, ai, intentRef, keyM
 					</select>
 				</label>
 
-				<Tags label={t.cities} values={form.cities} onChange={cities => onForm({ cities })} placeholder={t.cityPlaceholder} suggestions={country?.cities || []} t={t} />
+				<div className="ls-field">
+					<div className="ls-label">{t.cities}</div>
+					<div className="ls-limit" role="group" aria-label={t.cities}>
+						<button type="button" aria-pressed={form.allCities} onClick={() => onForm({ allCities: true })}>{t.everyCity}</button>
+						<button type="button" aria-pressed={!form.allCities} onClick={() => onForm({ allCities: false })}>{t.someCities}</button>
+					</div>
+					{form.allCities ? (
+						<p className="ls-hint">{t.everyCityHint.replace('{n}', cities.length)}</p>
+					) : (
+						<Tags values={form.cities} onChange={next => onForm({ cities: next })} label={t.cities} hideLabel placeholder={t.cityPlaceholder} suggestions={cities} t={t} />
+					)}
+				</div>
 
 				<div className="ls-field">
 					<label className="ls-label" htmlFor="ls-max">{t.maxPlaces}</label>
 					<div className="ls-limit">
 						{LIMITS.map(n => (
-							<button key={n} type="button" aria-pressed={form.maxPlaces === n} onClick={() => onForm({ maxPlaces: n })}>{n}</button>
+							<button key={n} type="button" aria-pressed={form.maxPlaces === n} onClick={() => onForm({ maxPlaces: n })}>{n === NO_LIMIT ? t.noLimit : n}</button>
 						))}
 						<input
 							id="ls-max"
 							type="number"
 							min={5}
-							max={1000}
-							required
-							value={form.maxPlaces}
+							max={NO_LIMIT}
+							required={form.maxPlaces !== NO_LIMIT}
+							placeholder="∞"
+							value={form.maxPlaces === NO_LIMIT ? '' : form.maxPlaces}
 							onChange={e => onForm({ maxPlaces: e.target.value === '' ? '' : Number(e.target.value) })}
 						/>
 					</div>
-					<p className="ls-hint">{t.maxPlacesTip}</p>
+					<p className="ls-hint">{form.maxPlaces === NO_LIMIT ? t.noLimitTip : t.maxPlacesTip}</p>
+					{requests ? <p className="ls-hint">{t.requestsTip.replace('{n}', requests.toLocaleString('en'))}</p> : null}
 				</div>
 
 				<Toggle checked={form.enrichWebsites} onChange={enrichWebsites => onForm({ enrichWebsites })} label={t.enrichWeb} hint={t.enrichHint} />
 				<Toggle checked={form.useOsm} onChange={useOsm => onForm({ useOsm })} label={t.useOsm} hint={t.osmHint} />
 			</div>
 			<div className="ls-side__foot">
-				<button type="submit" className="ls-btn is-primary is-wide" disabled={busy || !ready}>
-					{busy ? <LoaderCircle className="animate-spin" /> : <Search />}
-					{busy ? t.running : t.start}
-				</button>
+				{live ? (
+					<button type="button" className="ls-btn is-stop is-wide" disabled={stopping} onClick={onStop}>
+						{stopping ? <LoaderCircle className="animate-spin" /> : <CircleStop />}
+						{t.stop}
+					</button>
+				) : (
+					<button type="submit" className="ls-btn is-primary is-wide" disabled={busy || !ready}>
+						{busy ? <LoaderCircle className="animate-spin" /> : <Search />}
+						{busy ? t.running : t.start}
+					</button>
+				)}
 				{!ready ? <p className="ls-hint">{t.needBoth}</p> : null}
 			</div>
 		</form>

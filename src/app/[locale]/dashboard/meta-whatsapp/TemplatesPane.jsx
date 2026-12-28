@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, Copy, LayoutTemplate, Pencil, Plus, RefreshCw, Search, SendHorizontal, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Copy, FileCheck2, LayoutTemplate, Pencil, Plus, RefreshCw, Search, SendHorizontal, Trash2 } from 'lucide-react';
 import {
 	canEditMetaTemplate,
 	templateButtons,
@@ -12,13 +12,13 @@ import { Btn, Empty, IconBtn, Spinner, TemplateBubble } from './mw-ui';
 
 export const templateKey = tpl => `${tpl.id || tpl.name}::${tpl.language || ''}`;
 
-function StatusTag({ status, t }) {
+export function StatusTag({ status, t }) {
 	const key = String(status || '').toUpperCase();
 	const tone = key === 'APPROVED' ? 'is-ok' : key === 'REJECTED' || key === 'DISABLED' ? 'is-bad' : 'is-wait';
 	return <span className={`mw-tag ${tone}`}>{t.statusLabels[key] || status || '—'}</span>;
 }
 
-export default function TemplatesPane({ t, templates, loading, deletingKey, onRefresh, onCreate, onLibrary, onUse, onEdit, onCopyName, onDelete }) {
+export default function TemplatesPane({ t, templates, loading, deletingKey, onRefresh, onCreate, onReady, onLibrary, onUse, onEdit, onCopyName, onDelete }) {
 	const [query, setQuery] = useState('');
 	const [openKey, setOpenKey] = useState('');
 	const category = tpl => t.categoryLabels[String(tpl.category || '').toUpperCase()] || tpl.category || '—';
@@ -44,6 +44,7 @@ export default function TemplatesPane({ t, templates, loading, deletingKey, onRe
 						<Btn className="is-primary flex-1" icon={Plus} onClick={onCreate}>{t.createTemplate}</Btn>
 						<Btn icon={BookOpen} onClick={onLibrary}>{t.metaLibrary}</Btn>
 					</div>
+					<Btn icon={FileCheck2} onClick={onReady}>{t.readyTemplates}</Btn>
 					<div className="flex items-center gap-1">
 						<label className="mw-search flex-1">
 							<Search />

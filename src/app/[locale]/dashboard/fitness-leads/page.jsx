@@ -30,7 +30,7 @@ import LeadMetaBulkModal from './LeadMetaBulkModal';
 import LeadWhatsAppCompose, { buildInstagramUrl, buildMessengerUrl } from './LeadWhatsAppCompose';
 import SearchPanel from './SearchPanel';
 import { COPY } from './lead-copy';
-import { DEFAULT_KEYWORDS, DEFAULT_MAX_PLACES, CHANNELS, EMPTY_FILTERS, apiMessage, canContact, countBy, downloadLeadsCsv, filterLeads, hasPhone, isFiltered, isLiveJob, toCsv } from './lead-utils';
+import { DEFAULT_KEYWORDS, DEFAULT_MAX_PLACES, CHANNELS, EMPTY_FILTERS, apiMessage, canContact, countBy, downloadLeadsCsv, filterLeads, hasPhone, isFiltered, isLiveJob, leadsCursor, mergeLeads, placesText, toCsv } from './lead-utils';
 import { getLeadSendCount, incrementWaSend, loadWaSendCounts, resetWaSend, saveWaSendCounts, sendLevel } from './wa-send-store';
 import './lead-scout.css';
 
@@ -47,7 +47,7 @@ export default function FitnessLeadsPage() {
 
 	const [options, setOptions] = useState(null);
 	const [credentials, setCredentials] = useState(null);
-	const [form, setForm] = useState({ countryKey: 'eg', cities: [], categories: [], maxPlaces: 30, enrichWebsites: true, useOsm: true });
+	const [form, setForm] = useState({ countryKey: 'eg', cities: [], allCities: false, categories: [], maxPlaces: 30, enrichWebsites: true, useOsm: true });
 	const [ai, setAi] = useState({ intent: '', loading: false, keywords: [], rationale: '' });
 
 	const [history, setHistory] = useState([]);
@@ -58,6 +58,7 @@ export default function FitnessLeadsPage() {
 	const [booting, setBooting] = useState(true);
 	const [starting, setStarting] = useState(false);
 	const [finalizing, setFinalizing] = useState(false);
+	const [stopping, setStopping] = useState(false);
 	const [offline, setOffline] = useState(false);
 	const [notice, setNotice] = useState(null); // { text, bad }
 
@@ -78,6 +79,8 @@ export default function FitnessLeadsPage() {
 	const lastCheckedRef = useRef(null);
 	const jobIdRef = useRef(null);
 	jobIdRef.current = job?.jobId || null;
+	const leadsRef = useRef(NO_LEADS);
+	leadsRef.current = job?.leads || NO_LEADS;
 
 	const patchForm = patch => setForm(prev => ({ ...prev, ...patch }));
 	const fail = useCallback(err => setNotice({ text: apiMessage(err, t.error), bad: true }), [t.error]);
@@ -92,7 +95,8 @@ export default function FitnessLeadsPage() {
 		setForm(prev => ({
 			...prev,
 			countryKey: next.countryKey || prev.countryKey,
-			cities: next.cities?.length ? next.cities : prev.cities,
+			allCities: Boolean(next.allCities),
+			cities: next.allCities ? next.cities.slice(0, 2) : next.cities?.length ? next.cities : prev.cities,
 			categories: next.categories?.length ? next.categories : prev.categories,
 		}));
 	}, []);
@@ -154,7 +158,9 @@ export default function FitnessLeadsPage() {
 		let misses = 0;
 		const tick = async () => {
 			try {
-				const next = await fitnessLeadsApi.getJob(liveId);
+				let next = await fitnessLeadsApi.getJob(liveId, { since: leadsCursor(leadsRef.current) });
+				// Once it ends, the whole list is read again: that is the one that stays on screen.
+				next = isLiveJob(next) ? { ...next, leads: mergeLeads(leadsRef.current, next.leads) } : await fitnessLeadsApi.getJob(liveId);
 				if (stopped) return;
 				misses = 0;
 				setOffline(false);
@@ -281,6 +287,19 @@ export default function FitnessLeadsPage() {
 			fail(err);
 		} finally {
 			setStarting(false);
+		}
+	}
+
+	async function stopSearch() {
+		setStopping(true);
+		try {
+			setJob(await fitnessLeadsApi.stopJob(liveId));
+			setNotice({ text: t.stopped });
+			void loadHistory();
+		} catch (err) {
+			fail(err);
+		} finally {
+			setStopping(false);
 		}
 	}
 
@@ -422,7 +441,10 @@ export default function FitnessLeadsPage() {
 								intentRef={intentRef}
 								keyMissing={keyMissing}
 								onKeys={() => setKeysOpen(true)}
-								busy={starting || Boolean(liveId)}
+								busy={starting}
+								live={Boolean(liveId)}
+								stopping={stopping}
+								onStop={() => void stopSearch()}
 								onStart={() => void startSearch()}
 								isAr={isAr}
 								t={t}
@@ -437,6 +459,7 @@ export default function FitnessLeadsPage() {
 								onDownload={item => void downloadSaved(item)}
 								onToggleFavorite={item => void favoriteSaved(item)}
 								onDelete={deleteSaved}
+								options={options}
 								locale={locale}
 								t={t}
 							/>
@@ -484,7 +507,7 @@ export default function FitnessLeadsPage() {
 						<header className="ls-head">
 							<div className="ls-head__title">
 								<h2 dir="auto">{jobTitle || t.results}{jobMore > 0 ? ` +${jobMore}` : ''}</h2>
-								<p>{t.countAll.replace('{n}', leads.length)} <bdi>{(job.cities || []).join(t.comma)}</bdi></p>
+								<p>{t.countAll.replace('{n}', leads.length)} <bdi>{placesText(job, options, isAr, t)}</bdi></p>
 							</div>
 							<label className="ls-search">
 								<Search />
@@ -510,7 +533,7 @@ export default function FitnessLeadsPage() {
 							</div>
 						</header>
 
-						{liveId ? <RunStatus job={job} isAr={isAr} t={t} onFinalize={() => void finalizePartial()} finalizing={finalizing} /> : null}
+						{liveId ? <RunStatus job={job} isAr={isAr} t={t} onStop={() => void stopSearch()} stopping={stopping} /> : null}
 						{problem || partial ? (
 							<div className={`ls-alert ${problem ? 'is-bad' : ''}`} role={problem ? 'alert' : undefined}>
 								<CircleAlert />

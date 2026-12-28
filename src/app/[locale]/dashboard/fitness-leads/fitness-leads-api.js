@@ -36,8 +36,12 @@ export const fitnessLeadsApi = {
 	startJob(payload, signal) {
 		return api.post('/fitness-leads/jobs', payload, { signal, timeout: 30000 }).then(r => r.data);
 	},
-	getJob(jobId, signal) {
-		return api.get(`/fitness-leads/jobs/${jobId}`, { signal, timeout: 20000 }).then(r => r.data);
+	stopJob(jobId, signal) {
+		return api.post(`/fitness-leads/jobs/${jobId}/stop`, {}, { signal, timeout: 30000 }).then(r => r.data);
+	},
+	/** With `since`, only the leads that changed after that moment. */
+	getJob(jobId, { since, signal } = {}) {
+		return api.get(`/fitness-leads/jobs/${jobId}`, { params: since ? { since } : {}, signal, timeout: 40000 }).then(r => r.data);
 	},
 	listLeads(jobId, signal) {
 		return api

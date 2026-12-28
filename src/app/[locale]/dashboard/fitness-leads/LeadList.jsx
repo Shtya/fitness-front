@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Check, CircleStop, Copy, LoaderCircle } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa6';
 import { canContact, hasPhone, leadLinks } from './lead-utils';
 import { getLeadSendCount, sendLevel } from './wa-send-store';
@@ -46,8 +46,16 @@ const Row = memo(function Row({ lead, isOpen, isChecked, sendCount, does, t }) {
 	);
 });
 
+/** Rows drawn at a time; the next ones come as the list is scrolled. */
+const CHUNK = 300;
+
 export default function LeadList({ leads, openId, checkedIds, sendCounts, does, t }) {
 	const listRef = useRef(null);
+	const endRef = useRef(null);
+	const [limit, setLimit] = useState(CHUNK);
+	const openAt = openId ? leads.findIndex(lead => lead.id === openId) : -1;
+	const drawn = leads.slice(0, Math.max(limit, openAt + 20));
+	const more = drawn.length < leads.length;
 	const selectable = leads.filter(canContact);
 	const checkedHere = selectable.filter(lead => checkedIds.has(lead.id)).length;
 	const all = selectable.length > 0 && checkedHere === selectable.length;
@@ -55,6 +63,13 @@ export default function LeadList({ leads, openId, checkedIds, sendCounts, does, 
 	useEffect(() => {
 		if (openId) listRef.current?.querySelector(`[data-lead="${CSS.escape(String(openId))}"]`)?.scrollIntoView({ block: 'nearest' });
 	}, [openId]);
+
+	useEffect(() => {
+		if (!more || !endRef.current) return undefined;
+		const seen = new IntersectionObserver(([entry]) => entry.isIntersecting && setLimit(drawn.length + CHUNK), { root: listRef.current, rootMargin: '600px' });
+		seen.observe(endRef.current);
+		return () => seen.disconnect();
+	}, [more, drawn.length]);
 
 	function onKeyDown(e) {
 		if (e.target.closest('a, input') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -92,16 +107,16 @@ export default function LeadList({ leads, openId, checkedIds, sendCounts, does, 
 				<span role="columnheader">{t.colContacted}</span>
 				<span role="columnheader" />
 			</div>
-			{leads.map(lead => (
+			{drawn.map(lead => (
 				<Row key={lead.id} lead={lead} isOpen={lead.id === openId} isChecked={checkedIds.has(lead.id)} sendCount={getLeadSendCount(sendCounts, lead)} does={does} t={t} />
 			))}
+			{more ? <div ref={endRef} className="ls-list__more"><LoaderCircle className="animate-spin" /></div> : null}
 		</div>
 	);
 }
 
-export function RunStatus({ job, isAr, t, onFinalize, finalizing }) {
+export function RunStatus({ job, isAr, t, onStop, stopping }) {
 	const steps = job.steps || [];
-	const canSave = (job.leads?.length || job.leadsCount || 0) > 0;
 	const now = steps.find(step => step.status === 'running');
 	return (
 		<div className="ls-run" role="status">
@@ -109,11 +124,16 @@ export function RunStatus({ job, isAr, t, onFinalize, finalizing }) {
 				<strong>{job.progressPercent || 0}%</strong>
 				<div>
 					<b>{now ? (isAr ? now.labelAr : now.labelEn) : t.running}</b>
-					{now?.message ? <span dir="auto">{now.message}</span> : <span>{t.runFound.replace('{n}', job.leadsCount || 0)}</span>}
+					<span>
+						{t.runFound.replace('{n}', job.leadsCount || 0)}
+						{job.googleRequests ? `${t.comma}${t.runRequests.replace('{n}', job.googleRequests)}` : ''}
+					</span>
+					{now?.message ? <span dir="auto">{now.message}</span> : null}
 				</div>
-				{canSave && job.currentStep === 'enrich_websites' ? (
-					<button type="button" className="ls-btn is-small" disabled={finalizing} title={t.stuckEnrich} onClick={onFinalize}>{t.finalizePartial}</button>
-				) : null}
+				<button type="button" className="ls-btn is-small is-stop" disabled={stopping} title={t.stopHint} onClick={onStop}>
+					{stopping ? <LoaderCircle className="animate-spin" /> : <CircleStop />}
+					{t.stop}
+				</button>
 			</div>
 			<ol className="ls-steps">
 				{steps.map(step => (

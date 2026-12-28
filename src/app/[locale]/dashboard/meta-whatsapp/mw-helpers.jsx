@@ -969,6 +969,6 @@ export function isSuccessFlash(flash, t) {
 			t.fastReplySaved,
 			t.fastReplyDeleted,
 			t.openPhoneFromChat,
-		].includes(flash) || String(flash || '').startsWith(t.seedSubmitted)
+		].includes(flash)
 	);
 }

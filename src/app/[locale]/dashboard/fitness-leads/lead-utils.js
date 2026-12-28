@@ -110,8 +110,41 @@ export function formatWhen(iso, locale) {
 /** Who buys So7baFit: coaches first, then the places they work in. Typed in both languages because Google Maps lists them in both. */
 export const DEFAULT_KEYWORDS = ['personal trainer', 'مدرب شخصي', 'fitness coach', 'أخصائي تغذية', 'gym', 'جيم'];
 
-/** Wide enough for the default keywords to reach the second city. */
-export const DEFAULT_MAX_PLACES = 120;
+export const DEFAULT_MAX_PLACES = 300;
+
+/** "As many as there are"; the server's own ceiling. */
+export const NO_LIMIT = 20000;
+
+/** Asks for a little more than needed, so a row saved during the last answer is never missed. */
+export function leadsCursor(leads) {
+	const last = Math.max(0, ...leads.map(lead => Date.parse(lead.updatedAt) || 0));
+	return last ? new Date(last - 3000).toISOString() : undefined;
+}
+
+/** Newest first. Untouched rows keep their identity, so only the changed ones are drawn again. */
+export function mergeLeads(current, changed) {
+	const updates = new Map(changed.map(lead => [lead.id, lead]));
+	const kept = current.map(lead => {
+		const next = updates.get(lead.id);
+		updates.delete(lead.id);
+		return next && next.updatedAt !== lead.updatedAt ? next : lead;
+	});
+	return [...updates.values(), ...kept];
+}
+
+/** The most Google requests a search can make: every keyword, in every city and its districts, page by page. */
+export function mostRequests(form, options) {
+	const country = options?.countries?.find(c => c.key === form.countryKey);
+	const cities = form.allCities ? country?.cities || [] : form.cities;
+	const places = cities.reduce((sum, city) => sum + 1 + (country?.areas?.[city] || 0), 0);
+	return places * form.categories.length * (options?.defaults?.pagesPerQuery || 3);
+}
+
+export function placesText(job, options, isAr, t) {
+	if (!job.allCities) return (job.cities || []).join(t.comma);
+	const country = options?.countries?.find(c => c.key === job.countryKey);
+	return t.allCitiesOf.replace('{country}', (isAr ? country?.nameAr : country?.name) || job.countryKey);
+}
 
 export const MORE_KEYWORDS = {
 	ar: ['كابتن جيم', 'مدربة لياقة', 'جيم سيدات', 'استوديو لياقة', 'كروس فيت', 'أكاديمية رياضية', 'دايت سنتر', 'بيلاتس', 'يوغا', 'نادي رياضي'],

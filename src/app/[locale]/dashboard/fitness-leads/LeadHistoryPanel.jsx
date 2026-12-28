@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Download, LoaderCircle, Search, Star, Trash2 } from 'lucide-react';
-import { formatWhen, isLiveJob } from './lead-utils';
+import { formatWhen, isLiveJob, placesText } from './lead-utils';
 
 /** `busy` is { id, what } for the search an action is running on. */
-export default function LeadHistoryPanel({ history, loading, activeJobId, busy, onOpen, onDownload, onToggleFavorite, onDelete, locale, t }) {
+export default function LeadHistoryPanel({ history, loading, activeJobId, busy, onOpen, onDownload, onToggleFavorite, onDelete, options, locale, t }) {
 	const [query, setQuery] = useState('');
 	const q = query.trim().toLowerCase();
-	const items = q ? history.filter(item => [...(item.categories || []), ...(item.cities || [])].join(' ').toLowerCase().includes(q)) : history;
+	const items = q ? history.filter(item => [...(item.categories || []), ...(item.cities || []), placesText(item, options, locale === 'ar', t)].join(' ').toLowerCase().includes(q)) : history;
 	const comma = locale === 'ar' ? '، ' : ', ';
 
 	return (
@@ -31,7 +31,7 @@ export default function LeadHistoryPanel({ history, loading, activeJobId, busy, 
 									{words.slice(0, 3).join(comma)}
 									{words.length > 3 ? ` +${words.length - 3}` : ''}
 								</b>
-								<span dir="auto">{(item.cities || []).join(comma)}</span>
+								<span dir="auto">{placesText(item, options, locale === 'ar', t)}</span>
 								<small>
 									<span>{formatWhen(item.createdAt, locale)}</span>
 									{isLiveJob(item) ? <em className="is-live">{t.running}</em> : null}
