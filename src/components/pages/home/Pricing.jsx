@@ -9,14 +9,26 @@ import { useRoll } from "./motion";
 /**
  * Coach price list, in EGP. Plans differ by how many active clients a coach has.
  * Quarterly is 3 months less ~7%; yearly is 10 months for 12.
+ * `offer` is what a new coach pays at first: a third off for 6 months, or for the first year
+ * when paying yearly. To end the offer, delete the `offer` entries.
  */
 const PLANS = [
-	{ id: "starter", name: "Starter", clients: 15, price: { month: 750, quarter: 2100, year: 7500 } },
-	{ id: "pro", name: "Pro", clients: 40, price: { month: 1500, quarter: 4200, year: 15000 } },
-	{ id: "elite", name: "Elite", clients: 100, price: { month: 2800, quarter: 7800, year: 28000 } },
+	{ id: "starter", name: "Starter", clients: 15, price: { month: 750, quarter: 2100, year: 7500 }, offer: { month: 500, quarter: 1400, year: 5000 } },
+	{ id: "pro", name: "Pro", clients: 40, price: { month: 1500, quarter: 4200, year: 15000 }, offer: { month: 1000, quarter: 2800, year: 10000 } },
+	{ id: "elite", name: "Elite", clients: 100, price: { month: 2800, quarter: 7800, year: 28000 }, offer: { month: 1870, quarter: 5200, year: 18670 } },
 ];
 const MONTHS = { month: 1, quarter: 3, year: 12 };
 const money = value => new Intl.NumberFormat("en-US").format(Math.round(value));
+
+/** The usual price, crossed out. Said in words for screen readers. */
+function Was({ amount, label }) {
+	return (
+		<del>
+			<span className="sr-only">{label} </span>
+			{money(amount)}
+		</del>
+	);
+}
 
 export default function Pricing() {
 	const t = useTranslations("home.page.price");
@@ -24,9 +36,11 @@ export default function Pricing() {
 	const [count, setCount] = useState(22);
 	const [cycle, setCycle] = useState("month");
 
-	const monthly = plan => plan.price[cycle] / MONTHS[cycle];
+	const now = plan => (plan.offer || plan.price)[cycle];
+	const monthly = plan => now(plan) / MONTHS[cycle];
+	const usual = plan => plan.price[cycle] / MONTHS[cycle];
 	const fit = PLANS.find(plan => count <= plan.clients);
-	const total = fit.price[cycle];
+	const total = now(fit);
 	const shownPrice = useRoll(monthly(fit));
 	const saved = fit.price.month * MONTHS[cycle] - total;
 
@@ -58,13 +72,17 @@ export default function Pricing() {
 					/>
 					<div className="hm-price__answer" aria-live="polite">
 						<p>
-							{t("fits")} <strong>{fit.name}</strong>
+							{t("fits")} <strong>{fit.name}</strong> {fit.offer ? <span className="hm-offer">{t(`offer.${cycle}`)}</span> : null}
 						</p>
 						<p className="hm-price__sum">
-							<b>{money(shownPrice)}</b> {t("currency")} {t("perMonth")}
+							<b>{money(shownPrice)}</b> {fit.offer ? <Was amount={usual(fit)} label={t("insteadOf")} /> : null} {t("currency")} {t("perMonth")}
 						</p>
 						<p>{t("perClient", { amount: money(monthly(fit) / count) })}</p>
-						<p className="hm-small">{t(`billed.${cycle}`, { total: money(total), saved: money(saved) })}</p>
+						<p className="hm-small">
+							{fit.offer
+								? t(`offerBilled.${cycle}`, { total: money(total), after: money(fit.price[cycle]) })
+								: t(`billed.${cycle}`, { total: money(total), saved: money(saved) })}
+						</p>
 					</div>
 					<div className="hm-price__act">
 						<fieldset className="hm-cycle">
@@ -88,7 +106,8 @@ export default function Pricing() {
 							<h3>{plan.name}</h3>
 							<p className="hm-plans__cap">{t("upTo", { count: plan.clients })}</p>
 							<p className="hm-plans__price">
-								<b>{money(monthly(plan))}</b> {t("currency")} {t("perMonth")}
+								<b>{money(monthly(plan))}</b> {plan.offer ? <Was amount={usual(plan)} label={t("insteadOf")} /> : null} {t("currency")} {t("perMonth")}
+								{plan.offer ? <span className="hm-offer">{t(`offer.${cycle}`)}</span> : null}
 							</p>
 							<ul>
 								{t.raw(`plans.${plan.id}`).map(feature => (
