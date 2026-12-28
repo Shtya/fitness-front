@@ -105,7 +105,8 @@ export default function PlacesPage() {
 			return true;
 		} catch (err) {
 			const reason = err?.response?.data?.message;
-			toast.error(typeof reason === 'string' && !rtl ? reason : t.failed);
+			if (failed === 'old') toast.error(t.oldServer, { duration: 8000 });
+			else toast.error(typeof reason === 'string' && !rtl ? reason : t.failed);
 			return false;
 		} finally {
 			setBusy(false);
@@ -277,7 +278,7 @@ export default function PlacesPage() {
 
 			<aside className="pl-side">
 				{draft?.editing ? (
-					<div className="pl-body nice-scroll"><PlaceForm key={draft.id || 'new'} draft={draft} onDraft={next => setDraft(prev => ({ ...prev, ...next }))} onSave={save} onCancel={closeForm} busy={busy} t={t} /></div>
+					<div className="pl-body nice-scroll">{failed === 'old' ? <p className="pl-warn" role="alert">{t.oldServer}</p> : null}<PlaceForm key={draft.id || 'new'} draft={draft} onDraft={next => setDraft(prev => ({ ...prev, ...next }))} onSave={save} onCancel={closeForm} busy={busy} t={t} /></div>
 				) : (
 					<>
 						<div className="pl-top">

@@ -18,6 +18,7 @@ html.dark .pl, html[data-theme-mode='dark'] .pl { --pl-on-accent: #0a0d13; color
 .pl-top { flex: none; padding: 18px 18px 10px; }
 .pl-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px calc(24px + env(safe-area-inset-bottom, 0px)); }
 .pl-body > .pl-form { padding-top: 18px; }
+.pl-warn { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: var(--ui-surface-2); font-weight: 600; color: var(--ui-danger); }
 .pl-close svg:last-child { display: none; }
 .pl[dir='ltr'] .pl-close svg:first-child, .pl[dir='ltr'] .pl-map__panel svg { transform: scaleX(-1); }
 .pl-side section { margin-top: 22px; }
