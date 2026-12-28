@@ -11,8 +11,8 @@ const KIND = {
 	main: 'bg-[var(--cs-olive)] text-[var(--cs-on)] hover:bg-[var(--cs-olive-deep)]',
 	plain: 'border border-[var(--cs-line)] bg-[var(--cs-card)] text-[var(--cs-ink)] hover:bg-[var(--cs-tint)]',
 	quiet: 'text-[var(--cs-soft)] hover:bg-[var(--cs-tint)] hover:text-[var(--cs-ink)]',
-	danger: 'bg-[#a8362b] text-white hover:bg-[#8f2c22]',
-	dangerPlain: 'border border-[#d9a79f] text-[#a8362b] hover:bg-[#a8362b14] dark:border-[#7a3d35] dark:text-[#eba196]',
+	danger: 'bg-[var(--ui-danger)] text-white hover:brightness-95 dark:text-[#0a0d13]',
+	dangerPlain: 'border border-[var(--ui-danger)] text-[var(--cs-bad)] hover:bg-[var(--ui-hover)]',
 };
 export function Btn({ kind = 'plain', busy, icon: Icon, small, className, children, ...props }) {
 	return (
@@ -69,10 +69,10 @@ export function Segment({ options, value, onChange, label, className }) {
 
 const TONE = {
 	info: 'border-[var(--cs-line)] bg-[var(--cs-tint)] text-[var(--cs-ink)]',
-	gold: 'border-[#d8c28c] bg-[#f8efd6] text-[#6b5116] dark:border-[#6a5727] dark:bg-[#39301a] dark:text-[#ecd59a]',
-	ok: 'border-[#bccb95] bg-[#eef3df] text-[#3f5118] dark:border-[#4f5f2c] dark:bg-[#2a331a] dark:text-[#cddca2]',
-	warn: 'border-[#e0bb84] bg-[#fcefdb] text-[#75470c] dark:border-[#70501f] dark:bg-[#392a15] dark:text-[#f1cb90]',
-	danger: 'border-[#e2aea6] bg-[#fbe9e6] text-[#8c2b20] dark:border-[#75382f] dark:bg-[#3a1d19] dark:text-[#f2b5ab]',
+	gold: 'border-transparent bg-[color-mix(in_srgb,var(--ui-warn)_13%,var(--ui-surface))] text-[var(--cs-warn)]',
+	ok: 'border-transparent bg-[color-mix(in_srgb,var(--ui-ok)_13%,var(--ui-surface))] text-[var(--cs-good)]',
+	warn: 'border-transparent bg-[color-mix(in_srgb,var(--ui-warn)_13%,var(--ui-surface))] text-[var(--cs-warn)]',
+	danger: 'border-transparent bg-[color-mix(in_srgb,var(--ui-danger)_13%,var(--ui-surface))] text-[var(--cs-bad)]',
 };
 export const Tag = ({ tone = 'info', children, className }) => <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold', TONE[tone], className)}>{children}</span>;
 export const StageTag = ({ stage }) => <Tag tone={STAGE_TONE[stage] || 'info'}>{STAGES[stage] || stage}</Tag>;

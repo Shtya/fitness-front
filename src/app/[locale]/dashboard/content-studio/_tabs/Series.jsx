@@ -50,7 +50,7 @@ function One({ id, back, open }) {
 						<ol className="cs-card divide-y divide-[var(--cs-line)]">{s.episodes.map(e => (
 							<li key={e.no} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
 								<span className="w-20 text-sm"><b>حلقة {e.no}</b>{e.day && <span className="block text-xs text-[var(--cs-soft)]">{dayShort(e.day)}</span>}</span>
-								{e.idea ? <><button type="button" onClick={() => open(e.idea.id)} className="min-h-10 min-w-0 flex-1 basis-40 text-start text-sm font-bold">{e.idea.title}{e.missing.length > 0 && <span className="block text-xs font-normal text-[#8a5510] dark:text-[#f1cb90]">ناقص: {e.missing.join('، ')}</span>}</button><StageTag stage={e.idea.stage} /><IconBtn label={`فضّي حلقة ${e.no}`} icon={X} onClick={() => act.mutate({ path: `series/${id}/episode`, body: { no: e.no } })} /></> : <Btn small icon={Plus} onClick={() => setSlot(e)}>حط فكرة</Btn>}
+								{e.idea ? <><button type="button" onClick={() => open(e.idea.id)} className="min-h-10 min-w-0 flex-1 basis-40 text-start text-sm font-bold">{e.idea.title}{e.missing.length > 0 && <span className="block text-xs font-normal text-[var(--cs-warn)]">ناقص: {e.missing.join('، ')}</span>}</button><StageTag stage={e.idea.stage} /><IconBtn label={`فضّي حلقة ${e.no}`} icon={X} onClick={() => act.mutate({ path: `series/${id}/episode`, body: { no: e.no } })} /></> : <Btn small icon={Plus} onClick={() => setSlot(e)}>حط فكرة</Btn>}
 							</li>
 						))}</ol>
 						{s.loose.length > 0 && <Panel title="في السلسلة من غير رقم">{s.loose.map(i => <button key={i.id} type="button" onClick={() => open(i.id)} className="block min-h-10 text-sm underline">{i.title}</button>)}</Panel>}

@@ -59,7 +59,7 @@ function Make({ id, d, o, player, openDict }) {
 	const upload = f => f && act.mutate({ path: `ideas/${id}/voice/upload`, body: formOf(f) }, { onSuccess: r => toast.success(r.message || 'اترفع', { duration: 7000 }) });
 	return (
 		<Panel title={d.audio ? 'صوت جديد' : 'اختار الصوت'} actions={<Btn small kind="quiet" icon={BookA} onClick={openDict}>قاموس النطق</Btn>}>
-			{voice?.demo && <Note tone="gold" className="mb-3">صوت تجريبي (نغمة) بيمشي المسار كله من غير دفع. الصوت الحقيقي بعد مفتاح ElevenLabs.</Note>}
+			{voice?.demo && <Note tone="gold" className="mb-3">صوت تجريبي (نغمة) بيمشي المسار كله من غير دفع. الصوت الحقيقي بعد مفتاح Gemini.</Note>}
 			<div className="grid gap-3 sm:grid-cols-2">
 				<Field label="الصوت">{fid => <div className="flex gap-2"><Select id={fid} className="flex-1" value={v.voiceId} onChange={e => set({ ...v, voiceId: e.target.value })} options={o.voices.map(x => [x.id, x.name])} /><Btn icon={player.on === 'sample' ? Square : Play} busy={player.busy === 'sample'} onClick={() => player.play('sample', () => (voice?.previewUrl ? fetch(voice.previewUrl).then(r => { if (!r.ok) throw new Error('sample'); return r.blob(); }) : api.post('/content-studio/voice/sample', body, { responseType: 'blob', timeout: 120_000 }).then(r => r.data)))}>عينة</Btn></div>}</Field>
 				<Field label="الموديل">{fid => <Select id={fid} value={v.model} onChange={e => set({ ...v, model: e.target.value })} options={o.models.map(m => [m.id, m.name])} />}</Field>

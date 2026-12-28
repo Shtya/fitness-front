@@ -1,35 +1,81 @@
-/* Olive, beige and quiet gold on the dashboard's own surfaces. Everything is scoped to .cs, so no other page changes. */
+/*
+ * Content studio. Same shell as Lead Scout: one side panel (today's idea and the list) next to
+ * the open idea. Every colour is a dashboard token (--ui-*), so light, dark and the theme follow the app.
+ */
 .cs {
-	--cs-olive: #5b6930;
-	--cs-olive-deep: #465124;
-	--cs-gold: #a8853a;
-	--cs-tint: #f3efe2;
-	--cs-line: #e2dac4;
-	--cs-card: #fffdf8;
-	--cs-ink: #2a2d1e;
-	--cs-soft: #6a6a55;
+	--cs-olive: var(--ui-accent);
+	--cs-olive-deep: var(--ui-accent-strong);
+	--cs-gold: var(--ui-ink-3);
+	--cs-tint: var(--ui-surface-2);
+	--cs-line: var(--ui-line);
+	--cs-card: var(--ui-surface);
+	--cs-ink: var(--ui-ink);
+	--cs-soft: var(--ui-ink-3);
 	--cs-on: #ffffff;
+	--cs-bad: color-mix(in srgb, var(--ui-danger) 82%, var(--ui-ink));
+	--cs-warn: color-mix(in srgb, var(--ui-warn) 62%, var(--ui-ink));
+	--cs-good: color-mix(in srgb, var(--ui-ok) 70%, var(--ui-ink));
 	color: var(--cs-ink);
 	color-scheme: light;
 }
-html.dark .cs {
-	--cs-olive: #a9b86f;
-	--cs-olive-deep: #c0cd8b;
-	--cs-gold: #d3b368;
-	--cs-tint: #2a2d20;
-	--cs-line: #3c4030;
-	--cs-card: #1e2118;
-	--cs-ink: #efecdf;
-	--cs-soft: #b3b09b;
-	--cs-on: #1a1d12;
-	color-scheme: dark;
+html.dark .cs,
+html[data-theme-mode='dark'] .cs { --cs-on: #0a0d13; color-scheme: dark; }
+
+.cs-shell {
+	position: relative;
+	display: flex;
+	height: calc(100% - 2 * var(--app-gutter));
+	min-height: 0;
+	margin-block: var(--app-gutter);
+	margin-inline-end: var(--app-gutter);
+	overflow: hidden;
+	border: 1px solid var(--ui-line);
+	border-radius: 22px;
+	background: var(--ui-surface);
+	font-size: 14px;
+	text-align: start;
 }
+.cs-side { display: flex; flex: none; flex-direction: column; width: 348px; min-height: 0; border-inline-end: 1px solid var(--ui-line); }
+.cs-main { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ui-line-strong) transparent; }
+.cs-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 16px; scrollbar-width: thin; scrollbar-color: var(--ui-line-strong) transparent; }
+.cs-row { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 52px; padding: 8px 10px; border-radius: 12px; text-align: start; }
+.cs-row:hover { background: var(--ui-hover); }
+.cs-row[aria-current='true'] { background: var(--ui-accent-soft); }
+.cs-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ui-ink-4); }
+.cs-dot.is-you { background: var(--ui-warn); }
+.cs-dot.is-work { background: var(--ui-accent); animation: cs-pulse 1.4s ease-in-out infinite; }
+.cs-dot.is-done { background: var(--ui-ok); }
+.cs-dot.is-fail { background: var(--ui-danger); }
+@keyframes cs-pulse { 50% { opacity: 0.35; } }
+
+.cs-idea { border: 1px solid var(--ui-line-strong); border-radius: 16px; background: var(--ui-surface); }
+.cs-idea:focus-within { border-color: var(--ui-accent); box-shadow: 0 0 0 3px var(--ui-accent-soft); }
+.cs .cs-idea textarea { display: block; width: 100%; min-height: 84px; padding: 12px 14px 6px; border: 0; background: none; font-size: 15px; line-height: 1.7; resize: none; outline: none; }
+.cs-idea textarea::placeholder { color: var(--ui-ink-3); }
+
+/* ── The line of agents ── */
+.cs-line { position: relative; }
+.cs-step { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
+.cs-step:not(:last-child)::before { content: ''; position: absolute; top: 44px; bottom: 4px; inset-inline-start: 19px; width: 2px; border-radius: 2px; background: var(--ui-line-strong); }
+.cs-step.is-done:not(:last-child)::before { background: var(--ui-ok); }
+.cs-step__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ui-surface-2); color: var(--ui-ink-3); box-shadow: inset 0 0 0 1px var(--ui-line); }
+.cs-step__icon svg { width: 19px; height: 19px; }
+.cs-step.is-done .cs-step__icon { background: color-mix(in srgb, var(--ui-ok) 14%, transparent); color: var(--cs-good); box-shadow: none; }
+.cs-step.is-work .cs-step__icon, .cs-step.is-you .cs-step__icon { background: var(--ui-accent); color: var(--cs-on); box-shadow: none; }
+.cs-step.is-fail .cs-step__icon { background: color-mix(in srgb, var(--ui-danger) 14%, transparent); color: var(--cs-bad); box-shadow: none; }
+.cs-step.is-wait .cs-step__name { color: var(--ui-ink-3); }
+
+.cs-drop { display: grid; justify-items: center; gap: 4px; width: 100%; padding: 20px; border: 1.5px dashed var(--ui-line-strong); border-radius: 14px; text-align: center; }
+.cs-drop:hover, .cs-drop.is-over { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+
 .cs-card { background: var(--cs-card); border: 1px solid var(--cs-line); border-radius: 16px; }
-.cs-input { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--cs-line); background: var(--cs-card); color: var(--cs-ink); padding: 9px 12px; font-size: 16px; line-height: 1.7; }
+.cs-input { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--ui-line-strong); background: var(--cs-card); color: var(--cs-ink); padding: 9px 12px; font-size: 15px; line-height: 1.7; }
 .cs-input::placeholder { color: var(--cs-soft); opacity: 0.85; }
 .cs-input:disabled { opacity: 0.65; }
+.cs-input option { background: var(--ui-surface); color: var(--ui-ink); }
 textarea.cs-input { line-height: 1.9; resize: vertical; }
-.cs :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--cs-olive); outline-offset: 2px; }
+.cs :is(button, a, input, select, summary, textarea.cs-input, [tabindex]):focus-visible { outline: 2px solid var(--cs-olive); outline-offset: 2px; }
+.cs button:not(:disabled), .cs summary { cursor: pointer; }
 .cs .cs-ayah { font-family: 'Amiri Quran', 'Scheherazade New', 'Amiri', serif !important; font-size: 1.45rem; line-height: 2.5; font-weight: 400; }
 .cs-scroll { scrollbar-width: none; }
 .cs-scroll::-webkit-scrollbar { display: none; }
@@ -37,3 +83,13 @@ textarea.cs-input { line-height: 1.9; resize: vertical; }
 .cs input[type='checkbox'] { accent-color: var(--cs-olive); width: 20px; height: 20px; flex: none; }
 /* The dialog is drawn outside the page, so it carries the class itself. */
 .cs.cs-dialog { background: var(--cs-card); border-color: var(--cs-line); }
+
+@media (max-width: 1023px) {
+	.cs-shell { height: 100%; margin: 0; border: 0; border-radius: 0; }
+	.cs-side { width: 100%; border-inline-end: 0; }
+	.cs-shell.has-main .cs-side { display: none; }
+	.cs-shell:not(.has-main) .cs-main { display: none; }
+	.cs-input { font-size: 16px; }
+	.cs .cs-idea textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .cs-dot.is-work { animation: none; } }

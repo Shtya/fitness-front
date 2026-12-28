@@ -9,7 +9,7 @@ import MediaPicker, { LICENSE, Thumb } from '../_components/MediaPicker';
 
 const ROLE = { hook: 'البداية', body: 'كلام', ayah: 'آية', hadith: 'حديث', application: 'تطبيق' };
 
-function Player({ id, v, kind }) {
+export function Player({ id, v, kind }) {
 	const b = useBlob(`ideas/${id}/video/${kind}`, `${v.id}${v.updated_at}`);
 	const poster = useBlob(v.hasCover ? `ideas/${id}/video/cover` : null, `${v.id}${v.updated_at}`);
 	if (b.error) return <Note tone="danger">{b.error}</Note>;
