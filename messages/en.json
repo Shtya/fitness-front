@@ -7277,7 +7277,7 @@
 			"login": "Log in",
 			"example": "Names and numbers in the examples are illustrative.",
 			"nav": {
-				"video": "Video",
+				"video": "How it works",
 				"week": "Your week",
 				"app": "Your client's app",
 				"pricing": "Pricing",
@@ -7348,6 +7348,7 @@
 				"title": "Your screen, and your client's.",
 				"text": "What you change on the laptop reaches them on their phone.",
 				"close": "Close",
+				"watch": "Play the video",
 				"chaptersLabel": "Chapters",
 				"coach": {
 					"name": "The coach",

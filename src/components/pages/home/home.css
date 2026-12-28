@@ -2043,6 +2043,12 @@ html.hm-wipe::view-transition-new(root) {
 		display: none;
 	}
 }
+/* The English links are the longer ones; at this width they need the room. */
+@media (min-width: 1024px) and (max-width: 1119px) {
+	.hm[lang='en'] .hm-nav__link {
+		padding-inline: 7px;
+	}
+}
 @media (min-width: 1024px) and (max-width: 1199px) {
 	.hm-nav__link {
 		padding-inline: 11px;

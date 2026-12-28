@@ -17,6 +17,7 @@ const FILMS = [
 		still: "/film/coach.webp",
 		part: 4,
 		video: "/film/guide",
+		seconds: 443,
 		poster: "/film/poster.webp",
 		starts: [0, 12.07, 43.67, 65.4, 81.2, 134.7, 188.57, 221.33, 276.37, 325.43, 349.97, 381.97, 396.33],
 	},
@@ -26,6 +27,7 @@ const FILMS = [
 		still: "/film/client.webp",
 		part: 3.5,
 		video: "/film/tour",
+		seconds: 206,
 		poster: "/film/tour.webp",
 		starts: [0, 14.8, 45.9, 88.6, 114.8, 140.1, 172.7],
 	},
@@ -283,8 +285,14 @@ export default function Film() {
 								{/* The same press as the button beside it, for people who go for the picture. */}
 								<button type="button" className="hm-device__play" tabIndex={-1} aria-hidden="true" onClick={event => play(side, event)}>
 									<i>
-										<Play size={28} fill="currentColor" strokeWidth={0} />
+										<Play fill="currentColor" strokeWidth={0} />
 									</i>
+									<b>{t("watch")}</b>
+									<span>
+										<bdi>0:00</bdi>
+										<u />
+										<bdi>{clock(FILMS[side].seconds)}</bdi>
+									</span>
 								</button>
 							</div>
 							<div className="hm-device__base" aria-hidden="true" />
