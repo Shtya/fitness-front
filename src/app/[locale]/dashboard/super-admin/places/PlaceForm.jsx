@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { COLORS, ICONS, MODES } from './place-icons';
 
@@ -6,11 +6,14 @@ let rideKey = 0;
 const keyed = ride => ({ ...ride, key: (rideKey += 1) });
 
 /** Adding and editing. The pin lives on the map, so `draft` (point, type, colour) belongs to the page. */
-export default function PlaceForm({ draft, onDraft, onSave, onCancel, busy, t }) {
+export default function PlaceForm({ draft, onDraft, onSave, onCancel, onTouched, busy, t }) {
 	const [name, setName] = useState(draft.name || '');
 	const [notes, setNotes] = useState(draft.notes || '');
 	const [rides, setRides] = useState(() => (draft.rides || []).map(keyed));
 	const setRide = (key, change) => setRides(list => list.map(r => (r.key === key ? { ...r, ...change } : r)));
+
+	const touched = name !== (draft.name || '') || notes !== (draft.notes || '') || rides.length !== (draft.rides || []).length;
+	useEffect(() => onTouched(touched), [touched, onTouched]);
 
 	const submit = event => {
 		event.preventDefault();

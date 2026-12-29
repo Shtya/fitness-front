@@ -141,10 +141,11 @@ export function moved(ids, id, step) {
 /** Close enough to call it arrived; a weak GPS fix gets more room, up to 120 m. */
 export const hasArrived = (meters, accuracy = 0) => meters <= Math.min(120, Math.max(60, accuracy));
 
-export const directionsUrl = place => `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}&travelmode=transit`;
+/** Buses, metro and walking in Google Maps, from one point to another. */
+export const transitUrl = (from, to) => `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}&travelmode=transit`;
 
-/** The same spot in Google's satellite view, which is sharper than the free pictures here. */
-export const googleSatellite = place => `https://www.google.com/maps/@?api=1&map_action=map&center=${place.lat},${place.lng}&zoom=20&basemap=satellite`;
+/** Google's own satellite page, framed: the sharpest pictures there are without a paid key. */
+export const closeUpUrl = (point, locale) => `https://maps.google.com/maps?q=${point.lat},${point.lng}&t=k&z=20&hl=${locale}&output=embed`;
 
 async function getJson(url, wait = 15000) {
 	const response = await fetch(url, { signal: AbortSignal.timeout(wait), referrerPolicy: 'strict-origin-when-cross-origin' });
@@ -152,7 +153,7 @@ async function getJson(url, wait = 15000) {
 	return response.json();
 }
 
-const KIND = { bus_station: 'station', station: 'station', stop: 'station', halt: 'station', platform: 'station', restaurant: 'food', cafe: 'food', fast_food: 'food', fitness_centre: 'gym', sports_centre: 'gym' };
+const KIND = { bus_station: 'stand', hospital: 'hospital', clinic: 'hospital', pharmacy: 'pharmacy', place_of_worship: 'mosque', school: 'school', university: 'school', college: 'school', bank: 'bank', atm: 'bank', fuel: 'fuel', parking: 'parking', company: 'company', station: 'station', stop: 'station', halt: 'station', platform: 'station', restaurant: 'food', cafe: 'cafe', fast_food: 'food', fitness_centre: 'gym', sports_centre: 'gym' };
 const AREA = /^(city|town|village|suburb|district|neighbourhood|quarter|locality|hamlet|state|county)$/;
 const AROUND = 2.5; // degrees: about 270 km each way
 
@@ -177,7 +178,7 @@ export async function suggest(text, view) {
 	const bbox = [view.lng - AROUND, view.lat - AROUND, view.lng + AROUND, view.lat + AROUND].map(n => n.toFixed(2)).join(',');
 	const near = await photon(text, view, { bbox });
 	const far = near.length < 5 ? await photon(text, view, { limit: '6' }).catch(() => []) : [];
-	const rank = ({ properties: p }) => (AREA.test(p.osm_value) || AREA.test(p.type) || KIND[p.osm_value] === 'station' ? 0 : 1);
+	const rank = ({ properties: p }) => (AREA.test(p.osm_value) || AREA.test(p.type) || /^(station|stand)$/.test(KIND[p.osm_value]) ? 0 : 1);
 	const away = ({ geometry: { coordinates: [lng, lat] } }) => metersBetween(view, { lat, lng });
 	const other = item => (item.properties.name === text.trim() && away(item) < 80000 ? 0 : 1);
 	const items = [];
@@ -190,6 +191,19 @@ export async function suggest(text, view) {
 		items.push({ id: `${p.osm_type}${p.osm_id}`, name, address, lat, lng, icon: KIND[p.osm_value] || (p.osm_key === 'shop' ? 'shop' : 'pin') });
 	}
 	return items.slice(0, 10);
+}
+
+/** What can be asked for around him, by the type each one is saved as. */
+export const NEARBY = { pharmacy: 'amenity:pharmacy', hospital: 'amenity:hospital', stand: 'amenity:bus_station', fuel: 'amenity:fuel', bank: 'amenity:atm', mosque: 'amenity:place_of_worship', shop: 'shop:supermarket', food: 'amenity:restaurant', cafe: 'amenity:cafe', parking: 'amenity:parking', gym: 'leisure:fitness_centre' };
+
+/** The nearest of one type, closest first. The point is sent rounded to about 100 metres. */
+export async function nearby(type, point, label) {
+	const query = new URLSearchParams({ lat: point.lat.toFixed(3), lon: point.lng.toFixed(3), radius: '6', limit: '25', lang: 'default', osm_tag: NEARBY[type] });
+	const { features } = await getJson(`https://photon.komoot.io/reverse?${query}`, 9000);
+	return features
+		.map(({ geometry: { coordinates: [lng, lat] }, properties: p }) => ({ id: `${p.osm_type}${p.osm_id}`, name: p.name || label, address: [...new Set([p.street, p.district || p.locality, p.city])].filter(Boolean).slice(0, 2).join('، '), lat, lng, icon: type }))
+		.sort((a, b) => metersBetween(point, a) - metersBetween(point, b))
+		.slice(0, 12);
 }
 
 /** The search behind Enter. The second service allows whole searches only, never one per letter typed. */

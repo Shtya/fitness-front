@@ -6,8 +6,12 @@
 .head-tuck.is-tucked .head-tuck__room { grid-template-rows: 0fr; }
 .head-tuck.is-tucked .head-tuck__bar { transform: translateY(-110%); visibility: hidden; transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.38s; }
 
-.head-tuck__tab { position: absolute; top: 100%; left: 50%; display: grid; place-items: center; width: 76px; height: 24px; padding-top: env(safe-area-inset-top, 0px); box-sizing: content-box; border-radius: 0 0 14px 14px; background: var(--ui-surface, #fff); box-shadow: 0 4px 14px rgb(15 23 42 / 0.2); color: var(--color-primary-600); transform: translate(-50%, -140%); visibility: hidden; transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.3s; }
-.head-tuck__tab::after { content: ''; position: absolute; inset: 0 -14px -14px; }
+/* What is left of the bar: a thin edge along the top that sinks into a tab and rises out of it again, in one curve. */
+.head-tuck::after { content: ''; position: absolute; top: 100%; inset-inline: 0; height: 4px; background: var(--ui-surface, #fff); transform: scaleY(0); transform-origin: top; transition: transform 0.3s; }
+.head-tuck.is-tucked::after { transform: none; }
+.head-tuck__tab { position: absolute; z-index: 1; top: 100%; left: 50%; display: grid; place-items: center; width: 168px; height: 28px; padding: env(safe-area-inset-top, 0px) 0 2px; box-sizing: content-box; color: var(--color-primary-600); filter: drop-shadow(0 3px 4px rgb(15 23 42 / 0.14)); transform: translate(-50%, -140%); visibility: hidden; transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.3s; }
+.head-tuck__tab::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--ui-surface, #fff); --curve: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 168 30' preserveAspectRatio='none'%3E%3Cpath d='M0 0V4C34 4 40 30 70 30H98C128 30 134 4 168 4V0Z'/%3E%3C/svg%3E"); -webkit-mask: var(--curve) 0 0 / 100% 100% no-repeat; mask: var(--curve) 0 0 / 100% 100% no-repeat; }
+.head-tuck__tab::after { content: ''; position: absolute; inset: 0 30px -14px; }
 .head-tuck__tab svg { width: 18px; height: 18px; }
 .head-tuck__tab:focus-visible { outline: 2px solid var(--ui-accent, #2563eb); outline-offset: 2px; }
 .head-tuck.is-tucked .head-tuck__tab { transform: translate(-50%, 0); visibility: visible; transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1) 0.18s, visibility 0s; }

@@ -1,52 +1,66 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import { Layers, LoaderCircle, LocateFixed, Minus, Plus } from 'lucide-react';
+import { LngLatBounds, Map as GlMap, Marker, setWorkerUrl } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { Compass, Layers, LoaderCircle, LocateFixed, Minus, Plus, ScanEye, TramFront } from 'lucide-react';
 import { ICONS } from './place-icons';
+import { dress, line as path, metroLines, metroStops, pour, ring, set } from './map-layers';
+import { LOOKS, styleFor } from './map-styles';
 import { labelSpots, sizeText } from './places-lib';
-import smoothZoom from './smooth-zoom';
 
-const CAIRO = [30.0444, 31.2357];
-/** How much of the map's bottom the phone's sheet and bar cover. On a computer the panel is beside the map. */
-function covered(m) {
-	const side = m.getContainer().closest('.pl').querySelector('.pl-side');
-	if (getComputedStyle(side).position !== 'absolute') return 0;
-	return 70 + (side.closest('.is-closed') ? 0 : side.offsetHeight);
-}
-/** Keeps pins out from under the search and the buttons. */
-const padOf = m => ({ paddingTopLeft: [m.getSize().x < 600 ? 62 : 74, covered(m) ? 96 : 150], paddingBottomRight: [m.getSize().x < 600 ? 44 : 74, covered(m) + (covered(m) ? 30 : 60)] });
+setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString());
+
+const CAIRO = [31.2357, 30.0444];
+const at = p => [p.lng, p.lat];
+const swap = points => points.map(([lat, lng]) => [lng, lat]);
+const boundsOf = points => points.reduce((box, p) => box.extend(p), new LngLatBounds());
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Glides to a point and leaves it in the middle of what can be seen. */
-function glide(m, { lat, lng }, zoom) {
-	const centre = m.unproject(m.project([lat, lng], zoom).add([0, covered(m) / 2]), zoom);
-	if (calm()) m.setView(centre, zoom, { animate: false });
-	else if (Math.abs(zoom - m.getZoom()) < 0.01 && m.getBounds().contains(centre)) m.panTo(centre, { duration: 0.6, easeLinearity: 0.2 });
-	else m.flyTo(centre, zoom, { duration: 1.1 });
+const isDark = () => document.documentElement.classList.contains('dark') || document.documentElement.dataset.themeMode === 'dark';
+
+/** How much of the map's bottom the phone's sheet, bar or directions card cover. On a computer they are beside it or above. */
+function covered(m) {
+	const page = m.getContainer().closest('.pl');
+	const side = page.querySelector('.pl-side');
+	if (getComputedStyle(side).position !== 'absolute') return 0;
+	const card = page.querySelector('.pl-way');
+	if (card) return card.offsetHeight + 16;
+	return 70 + (page.matches('.is-closed') ? 0 : side.offsetHeight);
 }
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
-const BY_ESRI = 'Tiles &copy; <a href="https://www.esri.com" target="_blank" rel="noreferrer">Esri</a> and contributors';
-const BY_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
-const MAX_ZOOM = 21; // past the last real picture the tiles are enlarged
-const esri = (layer, native, more) => [`${ESRI}/${layer}/MapServer/tile/{z}/{y}/{x}`, { maxNativeZoom: native, attribution: BY_ESRI, ...more }];
-/* Zoom 18 exists everywhere; 19 only in places, and the server is asked to leave gaps empty so 18 shows through. */
-const PHOTO = [esri('World_Imagery', 18), [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false`, { minZoom: 19, maxNativeZoom: 19 }]];
-/* Esri's clearest pictures, mostly over cities; sometimes older than the normal ones. */
-const CLEAREST = ['https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { minZoom: 14, maxNativeZoom: 19 }];
-const NAMES = [esri('Reference/World_Transportation', 18), esri('Reference/World_Boundaries_and_Places', 18)];
-const STYLES = {
-	streets: [['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, attribution: BY_OSM }]],
-	detail: [esri('World_Street_Map', 18)],
-	sharp: [...PHOTO, CLEAREST],
-	satellite: PHOTO,
-	hybrid: [...PHOTO, ...NAMES],
-	terrain: [['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxNativeZoom: 17, attribution: `${BY_OSM}, <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a>` }]],
-};
+/** Keeps pins out from under the search and the buttons, and never asks for more room than there is. */
+function padOf(m) {
+	const { clientWidth: w, clientHeight: h } = m.getContainer();
+	const low = covered(m);
+	const side = w < 600 ? 58 : 76;
+	const top = Math.min(low ? 100 : 150, h * 0.25);
+	return { top, bottom: Math.min(low + 34, h - top - 60), left: side, right: side };
+}
+/** Glides to a point and leaves it in the middle of what can be seen. */
+function glide(m, point, zoom, more) {
+	const options = { center: at(point), zoom, offset: [0, -covered(m) / 2], ...more };
+	const near = Math.abs(zoom - m.getZoom()) < 2 && m.getBounds().contains(at(point));
+	m[near || more ? 'easeTo' : 'flyTo']({ ...options, duration: calm() ? 0 : near || more ? 800 : 1300 });
+}
+
+/** A press that did not move: dragging the map by a pin is not a tap on it. */
+function onTap(box, work) {
+	let from = null;
+	box.addEventListener('pointerdown', event => {
+		from = [event.clientX, event.clientY];
+	});
+	box.addEventListener('click', event => {
+		event.stopPropagation();
+		if (!event.detail || !from || Math.hypot(event.clientX - from[0], event.clientY - from[1]) < 8) work();
+	});
+}
 
 /** Built from nodes, not an HTML string, so a place name can never become markup. */
 function pin({ glyph, color, label, badge, state = '' }) {
-	const box = document.createElement('div');
+	const box = document.createElement(label ? 'button' : 'div');
+	if (label) {
+		box.type = 'button';
+		box.title = label;
+	}
 	box.className = `pl-pin is-${color} ${state}`;
 	const head = box.appendChild(document.createElement('span'));
 	head.className = 'pl-pin__head';
@@ -58,187 +72,246 @@ function pin({ glyph, color, label, badge, state = '' }) {
 		name.dir = 'auto';
 		name.textContent = label;
 	}
-	return L.divIcon({ html: box, className: '', iconSize: [34, 42], iconAnchor: [17, 42] });
+	return box;
 }
 
-function lineLabel(text, ends, action, onDrop) {
+function lineLabel(text, action, onDrop) {
 	const box = document.createElement('div');
 	box.className = 'pl-size';
-	const words = box.appendChild(document.createElement('span'));
-	words.textContent = text;
-	words.appendChild(document.createElement('small')).textContent = ends;
+	box.appendChild(document.createElement('span')).textContent = text;
 	const drop = box.appendChild(document.createElement('button'));
 	drop.type = 'button';
 	drop.title = action;
-	drop.setAttribute('aria-label', `${action}: ${text}`);
+	drop.setAttribute('aria-label', action);
 	drop.textContent = '×';
-	L.DomEvent.disableClickPropagation(box);
-	L.DomEvent.on(drop, 'click', onDrop);
-	return L.divIcon({ html: box, className: '', iconSize: [0, 0] });
+	box.addEventListener('click', event => event.stopPropagation());
+	drop.addEventListener('click', onDrop);
+	return box;
 }
 
-export default function PlacesMap({ showAll, viewRef, status, onLocate, fromId, lines, onDropLine, look, onLook, plan, places, stops, openId, targetId, draft, me, line, follow, focus, onFollow, onPick, onOpen, t }) {
+export default function PlacesMap({ shut, showAll, viewRef, status, onLocate, fromId, lines, onDropLine, look, onLook, metro, onMetro, onStation, onCloseUp, way, spot, plan, places, stops, openId, targetId, draft, me, line, follow, focus, onFollow, onPick, onOpen, locale, t }) {
 	const boxRef = useRef(null);
 	const glyphs = useRef(null);
 	const map = useRef(null);
-	const layers = useRef({});
+	const keep = useRef({ data: {}, pins: [], labels: [] });
 	const on = useRef({});
-	const zoom = useRef(null);
 	const looks = useRef(null);
 	const [choosing, setChoosing] = useState(false);
-	on.current = { onFollow, onPick, onOpen, onDropLine };
+	const [turned, setTurned] = useState(0);
+	const [dark, setDark] = useState(isDark);
+	const [broken, setBroken] = useState(false);
+	on.current = { onFollow, onPick, onOpen, onDropLine, onStation };
+
+	const lay = (id, data) => {
+		keep.current.data[id] = data;
+		map.current?.getSource(`my-${id}`)?.setData(data || set([]));
+	};
 
 	useEffect(() => {
-		const m = L.map(boxRef.current, { zoomControl: false, center: CAIRO, zoom: 11, minZoom: 3, maxZoom: MAX_ZOOM, zoomSnap: 0, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false });
-		zoom.current = smoothZoom(m);
-		m.attributionControl.setPrefix(false);
-		m.on('click', event => on.current.onPick({ lat: event.latlng.lat, lng: event.latlng.wrap().lng }));
-		m.on('dragstart', () => on.current.onFollow(false));
-		layers.current = { tiles: L.layerGroup().addTo(m), places: L.layerGroup().addTo(m), plan: L.layerGroup().addTo(m), lines: L.layerGroup().addTo(m), road: L.layerGroup().addTo(m), me: L.layerGroup().addTo(m), draft: null };
+		let m;
+		try {
+			m = new GlMap({ container: boxRef.current, center: CAIRO, zoom: 10, minZoom: 2, maxZoom: 20.5, maxPitch: 65, attributionControl: { compact: true }, style: { version: 8, sources: {}, layers: [] }, fadeDuration: 150 });
+		} catch {
+			setBroken(true); // no WebGL here
+			return undefined;
+		}
+		const k = keep.current;
 		map.current = m;
-		viewRef.current = () => ({ ...m.getCenter().wrap(), zoom: m.getZoom() });
+		m.on('error', () => {}); // a missing tile is not worth a console line each
+		m.on('style.load', () => pour(m, k.data));
+		m.on('click', event => {
+			const { x, y } = event.point;
+			const stop = m.getLayer('my-stops') && m.queryRenderedFeatures([[x - 9, y - 9], [x + 9, y + 9]], { layers: ['my-stops'] })[0];
+			if (stop) on.current.onStation(stop.properties.id);
+			else on.current.onPick({ lat: event.lngLat.lat, lng: event.lngLat.wrap().lng });
+		});
+		// Two fingers zoom and turn; only one finger, or the mouse, takes the map away from him.
+		m.on('dragstart', event => (event.originalEvent?.touches?.length || 0) < 2 && on.current.onFollow(false));
+		m.on('rotate', () => setTurned(Math.round(m.getBearing())));
+		m.on('pitch', () => setTurned(prev => prev || (m.getPitch() > 1 ? 0.1 : 0)));
+		const far = () => boxRef.current?.classList.toggle('is-far', m.getZoom() < 9.5);
+		m.on('zoom', far);
+		viewRef.current = () => {
+			const { clientWidth: w, clientHeight: h } = m.getContainer();
+			const { lat, lng } = m.unproject([w / 2, (h - covered(m)) / 2]).wrap();
+			return { lat, lng, zoom: m.getZoom() + 1 };
+		};
 		/* Until he moves the map himself, every place stays in view while the page settles into its size. */
-		const fitAll = smooth => {
-			const { all, touched } = layers.current;
-			if (all?.length && !touched) m[smooth === true && !calm() ? 'flyToBounds' : 'fitBounds'](L.latLngBounds(all), { ...padOf(m), maxZoom: 15, animate: false, ...(smooth === true && !calm() ? { animate: true, duration: 0.9 } : null) });
+		k.fitAll = smooth => {
+			if (k.all?.length && !k.touched) m.fitBounds(boundsOf(k.all), { padding: padOf(m), maxZoom: 14, duration: smooth === true && !calm() ? 900 : 0 });
 		};
-		layers.current.fitAll = fitAll;
 		const touch = () => {
-			layers.current.touched = true;
+			k.touched = true;
 		};
-		for (const event of ['pointerdown', 'wheel', 'keydown']) boxRef.current.parentElement.addEventListener(event, touch, { passive: true });
+		const box = boxRef.current.parentElement;
+		for (const event of ['pointerdown', 'wheel', 'keydown']) box.addEventListener(event, touch, { passive: true });
+		const fingers = event => {
+			k.fingers = event.touches.length;
+		};
+		for (const event of ['touchstart', 'touchend', 'touchcancel']) box.addEventListener(event, fingers, { passive: true });
+		/* The credits are read first, then fold into their (i). */
+		const fold = setTimeout(() => boxRef.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 5000);
 		let settle = 0;
 		const resize = new ResizeObserver(() => {
-			m.invalidateSize({ pan: false });
+			m.resize();
 			clearTimeout(settle);
-			settle = setTimeout(fitAll, 90); // once, when the header or the panel has stopped moving
+			settle = setTimeout(k.fitAll, 90); // once, when the header or the panel has stopped moving
 		});
 		resize.observe(boxRef.current);
+		const theme = new MutationObserver(() => setDark(isDark()));
+		theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme-mode'] });
 		return () => {
 			resize.disconnect();
+			theme.disconnect();
 			clearTimeout(settle);
-			zoom.current.off();
+			clearTimeout(fold);
+			for (const event of ['pointerdown', 'wheel', 'keydown']) box.removeEventListener(event, touch);
+			for (const event of ['touchstart', 'touchend', 'touchcancel']) box.removeEventListener(event, fingers);
 			m.remove();
 			map.current = null;
+			keep.current = { data: k.data, pins: [], labels: [] };
 		};
-	}, []);
+	}, [viewRef]);
 
 	useEffect(() => {
-		const group = layers.current.tiles;
-		group.clearLayers();
-		for (const [url, options] of STYLES[look] || STYLES.streets) L.tileLayer(url, { maxZoom: MAX_ZOOM, updateWhenIdle: false, keepBuffer: 3, referrerPolicy: 'strict-origin-when-cross-origin', ...options }).addTo(group);
-	}, [look]);
+		let gone = false;
+		styleFor(look, dark, locale).then(style => {
+			if (!gone && map.current) map.current.setStyle(dress(style, keep.current.data), { diff: false });
+		});
+		return () => {
+			gone = true;
+		};
+	}, [look, dark, locale]);
 
 	useEffect(() => {
-		const group = layers.current.plan;
-		group.clearLayers();
-		if (plan) L.polyline(plan.line, { className: `pl-plan${plan.straight ? ' is-straight' : ''}`, interactive: false }).addTo(group).bringToBack();
-	}, [plan]);
+		lay('metro', metro ? metroLines() : null);
+		lay('stops', metro ? metroStops(locale) : null);
+	}, [metro, locale]);
+	useEffect(() => lay('plan', plan && set([path(swap(plan.line), { straight: Boolean(plan.straight) })])), [plan]);
+	useEffect(() => lay('road', line && set([path(swap(line.points), { straight: Boolean(line.straight) })])), [line]);
+	useEffect(() => lay('ring', me?.accuracy ? set([ring(me)]) : null), [me]);
+	useEffect(() => lay('way', way && set(way.parts.map(p => path(p.points, { color: p.color, straight: Boolean(p.straight) })))), [way]);
+
+	const show = points => map.current?.fitBounds(boundsOf(points), { padding: padOf(map.current), maxZoom: 15, bearing: 0, pitch: 0, duration: calm() ? 0 : 900 });
+
+	/* Directions asked for: the whole way first. After the card has its height, so nothing hides under it. */
+	const wayKey = way?.key;
+	useEffect(() => {
+		if (!wayKey || spot) return undefined;
+		const wait = setTimeout(() => {
+			keep.current.touched = true;
+			show(way.parts.flatMap(p => p.points));
+		}, 60);
+		return () => clearTimeout(wait);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- once per way
+	}, [wayKey]);
 
 	/* A changed trip is shown whole, but not on the first load and never while following him. */
 	const planKey = plan?.key;
 	const firstPlan = useRef(true);
 	useEffect(() => {
 		if (!planKey) return;
-		if (!firstPlan.current && !follow && !draft) map.current.fitBounds(L.latLngBounds(plan.line), { ...padOf(map.current), maxZoom: 16 });
+		if (!firstPlan.current && !follow && !draft) show(swap(plan.line));
 		firstPlan.current = false;
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- once per trip
 	}, [planKey]);
 
 	useEffect(() => {
-		const group = layers.current.places;
-		group.clearLayers();
+		const m = map.current;
+		if (!m) return;
+		const k = keep.current;
+		k.pins.forEach(marker => marker.remove());
+		k.pins = [];
 		for (const place of places) {
 			if (draft?.id === place.id) continue;
 			const stop = stops.findIndex(p => p.id === place.id);
 			const state = [place.id === fromId && 'is-from', place.favorite && 'is-favorite', place.doneAt && 'is-done', place.id === targetId && 'is-target', place.id === openId && 'is-open'].filter(Boolean).join(' ');
-			L.marker([place.lat, place.lng], {
-				icon: pin({ glyph: glyphs.current.querySelector(`[data-icon="${place.icon}"] svg`), color: place.color, label: place.name, badge: stop >= 0 ? String(stop + 1) : '', state }),
-				title: place.name,
-				alt: place.name,
-				zIndexOffset: place.id === openId || place.id === targetId ? 500 : place.favorite ? 250 : 0,
-			}).on('click', () => on.current.onOpen(place.id)).addTo(group);
+			const box = pin({ glyph: glyphs.current.querySelector(`[data-icon="${ICONS[place.icon] ? place.icon : 'pin'}"] svg`), color: place.color, label: place.name, badge: stop >= 0 ? String(stop + 1) : '', state });
+			box.style.zIndex = place.id === openId || place.id === targetId ? 3 : place.favorite ? 2 : 1;
+			onTap(box, () => on.current.onOpen(place.id));
+			k.pins.push(new Marker({ element: box, anchor: 'bottom' }).setLngLat(at(place)).addTo(m));
 		}
-		const first = !layers.current.all?.length;
-		layers.current.all = places.map(p => [p.lat, p.lng]);
-		if (first) layers.current.fitAll();
+		const first = !k.all?.length;
+		k.all = places.map(at);
+		if (first) k.fitAll();
 	}, [places, stops, openId, targetId, fromId, draft?.id]);
 
-	/* Straight lines keep several distances readable; the number on them is the road. Labels are placed again at each zoom. */
+	/* Straight lines keep several distances readable; the number on them is the road. Labels are placed again when the view changes shape. */
 	useEffect(() => {
-		const group = layers.current.lines;
 		const m = map.current;
+		if (!m) return undefined;
+		const k = keep.current;
+		lay('joins', lines.length ? set(lines.map(({ a, b }) => path([at(a), at(b)]))) : null);
+		const clear = () => {
+			k.labels.forEach(marker => marker.remove());
+			k.labels = [];
+		};
 		const draw = () => {
-			group.clearLayers();
-			const spot = p => m.latLngToLayerPoint([p.lat, p.lng]);
-			const pins = places.map(p => ({ x: spot(p).x, y: spot(p).y - 10, hx: 40, hy: 32 }));
-			const spots = labelSpots(lines.map(({ a, b }) => ({ a: spot(a), b: spot(b) })), pins);
-			lines.forEach((line, i) => {
-				L.polyline([[line.a.lat, line.a.lng], [line.b.lat, line.b.lng]], { className: 'pl-join', interactive: false }).addTo(group);
-				const icon = lineLabel(line.size ? sizeText(line.size, t) : '…', t.lineTo(line.a.name, line.b.name), `${t.dropLine} ${t.lineTo(line.a.name, line.b.name)}`, () => on.current.onDropLine(line.id));
-				L.marker(m.layerPointToLatLng([spots[i].x, spots[i].y]), { icon, keyboard: false, zIndexOffset: 700 }).addTo(group);
+			clear();
+			if (!lines.length) return;
+			const pins = places.map(p => ({ ...m.project(at(p)), hx: 30, hy: 24 })).map(p => ({ ...p, y: p.y - 10 }));
+			const spots = labelSpots(lines.map(({ a, b }) => ({ a: m.project(at(a)), b: m.project(at(b)) })), pins, { x: 58, y: 12 });
+			lines.forEach((item, i) => {
+				const box = lineLabel(item.size ? sizeText(item.size, t) : '…', `${t.dropLine}: ${t.lineTo(item.a.name, item.b.name)}`, () => on.current.onDropLine(item.id));
+				k.labels.push(new Marker({ element: box }).setLngLat(m.unproject([spots[i].x, spots[i].y])).addTo(m));
 			});
 		};
 		draw();
-		m.on('zoomend', draw);
-		return () => m.off('zoomend', draw);
+		const events = ['zoomend', 'rotateend', 'pitchend', 'resize'];
+		for (const event of events) m.on(event, draw);
+		return () => {
+			for (const event of events) m.off(event, draw);
+			clear();
+		};
 	}, [lines, places, t]);
 
 	useEffect(() => {
-		const keep = layers.current;
-		if (!draft) {
-			keep.draft?.remove();
-			keep.draft = null;
-			return;
-		}
-		const icon = pin({ glyph: glyphs.current.querySelector(`[data-icon="${draft.icon || 'pin'}"] svg`), color: draft.color || 'blue', state: 'is-draft' });
-		if (keep.draft) keep.draft.setLatLng([draft.lat, draft.lng]).setIcon(icon);
-		else {
-			keep.draft = L.marker([draft.lat, draft.lng], { icon, draggable: true, autoPan: true, zIndexOffset: 1000 }).addTo(map.current);
-			keep.draft.on('dragend', event => {
-				const { lat, lng } = event.target.getLatLng();
-				on.current.onPick({ lat, lng });
-			});
-		}
+		const k = keep.current;
+		k.draft?.remove();
+		k.draft = null;
+		if (!draft || !map.current) return;
+		const box = pin({ glyph: glyphs.current.querySelector(`[data-icon="${draft.icon || 'pin'}"] svg`), color: draft.color || 'blue', state: 'is-draft' });
+		box.style.zIndex = 5;
+		box.addEventListener('click', event => event.stopPropagation());
+		k.draft = new Marker({ element: box, anchor: 'bottom', draggable: true }).setLngLat(at(draft)).addTo(map.current);
+		k.draft.on('dragend', () => {
+			const { lat, lng } = k.draft.getLngLat();
+			on.current.onPick({ lat, lng, dragged: true });
+		});
 	}, [draft]);
-
-	useEffect(() => {
-		const group = layers.current.road;
-		group.clearLayers();
-		if (!line) return;
-		L.polyline(line.points, { className: `pl-road${line.straight ? ' is-straight' : ''}`, interactive: false }).addTo(group);
-	}, [line]);
 
 	/* A new destination: step back once to show the whole way there. */
 	const roadTo = line?.to;
 	useEffect(() => {
-		if (roadTo && !follow && !draft) map.current.fitBounds(L.latLngBounds(line.points), { ...padOf(map.current), maxZoom: 16 });
+		if (roadTo && !follow && !draft && !way) show(swap(line.points));
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- once per destination, not on every refresh of the road
 	}, [roadTo]);
 
+	const here = spot?.here || me;
 	useEffect(() => {
-		const keep = layers.current;
-		if (!me) {
-			keep.me.clearLayers();
-			keep.dot = null;
+		const k = keep.current;
+		if (!here || !map.current) {
+			k.dot?.remove();
+			k.dot = null;
 			return;
 		}
-		const at = [me.lat, me.lng];
-		if (keep.dot) {
-			keep.dot.setLatLng(at);
-			keep.ring.setLatLng(at).setRadius(me.accuracy);
-		} else {
-			keep.ring = L.circle(at, { radius: me.accuracy, className: 'pl-ring', interactive: false }).addTo(keep.me);
-			keep.dot = L.marker(at, { icon: L.divIcon({ html: '<i></i>', className: 'pl-me', iconSize: [22, 22] }), interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(keep.me);
+		if (!k.dot) {
+			const box = document.createElement('div');
+			box.className = 'pl-me';
+			box.appendChild(document.createElement('i'));
+			box.style.zIndex = 4;
+			k.dot = new Marker({ element: box, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(at(here)).addTo(map.current);
 		}
-	}, [me]);
+		k.dot.setLngLat(at(here)).setRotation(spot?.heading || 0);
+		k.dot.getElement().classList.toggle('is-going', Boolean(spot));
+	}, [here, spot]);
 
 	useEffect(() => {
 		if (!showAll) return undefined;
 		// After the panel has folded away, so the whole map is used.
 		const wait = setTimeout(() => {
-			layers.current.touched = false;
-			layers.current.fitAll(true);
+			keep.current.touched = false;
+			keep.current.fitAll?.(true);
 		}, 120);
 		return () => clearTimeout(wait);
 	}, [showAll]);
@@ -247,54 +320,80 @@ export default function PlacesMap({ showAll, viewRef, status, onLocate, fromId, 
 	const lng = me?.lng;
 	const followed = useRef(false);
 	useEffect(() => {
-		if (!follow || lat === undefined) {
+		const m = map.current;
+		if (!follow || lat === undefined || !m) {
 			followed.current = false;
 			return;
 		}
-		layers.current.touched = true;
-		const m = map.current;
+		if (keep.current.fingers) return; // his fingers are on it
+		keep.current.touched = true;
+		if (spot) {
+			// On the road: the way ahead points up, and he sits low on the screen to see more of it.
+			const room = m.getContainer().clientHeight - covered(m);
+			const turn = ((spot.heading - m.getBearing() + 540) % 360) - 180;
+			glide(m, spot.here, followed.current === 'way' ? m.getZoom() : 16.8, { bearing: m.getBearing() + turn, pitch: 50, offset: [0, room * 0.22 - covered(m) / 2] });
+			followed.current = 'way';
+			return;
+		}
+		if (way) return;
 		// Comes closer once; after that the zoom is his, and the map only keeps up with him.
-		glide(m, { lat, lng }, followed.current ? m.getZoom() : Math.max(m.getZoom(), 15));
+		glide(m, { lat, lng }, followed.current ? m.getZoom() : Math.max(m.getZoom(), 14));
 		followed.current = true;
-	}, [follow, lat, lng]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- moves with him, not with the drawing of the way
+	}, [follow, lat, lng, spot]);
+
+	/* The drive is over: back to a flat map with north up. */
+	const driving = Boolean(spot);
+	useEffect(() => {
+		if (!driving) return undefined;
+		return () => map.current?.easeTo({ bearing: 0, pitch: 0, duration: calm() ? 0 : 700 });
+	}, [driving]);
 
 	useEffect(() => {
-		if (!focus) return;
-		layers.current.touched = true;
-		const m = map.current;
-		glide(m, focus, Math.max(m.getZoom(), 16));
+		if (!focus || !map.current) return;
+		keep.current.touched = true;
+		glide(map.current, focus, Math.max(map.current.getZoom(), 15));
 	}, [focus]);
 
-	/* Closed by a touch anywhere else. Not by losing focus: an iPhone takes the focus away before the tap lands, so no choice was ever made. */
+	/* Closed by a touch anywhere else, and that touch does nothing more. Not by losing focus: an iPhone takes the focus away before the tap lands. */
 	useEffect(() => {
 		if (!choosing) return undefined;
-		const away = event => (event.key ? event.key === 'Escape' : !looks.current.contains(event.target)) && setChoosing(false);
+		const away = event => {
+			if (event.key ? event.key !== 'Escape' : looks.current.contains(event.target)) return;
+			if (!event.key) shut.current = Date.now();
+			setChoosing(false);
+		};
 		document.addEventListener('pointerdown', away, true);
 		document.addEventListener('keydown', away);
 		return () => {
 			document.removeEventListener('pointerdown', away, true);
 			document.removeEventListener('keydown', away);
 		};
-	}, [choosing]);
+	}, [choosing, shut]);
 
+	const zoom = step => map.current?.easeTo({ zoom: map.current.getZoom() + step, duration: calm() ? 0 : 450 });
 	return (
 		<div className={`pl-map is-${look}`} role="region" aria-label={t.map}>
 			<div ref={boxRef} className="pl-map__box" dir="ltr" />
-			<div className="pl-map__tools">
+			{broken ? <p className="pl-map__broken" role="alert">{t.noMap}</p> : null}
+			<div className={`pl-map__tools${choosing ? ' is-choosing' : ''}`}>
 				<div className="pl-looks" ref={looks}>
 					<button type="button" title={t.mapStyle} aria-label={t.mapStyle} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}><Layers /></button>
 					{choosing ? (
-						<div>
-							{Object.keys(STYLES).map(id => (
+						<div className="nice-scroll">
+							{LOOKS.map(id => (
 								<button key={id} type="button" aria-pressed={look === id} onClick={() => { onLook(id); setChoosing(false); }}>{t.styles[id]}</button>
 							))}
+							<button type="button" className="is-apart" onClick={() => { setChoosing(false); onCloseUp(viewRef.current()); }}><ScanEye />{t.closeUp}</button>
+							<button type="button" className="is-apart" aria-pressed={metro} onClick={() => { onMetro(!metro); setChoosing(false); }}><TramFront />{t.metroLines}</button>
 						</div>
 					) : null}
 				</div>
 				<button type="button" title={t.center} aria-label={t.center} aria-pressed={follow} aria-busy={status === 'finding'} onClick={onLocate}>{status === 'finding' ? <LoaderCircle className="animate-spin" /> : <LocateFixed />}</button>
+				{turned ? <button type="button" title={t.north} aria-label={t.north} onClick={() => { map.current.easeTo({ bearing: 0, pitch: 0, duration: calm() ? 0 : 500 }); setTurned(0); }}><Compass style={{ transform: `rotate(${-45 - turned}deg)` }} /></button> : null}
 				<span>
-					<button type="button" title={t.zoomIn} aria-label={t.zoomIn} onClick={() => zoom.current.by(1)}><Plus /></button>
-					<button type="button" title={t.zoomOut} aria-label={t.zoomOut} onClick={() => zoom.current.by(-1)}><Minus /></button>
+					<button type="button" title={t.zoomIn} aria-label={t.zoomIn} onClick={() => zoom(1)}><Plus /></button>
+					<button type="button" title={t.zoomOut} aria-label={t.zoomOut} onClick={() => zoom(-1)}><Minus /></button>
 				</span>
 			</div>
 			<div ref={glyphs} hidden>

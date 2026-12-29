@@ -4,20 +4,25 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useLocale } from 'next-intl';
 import toast from 'react-hot-toast';
-import { ChevronUp, LoaderCircle, MapPin, PanelRightClose, PanelRightOpen, Plus, Ruler, Satellite, Star, X } from 'lucide-react';
+import { ChevronUp, LoaderCircle, MapPin, PanelRightClose, PanelRightOpen, Play, Plus, Route, Ruler, ScanEye, Square, Star, X } from 'lucide-react';
 import api from '@/utils/axios';
 import { COPY } from './copy';
 import MapSearch from './MapSearch';
 import PlaceForm from './PlaceForm';
 import { NextStop, PlaceRow, TripRows } from './PlaceRows';
-import { distanceText, durationText, googleSatellite, linkIn, metersBetween, moved, nameIn, parsePoint, plusCodeIn, plusCodePoint, roadThrough, searchMap, sizeText, tripOf } from './places-lib';
+import WayCard, { TurnBanner } from './WayCard';
+import { LOOKS } from './map-styles';
+import { metroBetween, rideTrack, STATIONS, stationName } from './metro';
+import { closeUpUrl, distanceText, durationText, linkIn, metersBetween, moved, nameIn, parsePoint, plusCodeIn, plusCodePoint, roadThrough, searchMap, sizeText, tripOf } from './places-lib';
 import useLines from './use-lines';
 import usePlan from './use-plan';
 import useStored from './use-stored';
 import useTracking from './use-tracking';
+import useWay from './use-way';
+import { restOf } from './way';
 import './places.css';
 
-// Leaflet needs a window, so the map never renders on the server.
+// The map needs a window, so the map never renders on the server.
 const PlacesMap = dynamic(() => import('./PlacesMap'), { ssr: false, loading: () => <div className="pl-map" /> });
 
 const ROAD_EVERY_MS = 20000;
@@ -40,7 +45,12 @@ export default function PlacesPage() {
 	const [focus, setFocus] = useState(null);
 	const [follow, setFollow] = useState(true); // opens on him, as soon as the phone says where he is
 	const [road, setRoad] = useState(null); // { to, from, at, meters, minutes, line }
-	const [look, setLook] = useStored('my-map-style', 'streets');
+	const [chosen, setLook] = useStored('my-map-style', 'streets');
+	const look = LOOKS.includes(chosen) ? chosen : 'satellite'; // an older choice that is gone was a satellite one
+	const [metro, setMetro] = useStored('my-map-metro', false);
+	const [closeUp, setCloseUp] = useState(null); // the point shown in Google's sharp pictures
+	const shut = useRef(0); // when a touch closed a popup: the same touch must not mark a spot too
+	const [typed, setTyped] = useState(false);
 	const [closed, setClosed] = useStored('my-map-panel-closed', false);
 	const [tab, setTab] = useStored('my-map-tab', 'places');
 	const [pickingMe, setPickingMe] = useState(false);
@@ -48,6 +58,8 @@ export default function PlacesPage() {
 	const [back, setBack] = useStored('my-map-return', false);
 	const [onlyStars, setOnlyStars] = useState(false);
 	const { on: tracking, status, me, start, stop, place: placeMe } = useTracking();
+	const nav = useWay({ me, locale, t });
+	const { way } = nav;
 	const panel = useRef(null);
 	const viewRef = useRef(() => ({ ...CAIRO, zoom: 11 }));
 
@@ -118,7 +130,8 @@ export default function PlacesPage() {
 			return true;
 		} catch (err) {
 			const reason = err?.response?.data?.message;
-			if (failed === 'old') toast.error(t.oldServer, { duration: 8000 });
+			if (err?.response?.status === 400 && /icon must be/.test(String(reason))) toast.error(t.iconServer, { duration: 6000 });
+			else if (failed === 'old') toast.error(t.oldServer, { duration: 8000 });
 			else toast.error(typeof reason === 'string' && !rtl ? reason : t.failed);
 			return false;
 		} finally {
@@ -144,6 +157,10 @@ export default function PlacesPage() {
 		if (me) setFocus({ lat: me.lat, lng: me.lng });
 		start();
 	};
+	const stopTracking = () => {
+		setFollow(false);
+		stop();
+	};
 	const setMe = point => {
 		placeMe({ lat: point.lat, lng: point.lng });
 		setPickingMe(false);
@@ -163,6 +180,7 @@ export default function PlacesPage() {
 		if (next) setTab('lines');
 		setFromId(null);
 		if (!next) return;
+		nav.close();
 		setDraft(null);
 		setFollow(false);
 		setShowAll(n => n + 1);
@@ -194,12 +212,50 @@ export default function PlacesPage() {
 			requestAnimationFrame(() => document.getElementById(`place-${id}`)?.scrollIntoView({ block: 'nearest' }));
 		}
 	};
-	const pick = point => {
-		if (pickingMe) setMe(point);
-		else if (!measuring) setDraft(prev => ({ icon: 'pin', color: 'blue', ...(prev?.editing ? prev : null), ...point }));
+	/** With anything open, a touch on the map only closes it. A spot is marked when nothing is in the way. */
+	const pick = ({ dragged, ...point }) => {
+		const phone = window.matchMedia(PHONE).matches;
+		if (dragged) setDraft(prev => prev && { ...prev, ...point });
+		else if (Date.now() - shut.current < 900) shut.current = 0;
+		else if (pickingMe) setMe(point);
+		else if (measuring || way) return;
+		else if (draft?.editing) {
+			if (!phone) setDraft({ ...draft, ...point });
+			else if (typed) toast(t.unsaved);
+			else closeForm();
+		} else if (phone && !closed) setClosed(true);
+		else if (draft) setDraft(null);
+		else setDraft({ icon: 'pin', color: 'blue', ...point });
+	};
+	const openWay = to => {
+		setMeasuring(false);
+		setPickingMe(false);
+		setDraft(null);
+		setFollow(false);
+		if (window.matchMedia(PHONE).matches) setClosed(true);
+		nav.open({ from: null, to: { key: to.id ? `p:${to.id}` : to.key, name: to.name, lat: to.lat, lng: to.lng } });
+	};
+	const planWay = () => {
+		if (way) nav.close();
+		else if (target || all.length) openWay(target || all.find(p => p.id === openId) || all[0]);
+		else toast(t.wayPick);
+	};
+	const goWay = () => {
+		if (!me) start();
+		setFollow(true);
+		nav.go();
+	};
+	const tapStation = id => {
+		const s = STATIONS[id];
+		const point = { key: `s:${id}`, name: t.station(stationName(id, locale)), lat: s.lat, lng: s.lng };
+		if (Date.now() - shut.current < 900) shut.current = 0;
+		else if (pickingMe) setMe(point);
+		else if (way) !nav.going && nav.open({ to: point });
+		else if (!measuring && !draft?.editing) setDraft({ icon: 'station', color: 'blue', ...point });
 	};
 	/** A search result: go there and mark it; saving stays his choice. */
 	const show = item => {
+		nav.close();
 		setMeasuring(false);
 		setPickingMe(false);
 		setFollow(false);
@@ -209,9 +265,15 @@ export default function PlacesPage() {
 	const pinTapped = id => {
 		if (pickingMe) setMe(all.find(p => p.id === id));
 		else if (measuring) measureTo(id);
+		else if (way) {
+			const p = all.find(x => x.id === id);
+			if (!nav.going) nav.open({ to: { key: `p:${id}`, name: p.name, lat: p.lat, lng: p.lng } });
+		}
 		else open(id);
 	};
-	const openForm = start => {
+	const openForm = ({ key, ...start }) => {
+		nav.close();
+		setTyped(false);
 		setMeasuring(false);
 		setDraft({ icon: 'pin', color: 'blue', ...start, editing: true });
 		setClosed(false);
@@ -280,27 +342,58 @@ export default function PlacesPage() {
 		openForm({ lat, lng });
 	};
 
+	const wayStart = way && (way.from || me);
+	const trip = useMemo(() => (way?.mode === 'metro' && wayStart ? metroBetween(wayStart, way.to) : null), [way, wayStart]);
+	/** What the directions draw: the road still ahead of him, or the metro ride with the walk at each end. */
+	const wayShape = useMemo(() => {
+		if (!way) return null;
+		if (way.mode === 'metro') {
+			if (!trip || !wayStart) return null;
+			const near = id => [STATIONS[id].lng, STATIONS[id].lat];
+			return {
+				key: `${way.to.lat},${way.to.lng},${trip.access.id},metro`,
+				parts: [
+					{ points: [[wayStart.lng, wayStart.lat], near(trip.access.id)], color: '#475569', straight: true },
+					...trip.rides.map(ride => ({ points: rideTrack(ride), color: ride.line.color })),
+					{ points: [near(trip.leave.id), [way.to.lng, way.to.lat]], color: '#475569', straight: true },
+				],
+			};
+		}
+		if (!nav.route) return null;
+		const { line: whole } = nav.route;
+		const rest = nav.spot ? restOf(nav.route, nav.spot.at) : whole;
+		return { key: `${way.to.lat},${way.to.lng},${whole[0].lat},${whole[0].lng},${way.mode}`, parts: [{ points: rest.map(p => [p.lng, p.lat]), color: '#2563eb' }] };
+	}, [way, wayStart, trip, nav.route, nav.spot]);
+
 	return (
-		<div className={`pl${closed ? ' is-closed' : ''}${draft?.editing ? ' is-editing' : ''}`} dir={rtl ? 'rtl' : 'ltr'}>
+		<div className={`pl${way ? ' is-way' : ''}${nav.going ? ' is-going' : ''}${closed ? ' is-closed' : ''}${draft?.editing ? ' is-editing' : ''}`} dir={rtl ? 'rtl' : 'ltr'}>
 			<div className="pl-stage">
 				<PlacesMap
 					viewRef={viewRef}
+					shut={shut}
+					metro={metro || way?.mode === 'metro'}
+					onMetro={setMetro}
+					onStation={tapStation}
+					onCloseUp={setCloseUp}
+					way={wayShape}
+					spot={nav.spot}
+					locale={locale}
 					showAll={showAll}
 					status={status}
 					onLocate={locateMe}
 					fromId={from?.id}
-					lines={lines}
+					lines={way ? NONE : lines}
 					onDropLine={dropLine}
 					look={look}
 					onLook={setLook}
-					plan={plan}
+					plan={way ? null : plan}
 					places={all}
 					stops={stops}
 					openId={openId}
 					targetId={target?.id}
 					draft={draft}
 					me={me}
-					line={line}
+					line={way ? null : line}
 					follow={follow}
 					focus={focus}
 					onFollow={setFollow}
@@ -309,17 +402,19 @@ export default function PlacesPage() {
 					t={t}
 				/>
 				<div className="pl-bar">
-					<MapSearch view={around} me={me} locale={locale} onPick={show} onLocate={locate} t={t} />
+					<MapSearch shut={shut} view={around} me={me} locale={locale} onPick={show} onLocate={locate} t={t} />
 					<button type="button" className="pl-icon is-add" title={t.add} aria-label={t.add} onClick={addHere}><Plus /></button>
 					<button type="button" className="pl-icon" aria-expanded={!closed} title={closed ? t.openPanel : t.closePanel} aria-label={closed ? t.openPanel : t.closePanel} onClick={() => setClosed(!closed)}><ChevronUp /></button>
 				</div>
 				<div className="pl-over">
 					<div className="pl-over__row">
 						{closed ? <button type="button" className="pl-over__panel" onClick={() => setClosed(false)}><PanelRightOpen />{t.openPanel}</button> : null}
-						<button type="button" aria-pressed={measuring} onClick={() => measure(!measuring)}><Ruler />{t.measure}</button>
+						<button type="button" aria-pressed={measuring} title={t.measure} aria-label={t.measure} onClick={() => measure(!measuring)}><Ruler /><span>{t.measure}</span></button>
+						<button type="button" aria-pressed={Boolean(way)} title={t.way} aria-label={t.way} onClick={planWay}><Route /><span>{t.way}</span></button>
+						<button type="button" className={`pl-track is-${status}`} aria-pressed={tracking || status === 'manual'} title={tracking || status === 'manual' ? t.trackOff : t.trackOn} aria-label={tracking || status === 'manual' ? t.trackOff : t.trackOn} onClick={tracking || status === 'manual' ? stopTracking : locateMe}>{status === 'finding' ? <LoaderCircle className="animate-spin" /> : tracking || status === 'manual' ? <Square /> : <Play />}</button>
 					</div>
 					{status === 'on' || status === 'manual' ? (
-						<p className="pl-chip" role="status"><i className={`is-${status}`} aria-hidden />{status === 'manual' ? t.manual : me.accuracy > 100 ? t.weak(me.accuracy) : t.tracking}<button type="button" onClick={() => { setFollow(false); stop(); }}>{status === 'manual' ? t.cancel : t.trackOff}</button></p>
+						<p className="pl-chip" role="status"><i className={`is-${status}`} aria-hidden />{status === 'manual' ? t.manual : me.accuracy > 100 ? t.weak(me.accuracy) : t.tracking}<button type="button" onClick={stopTracking}>{status === 'manual' ? t.cancel : t.trackOff}</button></p>
 					) : status === 'finding' ? <p className="pl-chip" role="status"><i aria-hidden />{t.finding}</p> : (status === 'denied' || status === 'nofix') && !quiet && !pickingMe ? (
 						<div className="pl-notice" role="alert">
 							<p>{status === 'denied' ? denied : noFix}</p>
@@ -338,11 +433,20 @@ export default function PlacesPage() {
 						<button type="button" className="pl-btn is-main" onClick={() => measure(false)}>{t.measureDone}</button>
 					</div>
 				) : null}
+				{way && nav.going ? <TurnBanner nav={nav} t={t} /> : null}
+				{way ? <WayCard nav={nav} trip={trip} places={all} me={me} status={status} onLocate={locateMe} onGo={goWay} locale={locale} t={t} /> : null}
+				{closeUp ? (
+					<div className="pl-closeup" role="dialog" aria-label={t.closeUp}>
+						<iframe title={t.closeUp} src={closeUpUrl(closeUp, locale)} allowFullScreen />
+						<button type="button" className="pl-btn is-main" autoFocus onClick={() => setCloseUp(null)}><X />{t.closeUpBack}</button>
+					</div>
+				) : null}
 				{draft && !draft.editing ? (
 					<div className="pl-here pl-measure">
 						{draft.name ? <p dir="auto">{draft.name}</p> : null}
 						<button type="button" className="pl-btn is-main" onClick={() => openForm(draft)}><MapPin />{t.here}</button>
-						<a className="pl-icon" href={googleSatellite(draft)} target="_blank" rel="noreferrer" title={t.google} aria-label={t.google}><Satellite /></a>
+						<button type="button" className="pl-icon" title={t.way} aria-label={t.way} onClick={() => openWay(draft)}><Route /></button>
+						<button type="button" className="pl-icon" title={t.closeUp} aria-label={t.closeUp} onClick={() => setCloseUp(draft)}><ScanEye /></button>
 						<button type="button" className="pl-icon" title={t.cancel} aria-label={t.cancel} onClick={() => setDraft(null)}><X /></button>
 					</div>
 				) : null}
@@ -350,7 +454,7 @@ export default function PlacesPage() {
 
 			<aside className="pl-side">
 				{draft?.editing ? (
-					<div className="pl-body nice-scroll">{failed === 'old' ? <p className="pl-warn" role="alert">{t.oldServer}</p> : null}<PlaceForm key={draft.id || 'new'} draft={draft} onDraft={next => setDraft(prev => ({ ...prev, ...next }))} onSave={save} onCancel={closeForm} busy={busy} t={t} /></div>
+					<div className="pl-body nice-scroll">{failed === 'old' ? <p className="pl-warn" role="alert">{t.oldServer}</p> : null}<PlaceForm key={draft.id || 'new'} draft={draft} onDraft={next => setDraft(prev => ({ ...prev, ...next }))} onSave={save} onTouched={setTyped} onCancel={closeForm} busy={busy} t={t} /></div>
 				) : (
 					<>
 						<div className="pl-top">
@@ -372,7 +476,7 @@ export default function PlacesPage() {
 								<div className="pl-blank" role="status" aria-label={t.loading}><LoaderCircle className="animate-spin" /></div>
 							) : tab === 'trip' ? (
 								<>
-									{target ? <NextStop key={target.id} stop={target} after={left[1]} me={me} road={goodRoad} status={status} busy={busy} onTrack={track} onDone={() => setDone(target, true)} t={t} /> : null}
+									{target ? <NextStop key={target.id} stop={target} after={left[1]} me={me} road={goodRoad} status={status} busy={busy} onWay={openWay} onTrack={track} onDone={() => setDone(target, true)} t={t} /> : null}
 									{stops.length ? (
 										<section>
 											<div className="pl-sub"><h2>{t.trip}{target ? null : <small>{t.tripDone}</small>}</h2><button type="button" className="pl-text" disabled={busy} onClick={() => setTrip([])}>{t.clearTrip}</button></div>
@@ -416,7 +520,7 @@ export default function PlacesPage() {
 									{shown.length ? (
 										<ul className="pl-list">
 											{shown.map(place => (
-												<PlaceRow onStar={star} key={place.id} place={place} open={openId === place.id} me={me} busy={busy} onOpen={open} onTrip={p => setTrip(p.tripOrder === null ? [...tripIds, p.id] : tripIds.filter(id => id !== p.id))} onEdit={openForm} onRemove={remove} t={t} />
+												<PlaceRow onStar={star} onWay={openWay} onCloseUp={setCloseUp} key={place.id} place={place} open={openId === place.id} me={me} busy={busy} onOpen={open} onTrip={p => setTrip(p.tripOrder === null ? [...tripIds, p.id] : tripIds.filter(id => id !== p.id))} onEdit={openForm} onRemove={remove} t={t} />
 											))}
 										</ul>
 									) : onlyStars ? <p className="pl-hint">{t.noFavorites}</p> : (

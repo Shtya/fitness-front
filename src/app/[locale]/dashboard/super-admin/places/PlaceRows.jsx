@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, CircleCheck, Navigation, Pencil, Plus, Satellite, Star, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, CircleCheck, Navigation, Pencil, Plus, ScanEye, Star, Trash2, Undo2, X } from 'lucide-react';
 import { ICONS, MODES } from './place-icons';
-import { googleSatellite, directionsUrl, distanceText, durationText, hasArrived, metersBetween } from './places-lib';
+import { distanceText, durationText, hasArrived, metersBetween } from './places-lib';
 
 export function Rides({ rides, t }) {
 	if (!rides?.length) return null;
@@ -16,7 +16,7 @@ export function Rides({ rides, t }) {
 }
 
 /** The stop he is heading to: how far is left, what to ride, and the button that moves on. */
-export function NextStop({ stop, after, me, road, status, onTrack, onDone, busy, t }) {
+export function NextStop({ stop, after, me, road, status, onTrack, onDone, onWay, busy, t }) {
 	const meters = me ? metersBetween(me, stop) : null;
 	const [before, distance, afterwards] = t.left(distanceText(road ? road.meters : meters ?? 0, t));
 	const arrived = meters !== null && hasArrived(meters, me.accuracy);
@@ -40,7 +40,7 @@ export function NextStop({ stop, after, me, road, status, onTrack, onDone, busy,
 			{stop.notes ? <p className="pl-notes" dir="auto">{stop.notes}</p> : null}
 			<div className="pl-next__do">
 				<button type="button" className="pl-btn is-main" disabled={busy} onClick={onDone}><Check />{after ? t.finishNext(after.name) : t.finish}</button>
-				<a className="pl-btn" href={directionsUrl(stop)} target="_blank" rel="noreferrer"><Navigation />{t.directions}</a>
+				<button type="button" className="pl-btn" onClick={() => onWay(stop)}><Navigation />{t.way}</button>
 			</div>
 		</section>
 	);
@@ -73,7 +73,7 @@ export function TripRows({ plan, back, stops, targetId, busy, onOpen, onMove, on
 	);
 }
 
-export function PlaceRow({ onStar, place, open, me, busy, onOpen, onTrip, onEdit, onRemove, t }) {
+export function PlaceRow({ onWay, onCloseUp, onStar, place, open, me, busy, onOpen, onTrip, onEdit, onRemove, t }) {
 	const [asking, setAsking] = useState(false);
 	const Icon = ICONS[place.icon] || ICONS.pin;
 	const inTrip = place.tripOrder !== null;
@@ -100,8 +100,8 @@ export function PlaceRow({ onStar, place, open, me, busy, onOpen, onTrip, onEdit
 					) : (
 						<div className="pl-more__do">
 							<button type="button" className={`pl-btn ${inTrip ? '' : 'is-soft'}`} disabled={busy} onClick={() => onTrip(place)}>{inTrip ? <CircleCheck /> : <Plus />}{inTrip ? t.dropTrip : t.addTrip}</button>
-							<a className="pl-icon" href={directionsUrl(place)} target="_blank" rel="noreferrer" title={t.directions} aria-label={t.directions}><Navigation /></a>
-							<a className="pl-icon" href={googleSatellite(place)} target="_blank" rel="noreferrer" title={t.google} aria-label={t.google}><Satellite /></a>
+							<button type="button" className="pl-icon" title={t.way} aria-label={t.way} onClick={() => onWay(place)}><Navigation /></button>
+							<button type="button" className="pl-icon" title={t.closeUp} aria-label={t.closeUp} onClick={() => onCloseUp(place)}><ScanEye /></button>
 							<button type="button" className="pl-icon" title={t.edit} aria-label={t.edit} onClick={() => onEdit(place)}><Pencil /></button>
 							<button type="button" className="pl-icon is-danger" title={t.remove} aria-label={t.remove} onClick={() => setAsking(true)}><Trash2 /></button>
 						</div>
