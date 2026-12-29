@@ -16,6 +16,7 @@ import { ThemeProvider } from '@/app/[locale]/theme';
 import { TenantThemeProvider } from '@/lib/tenant/TenantThemeProvider';
 import { useInitialRoleRedirect } from '@/hooks/useInitialRoleRedirect';
 import Header from './Header';
+import HeaderTuck from './HeaderTuck';
 import LastRouteTracker from './LastRouteTracker';
 import LastRouteRestorer from './LastRouteRestorer';
 import { useRouter, useParams } from 'next/navigation';
@@ -542,7 +543,7 @@ export default function Layout({ children }) {
 											isWhatsAppRoute ? 'wa-dashboard-header' : '',
 										].filter(Boolean).join(' ')}
 									>
-										<Header onMenu={() => setSidebarOpen(!sidebarOpen)} />
+										{pathname.includes('/super-admin/places') ? <HeaderTuck><Header onMenu={() => setSidebarOpen(!sidebarOpen)} /></HeaderTuck> : <Header onMenu={() => setSidebarOpen(!sidebarOpen)} />}
 									</div>
 								)}
 								{/*

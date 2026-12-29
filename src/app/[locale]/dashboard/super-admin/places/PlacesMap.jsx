@@ -1,15 +1,30 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Layers, LoaderCircle, LocateFixed, Minus, Plus } from 'lucide-react';
 import { ICONS } from './place-icons';
 import { labelSpots, sizeText } from './places-lib';
+import smoothZoom from './smooth-zoom';
 
 const CAIRO = [30.0444, 31.2357];
+/** How much of the map's bottom the phone's sheet and bar cover. On a computer the panel is beside the map. */
+function covered(m) {
+	const side = m.getContainer().closest('.pl').querySelector('.pl-side');
+	if (getComputedStyle(side).position !== 'absolute') return 0;
+	return 70 + (side.closest('.is-closed') ? 0 : side.offsetHeight);
+}
 /** Keeps pins out from under the search and the buttons. */
-const padOf = m => ({ paddingTopLeft: [m.getSize().x < 600 ? 62 : 74, 150], paddingBottomRight: [m.getSize().x < 600 ? 44 : 74, 60] });
+const padOf = m => ({ paddingTopLeft: [m.getSize().x < 600 ? 62 : 74, covered(m) ? 96 : 150], paddingBottomRight: [m.getSize().x < 600 ? 44 : 74, covered(m) + (covered(m) ? 30 : 60)] });
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Glides to a point and leaves it in the middle of what can be seen. */
+function glide(m, { lat, lng }, zoom) {
+	const centre = m.unproject(m.project([lat, lng], zoom).add([0, covered(m) / 2]), zoom);
+	if (calm()) m.setView(centre, zoom, { animate: false });
+	else if (Math.abs(zoom - m.getZoom()) < 0.01 && m.getBounds().contains(centre)) m.panTo(centre, { duration: 0.6, easeLinearity: 0.2 });
+	else m.flyTo(centre, zoom, { duration: 1.1 });
+}
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const BY_ESRI = 'Tiles &copy; <a href="https://www.esri.com" target="_blank" rel="noreferrer">Esri</a> and contributors';
 const BY_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
@@ -28,12 +43,6 @@ const STYLES = {
 	hybrid: [...PHOTO, ...NAMES],
 	terrain: [['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxNativeZoom: 17, attribution: `${BY_OSM}, <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a>` }]],
 };
-
-/** Leaflet drops a move asked for in the middle of a zoom, so it waits for the zoom to end. */
-function whenStill(m, move) {
-	if (m._animatingZoom) m.once('zoomend', move);
-	else move();
-}
 
 /** Built from nodes, not an HTML string, so a place name can never become markup. */
 function pin({ glyph, color, label, badge, state = '' }) {
@@ -74,10 +83,14 @@ export default function PlacesMap({ showAll, viewRef, status, onLocate, fromId, 
 	const map = useRef(null);
 	const layers = useRef({});
 	const on = useRef({});
+	const zoom = useRef(null);
+	const looks = useRef(null);
+	const [choosing, setChoosing] = useState(false);
 	on.current = { onFollow, onPick, onOpen, onDropLine };
 
 	useEffect(() => {
-		const m = L.map(boxRef.current, { zoomControl: false, center: CAIRO, zoom: 11, maxZoom: MAX_ZOOM, zoomSnap: 0.5 });
+		const m = L.map(boxRef.current, { zoomControl: false, center: CAIRO, zoom: 11, minZoom: 3, maxZoom: MAX_ZOOM, zoomSnap: 0, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false });
+		zoom.current = smoothZoom(m);
 		m.attributionControl.setPrefix(false);
 		m.on('click', event => on.current.onPick({ lat: event.latlng.lat, lng: event.latlng.wrap().lng }));
 		m.on('dragstart', () => on.current.onFollow(false));
@@ -85,22 +98,26 @@ export default function PlacesMap({ showAll, viewRef, status, onLocate, fromId, 
 		map.current = m;
 		viewRef.current = () => ({ ...m.getCenter().wrap(), zoom: m.getZoom() });
 		/* Until he moves the map himself, every place stays in view while the page settles into its size. */
-		const fitAll = () => {
+		const fitAll = smooth => {
 			const { all, touched } = layers.current;
-			if (all?.length && !touched) m.fitBounds(L.latLngBounds(all), { ...padOf(map.current), maxZoom: 15, animate: false });
+			if (all?.length && !touched) m[smooth === true && !calm() ? 'flyToBounds' : 'fitBounds'](L.latLngBounds(all), { ...padOf(m), maxZoom: 15, animate: false, ...(smooth === true && !calm() ? { animate: true, duration: 0.9 } : null) });
 		};
 		layers.current.fitAll = fitAll;
 		const touch = () => {
 			layers.current.touched = true;
 		};
 		for (const event of ['pointerdown', 'wheel', 'keydown']) boxRef.current.parentElement.addEventListener(event, touch, { passive: true });
+		let settle = 0;
 		const resize = new ResizeObserver(() => {
 			m.invalidateSize({ pan: false });
-			fitAll();
+			clearTimeout(settle);
+			settle = setTimeout(fitAll, 90); // once, when the header or the panel has stopped moving
 		});
 		resize.observe(boxRef.current);
 		return () => {
 			resize.disconnect();
+			clearTimeout(settle);
+			zoom.current.off();
 			m.remove();
 			map.current = null;
 		};
@@ -109,7 +126,7 @@ export default function PlacesMap({ showAll, viewRef, status, onLocate, fromId, 
 	useEffect(() => {
 		const group = layers.current.tiles;
 		group.clearLayers();
-		for (const [url, options] of STYLES[look] || STYLES.streets) L.tileLayer(url, { maxZoom: MAX_ZOOM, referrerPolicy: 'strict-origin-when-cross-origin', ...options }).addTo(group);
+		for (const [url, options] of STYLES[look] || STYLES.streets) L.tileLayer(url, { maxZoom: MAX_ZOOM, updateWhenIdle: false, keepBuffer: 3, referrerPolicy: 'strict-origin-when-cross-origin', ...options }).addTo(group);
 	}, [look]);
 
 	useEffect(() => {
@@ -221,43 +238,63 @@ export default function PlacesMap({ showAll, viewRef, status, onLocate, fromId, 
 		// After the panel has folded away, so the whole map is used.
 		const wait = setTimeout(() => {
 			layers.current.touched = false;
-			whenStill(map.current, layers.current.fitAll);
+			layers.current.fitAll(true);
 		}, 120);
 		return () => clearTimeout(wait);
 	}, [showAll]);
 
 	const lat = me?.lat;
 	const lng = me?.lng;
+	const followed = useRef(false);
 	useEffect(() => {
-		if (!follow || lat === undefined) return;
+		if (!follow || lat === undefined) {
+			followed.current = false;
+			return;
+		}
 		layers.current.touched = true;
 		const m = map.current;
-		whenStill(m, () => m.setView([lat, lng], Math.max(m.getZoom(), 15)));
+		// Comes closer once; after that the zoom is his, and the map only keeps up with him.
+		glide(m, { lat, lng }, followed.current ? m.getZoom() : Math.max(m.getZoom(), 15));
+		followed.current = true;
 	}, [follow, lat, lng]);
 
 	useEffect(() => {
 		if (!focus) return;
 		layers.current.touched = true;
 		const m = map.current;
-		whenStill(m, () => m.setView([focus.lat, focus.lng], Math.max(m.getZoom(), 16)));
+		glide(m, focus, Math.max(m.getZoom(), 16));
 	}, [focus]);
+
+	/* Closed by a touch anywhere else. Not by losing focus: an iPhone takes the focus away before the tap lands, so no choice was ever made. */
+	useEffect(() => {
+		if (!choosing) return undefined;
+		const away = event => (event.key ? event.key === 'Escape' : !looks.current.contains(event.target)) && setChoosing(false);
+		document.addEventListener('pointerdown', away, true);
+		document.addEventListener('keydown', away);
+		return () => {
+			document.removeEventListener('pointerdown', away, true);
+			document.removeEventListener('keydown', away);
+		};
+	}, [choosing]);
 
 	return (
 		<div className={`pl-map is-${look}`} role="region" aria-label={t.map}>
 			<div ref={boxRef} className="pl-map__box" dir="ltr" />
 			<div className="pl-map__tools">
-				<details className="pl-looks" onBlur={event => !event.currentTarget.contains(event.relatedTarget) && event.currentTarget.removeAttribute('open')} onKeyDown={event => event.key === 'Escape' && event.currentTarget.removeAttribute('open')}>
-					<summary title={t.mapStyle} aria-label={t.mapStyle}><Layers /></summary>
-					<div>
-						{Object.keys(STYLES).map(id => (
-							<button key={id} type="button" aria-pressed={look === id} onClick={event => { onLook(id); event.currentTarget.closest('details').removeAttribute('open'); }}>{t.styles[id]}</button>
-						))}
-					</div>
-				</details>
+				<div className="pl-looks" ref={looks}>
+					<button type="button" title={t.mapStyle} aria-label={t.mapStyle} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}><Layers /></button>
+					{choosing ? (
+						<div>
+							{Object.keys(STYLES).map(id => (
+								<button key={id} type="button" aria-pressed={look === id} onClick={() => { onLook(id); setChoosing(false); }}>{t.styles[id]}</button>
+							))}
+						</div>
+					) : null}
+				</div>
 				<button type="button" title={t.center} aria-label={t.center} aria-pressed={follow} aria-busy={status === 'finding'} onClick={onLocate}>{status === 'finding' ? <LoaderCircle className="animate-spin" /> : <LocateFixed />}</button>
 				<span>
-					<button type="button" title={t.zoomIn} aria-label={t.zoomIn} onClick={() => map.current.zoomIn()}><Plus /></button>
-					<button type="button" title={t.zoomOut} aria-label={t.zoomOut} onClick={() => map.current.zoomOut()}><Minus /></button>
+					<button type="button" title={t.zoomIn} aria-label={t.zoomIn} onClick={() => zoom.current.by(1)}><Plus /></button>
+					<button type="button" title={t.zoomOut} aria-label={t.zoomOut} onClick={() => zoom.current.by(-1)}><Minus /></button>
 				</span>
 			</div>
 			<div ref={glyphs} hidden>

@@ -1,0 +1,15 @@
+/* The header that can be put away (HeaderTuck.jsx). The row's height closes while the bar slides up out of it. */
+.head-tuck { position: relative; z-index: 41; }
+.head-tuck__room { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
+.head-tuck__bar { min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s; }
+.head-tuck.is-held .head-tuck__bar { transform: scale(0.985); transition: transform 0.42s ease-out; }
+.head-tuck.is-tucked .head-tuck__room { grid-template-rows: 0fr; }
+.head-tuck.is-tucked .head-tuck__bar { transform: translateY(-110%); visibility: hidden; transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.38s; }
+
+.head-tuck__tab { position: absolute; top: 100%; left: 50%; display: grid; place-items: center; width: 76px; height: 24px; padding-top: env(safe-area-inset-top, 0px); box-sizing: content-box; border-radius: 0 0 14px 14px; background: var(--ui-surface, #fff); box-shadow: 0 4px 14px rgb(15 23 42 / 0.2); color: var(--color-primary-600); transform: translate(-50%, -140%); visibility: hidden; transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.3s; }
+.head-tuck__tab::after { content: ''; position: absolute; inset: 0 -14px -14px; }
+.head-tuck__tab svg { width: 18px; height: 18px; }
+.head-tuck__tab:focus-visible { outline: 2px solid var(--ui-accent, #2563eb); outline-offset: 2px; }
+.head-tuck.is-tucked .head-tuck__tab { transform: translate(-50%, 0); visibility: visible; transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1) 0.18s, visibility 0s; }
+html.dark .head-tuck__tab { color: var(--color-primary-300); }
+@media (prefers-reduced-motion: reduce) { .head-tuck, .head-tuck * { transition: none !important; } }

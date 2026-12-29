@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useLocale } from 'next-intl';
 import toast from 'react-hot-toast';
-import { ChevronDown, LoaderCircle, MapPin, PanelRightClose, PanelRightOpen, Plus, Ruler, Satellite, Star, X } from 'lucide-react';
+import { ChevronUp, LoaderCircle, MapPin, PanelRightClose, PanelRightOpen, Plus, Ruler, Satellite, Star, X } from 'lucide-react';
 import api from '@/utils/axios';
 import { COPY } from './copy';
 import MapSearch from './MapSearch';
@@ -23,6 +23,8 @@ const PlacesMap = dynamic(() => import('./PlacesMap'), { ssr: false, loading: ()
 const ROAD_EVERY_MS = 20000;
 const ROAD_EVERY_M = 150;
 const NONE = [];
+/** The same phones and small tablets as in places.css, where the panel is a sheet over the map. */
+const PHONE = '(max-width: 600px), (max-width: 860px) and (min-height: 501px)';
 const CAIRO = { lat: 30.0444, lng: 31.2357 };
 
 export default function PlacesPage() {
@@ -36,13 +38,13 @@ export default function PlacesPage() {
 	const [openId, setOpenId] = useState(null);
 	const [draft, setDraft] = useState(null); // the pin being placed; `editing` once its form is open
 	const [focus, setFocus] = useState(null);
-	const [follow, setFollow] = useState(false);
+	const [follow, setFollow] = useState(true); // opens on him, as soon as the phone says where he is
 	const [road, setRoad] = useState(null); // { to, from, at, meters, minutes, line }
 	const [look, setLook] = useStored('my-map-style', 'streets');
 	const [closed, setClosed] = useStored('my-map-panel-closed', false);
 	const [tab, setTab] = useStored('my-map-tab', 'places');
 	const [pickingMe, setPickingMe] = useState(false);
-	const [quiet, setQuiet] = useState(false); // he closed the message about his location
+	const [quiet, setQuiet] = useStored('my-map-location-quiet', false); // he closed the message about his location
 	const [back, setBack] = useStored('my-map-return', false);
 	const [onlyStars, setOnlyStars] = useState(false);
 	const { on: tracking, status, me, start, stop, place: placeMe } = useTracking();
@@ -59,6 +61,10 @@ export default function PlacesPage() {
 		}
 	}, []);
 	useEffect(() => void load(), [load]);
+	/* A phone opens on the map itself, until he chooses otherwise. */
+	useEffect(() => {
+		if (localStorage.getItem('my-map-panel-closed') === null && window.matchMedia(PHONE).matches) setClosed(true);
+	}, [setClosed]);
 
 	const all = places || NONE;
 	const stops = useMemo(() => tripOf(all), [all]);
@@ -160,7 +166,7 @@ export default function PlacesPage() {
 		setDraft(null);
 		setFollow(false);
 		setShowAll(n => n + 1);
-		if (window.matchMedia('(max-width: 860px)').matches) setClosed(true); // a phone needs the whole map for this
+		if (window.matchMedia(PHONE).matches) setClosed(true); // a phone needs the whole map for this
 	};
 	useEffect(() => {
 		if (!measuring) return undefined;
@@ -266,10 +272,16 @@ export default function PlacesPage() {
 	const stars = all.filter(p => p.favorite);
 	const ordered = [...stars, ...all.filter(p => !p.favorite)];
 	const shown = onlyStars ? stars : ordered;
-	const noFix = typeof navigator !== 'undefined' && /Android|iPhone|iPad/i.test(navigator.userAgent) ? t.noFix : t.noFixPc;
+	const device = typeof navigator === 'undefined' ? '' : /Android/i.test(navigator.userAgent) ? 'android' : /iPhone|iPad/i.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'iphone' : '';
+	const noFix = device ? t.noFix : t.noFixPc;
+	const denied = { iphone: t.deniedIphone, android: t.deniedAndroid }[device] || t.denied;
+	const addHere = () => {
+		const { lat, lng } = me || viewRef.current();
+		openForm({ lat, lng });
+	};
 
 	return (
-		<div className={`pl${closed ? ' is-closed' : ''}`} dir={rtl ? 'rtl' : 'ltr'}>
+		<div className={`pl${closed ? ' is-closed' : ''}${draft?.editing ? ' is-editing' : ''}`} dir={rtl ? 'rtl' : 'ltr'}>
 			<div className="pl-stage">
 				<PlacesMap
 					viewRef={viewRef}
@@ -296,8 +308,12 @@ export default function PlacesPage() {
 					onOpen={pinTapped}
 					t={t}
 				/>
-				<div className="pl-over">
+				<div className="pl-bar">
 					<MapSearch view={around} me={me} locale={locale} onPick={show} onLocate={locate} t={t} />
+					<button type="button" className="pl-icon is-add" title={t.add} aria-label={t.add} onClick={addHere}><Plus /></button>
+					<button type="button" className="pl-icon" aria-expanded={!closed} title={closed ? t.openPanel : t.closePanel} aria-label={closed ? t.openPanel : t.closePanel} onClick={() => setClosed(!closed)}><ChevronUp /></button>
+				</div>
+				<div className="pl-over">
 					<div className="pl-over__row">
 						{closed ? <button type="button" className="pl-over__panel" onClick={() => setClosed(false)}><PanelRightOpen />{t.openPanel}</button> : null}
 						<button type="button" aria-pressed={measuring} onClick={() => measure(!measuring)}><Ruler />{t.measure}</button>
@@ -306,8 +322,9 @@ export default function PlacesPage() {
 						<p className="pl-chip" role="status"><i className={`is-${status}`} aria-hidden />{status === 'manual' ? t.manual : me.accuracy > 100 ? t.weak(me.accuracy) : t.tracking}<button type="button" onClick={() => { setFollow(false); stop(); }}>{status === 'manual' ? t.cancel : t.trackOff}</button></p>
 					) : status === 'finding' ? <p className="pl-chip" role="status"><i aria-hidden />{t.finding}</p> : (status === 'denied' || status === 'nofix') && !quiet && !pickingMe ? (
 						<div className="pl-notice" role="alert">
-							<p>{status === 'denied' ? t.denied : noFix}</p>
-							<button type="button" className="pl-btn is-main" onClick={() => { setMeasuring(false); setDraft(null); setPickingMe(true); }}>{t.pickMe}</button>
+							<p>{status === 'denied' ? denied : noFix}</p>
+							<button type="button" className="pl-btn is-main" onClick={locateMe}>{t.retry}</button>
+							<button type="button" className="pl-btn" onClick={() => { setMeasuring(false); setDraft(null); setPickingMe(true); }}>{t.pickMe}</button>
 							<button type="button" className="pl-btn" onClick={() => setQuiet(true)}>{t.hide}</button>
 						</div>
 					) : null}
@@ -339,7 +356,7 @@ export default function PlacesPage() {
 						<div className="pl-top">
 							<header className="pl-head">
 								<h1>{t.title}</h1>
-								<button type="button" className="pl-text pl-close" aria-expanded={!closed} aria-label={closed ? t.openPanel : t.closePanel} onClick={() => setClosed(!closed)}><PanelRightClose /><ChevronDown /><span>{t.closeShort}</span></button>
+								<button type="button" className="pl-text pl-close" aria-expanded={!closed} aria-label={closed ? t.openPanel : t.closePanel} onClick={() => setClosed(!closed)}><PanelRightClose />{t.closeShort}</button>
 							</header>
 							<div className="pl-tabs" role="tablist" aria-label={t.title}>
 								{[['places', all.length], ['trip', stops.length], ['lines', lines.length]].map(([id, count]) => (
@@ -389,7 +406,7 @@ export default function PlacesPage() {
 								</>
 							) : (
 								<>
-									<button type="button" className="pl-btn is-soft pl-wide" onClick={() => { const { lat, lng } = me || viewRef.current(); openForm({ lat, lng }); }}><Plus />{t.add}</button>
+									<button type="button" className="pl-btn is-soft pl-wide is-add" onClick={addHere}><Plus />{t.add}</button>
 									{all.length ? (
 										<div className="pl-pick">
 											<button type="button" aria-pressed={!onlyStars} onClick={() => setOnlyStars(false)}>{t.showAll}</button>

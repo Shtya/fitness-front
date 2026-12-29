@@ -1061,6 +1061,7 @@
 		},
 		"actions": {
 			"openMenu": "Open menu",
+			"showHeader": "Show the top bar",
 			"profile": "Profile",
 			"settings": "Settings",
 			"signOut": "Sign Out",
