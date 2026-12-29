@@ -237,7 +237,7 @@ export default function PlacesPage() {
 	};
 	const planWay = () => {
 		if (way) nav.close();
-		else if (target || all.length) openWay(target || all.find(p => p.id === openId) || all[0]);
+		else if (draft || target || all.length) openWay(draft || target || all.find(p => p.id === openId) || all[0]);
 		else toast(t.wayPick);
 	};
 	const goWay = () => {
