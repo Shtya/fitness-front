@@ -22795,25 +22795,10 @@ function WhatsAppWorkspaceContent() {
 				)}
 
 				{activeTab === 'adhkar' && (
-					<>
-						<MobileWhatsAppHeader
-							locale={locale}
-							title={t.adhkar || t.title}
-							onSearch={() => {
-								void loadTabData('chats');
-								setSearchOpen(true);
-								window.setTimeout(() => {
-									document.querySelector('.wa-m-search input')?.focus();
-								}, 60);
-							}}
-							onCamera={seesWholeAccount ? () => void loadTabData('statuses') : undefined}
-							onMore={() => setMobileMenuOpen(current => !current)}
-							showTitle={false}
-						/>
-						<Suspense fallback={<WaPaneLoading label={t.loading} />}>
-							<WhatsAppAdhkarTab locale={locale} onExit={() => void loadTabData('chats')} />
-						</Suspense>
-					</>
+					<Suspense fallback={<WaPaneLoading label={t.loading} />}>
+						{/* Phone: focused space like the wallet: no WA header/nav; back lives inside the tab. */}
+						<WhatsAppAdhkarTab locale={locale} onExit={() => void loadTabData('chats')} />
+					</Suspense>
 				)}
 
 				{contactsPopupOpen ? (

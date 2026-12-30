@@ -4,18 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
 	ArrowRight,
-	BarChart3,
-	BookMarked,
+	Bookmark,
 	BookOpen,
-	CalendarCheck,
 	Check,
+	CheckCheck,
 	ChevronLeft,
 	ChevronRight,
 	Flame,
 	Moon,
 	Plus,
 	RotateCcw,
-	Sparkles,
 	Sunrise,
 	Sunset,
 	Trash2,
@@ -39,7 +37,7 @@ const STREAK_LOOKBACK = 14;
 const WEEK_DAYS = 7;
 
 const DAY_ORDER = ['morning', 'evening', 'sleep'];
-const SECTION_ICONS = { morning: Sunrise, evening: Sunset, sleep: Moon, custom: BookMarked };
+const SECTION_ICONS = { morning: Sunrise, evening: Sunset, sleep: Moon, custom: Bookmark };
 const BUILT_IN = ADHKAR_SECTIONS.filter(section => section.id !== 'custom').flatMap(section => section.items);
 
 function uid() {
@@ -69,13 +67,30 @@ function useTextFont() {
 	}, []);
 }
 
+/** Hour of the day in Cairo with minutes as a fraction (13.5 = 1:30 pm). */
 function cairoHour() {
 	try {
-		return Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Africa/Cairo' }).format(new Date()));
+		const parts = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: 'numeric', hourCycle: 'h23', timeZone: 'Africa/Cairo' }).formatToParts(new Date());
+		const read = type => Number(parts.find(p => p.type === type)?.value) || 0;
+		return read('hour') + read('minute') / 60;
 	} catch {
 		return new Date().getHours();
 	}
 }
+
+/*
+ * The sky's day runs from 3 am to 3 am, the same day the sections follow.
+ * The sun's path is one wave: above the horizon by day, below it at night.
+ */
+const DAY_START = 3;
+const STATION_HOUR = { morning: 6.6, evening: 17, sleep: 22.6 };
+const skyX = hour => (((hour - DAY_START + 24) % 24) / 24) * 100;
+const HORIZON = 42;
+const skyY = hour => HORIZON + 27 * Math.cos((hour / 24) * 2 * Math.PI);
+const SUN_PATH = Array.from({ length: 49 }, (_, i) => {
+	const hour = DAY_START + i / 2;
+	return `${i ? 'L' : 'M'}${((i / 48) * 100).toFixed(2)} ${skyY(hour).toFixed(2)}`;
+}).join(' ');
 
 /** Morning until mid-afternoon, evening until late night, then sleep. */
 function sectionForHour(hour) {
@@ -132,7 +147,7 @@ function computeWeek(userId, todayProgress, allItems) {
 		const back = WEEK_DAYS - 1 - i;
 		const day = shiftYmd(today, -back);
 		const progress = back === 0 ? todayProgress : loadProgress(userId, day);
-		return { day, today: back === 0, done: allItems.filter(item => isDone(item, progress)).length };
+		return { day, today: back === 0, full: dayComplete(progress), done: allItems.filter(item => isDone(item, progress)).length };
 	});
 }
 
@@ -167,6 +182,8 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 	const suggested = useMemo(() => sectionForHour(hour), [hour]);
 
 	const [openId, setOpenId] = useState(null);
+	const [picked, setPicked] = useState(null);
+	const [showSaved, setShowSaved] = useState(false);
 	const [page, setPage] = useState(0);
 	const [dir, setDir] = useState(1);
 	const [finished, setFinished] = useState(false);
@@ -212,11 +229,8 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 	const allItems = useMemo(() => [...BUILT_IN, ...custom], [custom]);
 	const streak = useMemo(() => computeStreak(userId, progress), [userId, progress]);
 	const week = useMemo(() => computeWeek(userId, progress, allItems), [userId, progress, allItems]);
-	const todayDone = week[week.length - 1]?.done || 0;
-	const weekDone = week.reduce((sum, d) => sum + d.done, 0);
-	const weekMax = Math.max(1, ...week.map(d => d.done));
 	const hijri = useMemo(() => hijriToday(ar), [ar]);
-	const dayFmt = useMemo(() => new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-GB', { weekday: 'short', timeZone: 'UTC' }), [ar]);
+	const dayFmt = useMemo(() => new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-GB', { weekday: ar ? 'long' : 'short', timeZone: 'UTC' }), [ar]);
 
 	const sectionName = id => {
 		if (id === 'custom') return ar ? 'المحفوظ' : 'Saved';
@@ -224,15 +238,15 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 		return ar ? `أذكار ${label}` : `${label} adhkar`;
 	};
 
-	const openSection = id => {
+	const openSection = (id, at = -1) => {
 		window.clearTimeout(advanceTimer.current);
 		returnFocus.current = document.activeElement;
 		const list = itemsFor(id);
 		const firstOpen = list.findIndex(item => !isDone(item, progress));
 		setOpenId(id);
 		setDir(1);
-		setPage(firstOpen < 0 ? 0 : firstOpen);
-		setFinished(list.length > 0 && firstOpen < 0);
+		setPage(at >= 0 ? at : Math.max(0, firstOpen));
+		setFinished(at < 0 && list.length > 0 && firstOpen < 0);
 		setArmedDelete(false);
 	};
 
@@ -280,48 +294,40 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 		swipeStart.current = null;
 	}, []);
 
+	/** Records `count` for the open dhikr; once it is complete, moves on gently to the next unfinished one. */
+	const record = useCallback(
+		count => {
+			if (!current) return;
+			const target = Number(current.count) || 1;
+			if ((Number(progress[current.id]) || 0) >= target) return;
+			const next = { ...progress, [current.id]: Math.min(count, target) };
+			setProgress(next);
+			if (count < target) return;
+			window.clearTimeout(advanceTimer.current);
+			advanceTimer.current = window.setTimeout(() => {
+				const after = items.findIndex((item, i) => i > safePage && !isDone(item, next));
+				const open = after >= 0 ? after : items.findIndex(item => !isDone(item, next));
+				if (open < 0) {
+					setFinished(true);
+					return;
+				}
+				setDir(1);
+				setPage(open);
+			}, prefersReducedMotion() ? 0 : AUTO_ADVANCE_MS);
+		},
+		[current, progress, items, safePage],
+	);
 	const bump = useCallback(() => {
-		if (!current) return;
-		const need = Number(current.count) || 1;
-		const now = Number(progress[current.id]) || 0;
-		if (now >= need) return;
-		const next = { ...progress, [current.id]: now + 1 };
-		setProgress(next);
-		if (now + 1 < need) return;
-		// Finished this one: move on gently to the next unfinished dhikr, or close the section.
-		window.clearTimeout(advanceTimer.current);
-		advanceTimer.current = window.setTimeout(() => {
-			const after = items.findIndex((item, i) => i > safePage && !isDone(item, next));
-			const before = items.findIndex(item => !isDone(item, next));
-			const target = after >= 0 ? after : before;
-			if (target < 0) {
-				setFinished(true);
-				return;
-			}
-			setDir(1);
-			setPage(target);
-		}, prefersReducedMotion() ? 0 : AUTO_ADVANCE_MS);
-	}, [current, progress, items, safePage]);
+		if (current) record((Number(progress[current.id]) || 0) + 1);
+	}, [current, progress, record]);
 
-	const completeAndNext = () => {
-		if (!current) return;
+	const toggleSaved = id => {
 		window.clearTimeout(advanceTimer.current);
-		const need = Number(current.count) || 1;
-		const next = isDone(current, progress) ? progress : { ...progress, [current.id]: need };
-		if (next !== progress) setProgress(next);
-		setArmedDelete(false);
-		if (safePage < items.length - 1) {
-			setDir(1);
-			setPage(safePage + 1);
-			return;
-		}
-		const open = items.findIndex(item => !isDone(item, next));
-		if (open < 0) {
-			setFinished(true);
-			return;
-		}
-		setDir(1);
-		setPage(open);
+		setFavorites(prev => {
+			const next = new Set(prev);
+			if (!next.delete(id)) next.add(id);
+			return next;
+		});
 	};
 
 	const resetItem = () => {
@@ -426,55 +432,72 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 	const need = current ? Number(current.count) || 1 : 1;
 	const taps = current ? Math.min(Number(progress[current.id]) || 0, need) : 0;
 	const done = current ? taps >= need : false;
+	const saved = current ? current.custom || favorites.has(current.id) : false;
 	const openStats = openId ? sectionStats[openId] : { total: 0, done: 0 };
 	const isComplete = id => sectionStats[id].total > 0 && sectionStats[id].done === sectionStats[id].total;
 	// What to read next: the section for this time of day, or the next unfinished one after it.
 	const nextUp = isComplete(suggested)
 		? DAY_ORDER.slice(DAY_ORDER.indexOf(suggested) + 1).find(id => !isComplete(id)) || null
 		: suggested;
+	const sky = picked || nextUp || suggested;
+	const skyStats = sectionStats[sky];
+	const skyLeft = skyStats.total - skyStats.done;
+	const listId = showSaved ? 'custom' : sky;
+	const list = itemsFor(listId);
+	const dayTotal = DAY_ORDER.reduce((sum, id) => sum + sectionStats[id].total, 0);
 	const greeting =
 		suggested === 'morning'
 			? ar ? 'صباح الخير' : 'Good morning'
 			: suggested === 'evening'
 				? ar ? 'مساء الخير' : 'Good evening'
-				: ar ? 'تصبح على خير' : 'Good night';
-	const NextIcon2 = nextUp ? SECTION_ICONS[nextUp] : Check;
-	const dayTotal = DAY_ORDER.reduce((sum, id) => sum + sectionStats[id].total, 0);
-	const dayDone = DAY_ORDER.reduce((sum, id) => sum + sectionStats[id].done, 0);
-	const dayPct = dayTotal ? dayDone / dayTotal : 0;
-	const RING_R = 42;
-	const RING_C = 2 * Math.PI * RING_R;
-	const nextStats = nextUp ? sectionStats[nextUp] : null;
-	const nextStarted = nextStats ? nextStats.done > 0 : false;
+				: ar ? 'ليلة هادئة' : 'Good night';
 	const PrevIcon = ar ? ChevronRight : ChevronLeft;
 	const NextIcon = ar ? ChevronLeft : ChevronRight;
+	const along = hour => `${ar ? 100 - skyX(hour) : skyX(hour)}%`;
+	const sunUp = skyY(hour) < HORIZON;
+
+	const pickSection = id => {
+		setPicked(id);
+		setShowSaved(false);
+	};
 
 	const reader = openId ? (
-		<div className="adk-reader" dir={ar ? 'rtl' : 'ltr'} role="dialog" aria-modal="true" aria-label={sectionName(openId)}>
+		<div
+			className={`adk-reader adk-tone--${openId === 'custom' ? sky : openId}`}
+			dir={ar ? 'rtl' : 'ltr'}
+			role="dialog"
+			aria-modal="true"
+			aria-label={sectionName(openId)}
+		>
 			<div className="adk-reader__bar">
 				<div className="adk-reader__row">
 					<button type="button" className="adk-icon-btn" onClick={closeReader} aria-label={ar ? 'رجوع إلى أذكاري' : 'Back to My Adhkar'} autoFocus>
 						<X size={22} aria-hidden />
 					</button>
 					<div className="adk-reader__title">
-						<div className="adk-reader__name">
-							<span className="adk-reader__name-text">{sectionName(openId)}</span>
-							{items.length > 0 ? (
-								<span className="adk-reader__count" aria-live="polite">
-									{current && !finished
-										? ar
-											? `${fmt(safePage + 1)} من ${fmt(items.length)}`
-											: `${safePage + 1} of ${items.length}`
-										: ar
-											? `${fmt(openStats.done)} من ${fmt(openStats.total)}`
-											: `${openStats.done} of ${openStats.total}`}
-								</span>
-							) : null}
-						</div>
+						<span className="adk-reader__name">{sectionName(openId)}</span>
+						{items.length > 0 ? (
+							<span className="adk-reader__count" aria-live="polite">
+								{current && !finished
+									? ar
+										? `${fmt(safePage + 1)} من ${fmt(items.length)}`
+										: `${safePage + 1} of ${items.length}`
+									: ar
+										? `${fmt(openStats.done)} من ${fmt(openStats.total)}`
+										: `${openStats.done} of ${openStats.total}`}
+							</span>
+						) : null}
 					</div>
-					{openId === 'custom' ? (
-						<button type="button" className="adk-icon-btn" onClick={() => setComposerOpen(true)} aria-label={ar ? 'أضف دعاءً' : 'Add a dua'}>
-							<Plus size={22} aria-hidden />
+					{current && !finished && !current.custom ? (
+						<button
+							type="button"
+							className={`adk-icon-btn ${saved ? 'is-on' : ''}`}
+							onClick={() => toggleSaved(current.id)}
+							aria-pressed={saved}
+							aria-label={ar ? 'احفظ هذا الذكر' : 'Save this dhikr'}
+							title={saved ? (ar ? 'محفوظ' : 'Saved') : ar ? 'احفظ' : 'Save'}
+						>
+							<Bookmark size={21} fill={saved ? 'currentColor' : 'none'} aria-hidden />
 						</button>
 					) : null}
 					{current && !finished && current.custom ? (
@@ -483,15 +506,17 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 							onClick={() => (armedDelete ? removeCustom(current.id) : setArmedDelete(true))}
 							onBlur={() => setArmedDelete(false)}
 							aria-label={armedDelete ? (ar ? 'اضغط مرة أخرى للحذف' : 'Tap again to delete') : ar ? 'حذف الدعاء' : 'Delete dua'}
-							title={armedDelete ? (ar ? 'اضغط مرة أخرى للحذف' : 'Tap again to delete') : ar ? 'حذف' : 'Delete'}
 							className={`adk-icon-btn adk-icon-btn--danger ${armedDelete ? 'is-armed' : ''}`}
 						>
 							<Trash2 size={20} aria-hidden />
+							{armedDelete ? <span>{ar ? 'احذف؟' : 'Delete?'}</span> : null}
 						</button>
 					) : null}
 				</div>
 				<div className="adk-reader__progress" aria-hidden>
-					<span style={{ width: `${openStats.total ? (openStats.done / openStats.total) * 100 : 0}%` }} />
+					{items.map((item, i) => (
+						<span key={item.id} className={`${isDone(item, progress) ? 'is-done' : ''} ${i === safePage && !finished ? 'is-here' : ''}`} />
+					))}
 				</div>
 			</div>
 
@@ -501,410 +526,258 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 				onPointerUp={onReaderPointerUp}
 				onPointerCancel={onReaderPointerCancel}
 			>
-				<div className="adk-reader__inner">
-					<section className="adk-card" aria-live="polite">
-						{!current ? (
-							<div className="adk-done">
-								<span className="adk-done__mark" style={{ background: 'var(--adk-olive)' }}>
-									<BookMarked size={30} aria-hidden />
-								</span>
-								<h2 className="adk-done__title">{ar ? 'لا شيء محفوظ بعد' : 'Nothing saved yet'}</h2>
-								<p className="adk-done__sub">
-									{ar
-										? 'وأنت تقرأ، اضغط علامة الحفظ على أي ذكر تحبه ليظهر هنا، أو أضف دعاءً تكتبه بنفسك. كل ذلك يبقى على جهازك.'
-										: 'While reading, tap the bookmark on any dhikr you love to keep it here, or add a dua of your own. It all stays on this device.'}
+				{!current ? (
+					<div className="adk-done">
+						<h2 className="adk-done__title">{ar ? 'لا شيء محفوظ بعد' : 'Nothing saved yet'}</h2>
+						<div className="adk-done__actions">
+							<button type="button" className="adk-btn" onClick={closeReader}>
+								{ar ? 'رجوع' : 'Back'}
+							</button>
+						</div>
+					</div>
+				) : finished ? (
+					<div className="adk-done">
+						<span className="adk-done__mark">
+							<Check size={34} strokeWidth={2.6} aria-hidden />
+						</span>
+						<h2 className="adk-done__title adk-serif">{ar ? `أتممت ${sectionName(openId)}` : `${sectionName(openId)} complete`}</h2>
+						<p className="adk-done__sub">{ar ? 'تقبّل الله منك، وجعلها في ميزان حسناتك.' : 'May Allah accept it from you.'}</p>
+						<div className="adk-done__actions">
+							<button type="button" className="adk-btn" onClick={closeReader}>
+								{ar ? 'رجوع إلى أذكاري' : 'Back to My Adhkar'}
+							</button>
+							<button type="button" className="adk-btn adk-btn--quiet" onClick={() => goTo(0)}>
+								<BookOpen size={18} aria-hidden />
+								{ar ? 'راجع الأذكار' : 'Review'}
+							</button>
+							<button type="button" className="adk-btn adk-btn--quiet" onClick={resetSection}>
+								<RotateCcw size={18} aria-hidden />
+								{ar ? 'ابدأ من جديد' : 'Start over'}
+							</button>
+						</div>
+					</div>
+				) : (
+					<article key={current.id} className={`adk-page ${dir > 0 ? 'adk-in-next' : 'adk-in-prev'}`}>
+						{/* Tapping the text counts too; the button below is the labelled control. */}
+						<div className={`adk-tap ${done ? 'is-done' : ''}`} onClick={bump} lang="ar" dir="rtl">
+							{(current.parts?.length ? current.parts : [current.text]).map((part, i) => (
+								<p key={i} className={`adk-text adk-serif ${part.length > 260 || current.parts?.length ? 'is-long' : ''}`}>
+									{part}
 								</p>
-								<div className="adk-done__actions">
-									<button type="button" className="adk-btn" onClick={() => setComposerOpen(true)}>
-										<Plus size={18} aria-hidden />
-										{ar ? 'أضف دعاءً' : 'Add a dua'}
-									</button>
-								</div>
-							</div>
-						) : finished ? (
-							<div className="adk-done adk-rise">
-								<span className="adk-done__mark">
-									<Check size={36} strokeWidth={3} aria-hidden />
-								</span>
-								<h2 className="adk-done__title">{ar ? `أتممت ${sectionName(openId)}` : `${sectionName(openId)} complete`}</h2>
-								<p className="adk-done__sub">{ar ? 'تقبّل الله منك، وجعلها في ميزان حسناتك.' : 'May Allah accept it from you.'}</p>
-								<div className="adk-done__actions">
-									<button type="button" className="adk-btn" onClick={closeReader}>
-										<Check size={18} aria-hidden />
-										{ar ? 'تمّ، رجوع' : 'Done'}
-									</button>
-									<button type="button" className="adk-btn adk-btn--quiet" onClick={() => goTo(0)}>
-										<BookOpen size={18} aria-hidden />
-										{ar ? 'راجع الأذكار' : 'Review'}
-									</button>
-									<button type="button" className="adk-btn adk-btn--quiet" onClick={resetSection}>
-										<RotateCcw size={18} aria-hidden />
-										{ar ? 'ابدأ من جديد' : 'Start over'}
-									</button>
-								</div>
-							</div>
-						) : (
-							<article key={current.id} className={dir > 0 ? 'adk-in-next' : 'adk-in-prev'}>
-								<div className="adk-card__body">
-									<div className="adk-orn" aria-hidden>
-										<span />
-										<svg viewBox="0 0 24 24" width="16" height="16">
-											<path d="M12 2l2.6 4.2L19 4l-1.4 4.8L22 12l-4.4 3.2L19 20l-4.4-2.2L12 22l-2.6-4.2L5 20l1.4-4.8L2 12l4.4-3.2L5 4l4.4 2.2z" />
-										</svg>
-										<span />
-									</div>
-									<div
-										role="button"
-										tabIndex={0}
-										aria-disabled={done || undefined}
-										aria-label={
-											done
-												? ar ? 'اكتمل هذا الذكر' : 'This dhikr is complete'
-												: ar ? `اضغط على الذكر مع كل مرة تقرؤه، ${fmt(taps)} من ${fmt(need)}` : `Tap the dhikr each time you say it, ${taps} of ${need}`
-										}
-										onClick={bump}
-										className={`adk-tap ${done ? 'is-done' : ''} ${current.parts?.length ? 'has-parts' : ''}`}
-									>
-										{current.parts?.length ? (
-											<div className="adk-parts" lang="ar" dir="rtl">
-												{current.parts.map((part, i) => (
-													<p
-														key={i}
-														className={`adk-text adk-serif ${part.length > 160 ? 'is-long' : ''}`}
-													>
-														{part}
-													</p>
-												))}
-											</div>
-										) : (
-											<p className={`adk-text adk-serif ${current.text.length > 260 ? 'is-long' : ''}`} lang="ar" dir="rtl">
-												{current.text}
-											</p>
-										)}
-									</div>
+							))}
+						</div>
 
-									{need > 1 || done || taps > 0 ? (
-										<div className={`adk-reps ${done ? 'is-done' : ''}`}>
-											{need > 1 ? (
-												need <= 10 ? (
-													<span className="adk-reps__dots" aria-hidden>
-														{Array.from({ length: need }, (_, i) => (
-															<span key={i} className={i < taps ? 'is-on' : ''} />
-														))}
-													</span>
-												) : (
-													<span className="adk-reps__bar" aria-hidden>
-														<span style={{ width: `${(taps / need) * 100}%` }} />
-													</span>
-												)
-											) : null}
-											{need > 1 || done ? (
-												<span className="adk-reps__label" key={`${current.id}-${taps}`}>
-													{done ? (
-														<>
-															<Check size={14} strokeWidth={3} aria-hidden />
-															{ar ? 'تمّ' : 'Done'}
-														</>
-													) : need > 10 ? (
-														<span dir="ltr">{fmt(taps)} / {fmt(need)}</span>
-													) : (
-														repeatLabel(need, ar, fmt)
-													)}
-												</span>
-											) : null}
-											{taps > 0 ? (
-												<button type="button" className="adk-reps__reset" onClick={resetItem} aria-label={ar ? 'تصفير العدّ' : 'Reset count'} title={ar ? 'تصفير العدّ' : 'Reset count'}>
-													<RotateCcw size={14} aria-hidden />
-												</button>
-											) : null}
-										</div>
-									) : null}
-								</div>
-
-								{/* Benefit, explanation, and source stay open — always Arabic as in the source. */}
-								<div className="adk-note" dir="rtl" lang="ar">
-									<div className="adk-note__sum">
-										<Sparkles size={18} className="adk-note__icon" aria-hidden />
-										<span className="adk-note__body">
-											<span className="adk-note__label">الفائدة</span>
-											<span className="adk-note__text adk-naskh">{current.benefit}</span>
-										</span>
-									</div>
-									{(current.explanation || current.source) ? (
-										<div className="adk-note__more">
-											{current.explanation ? <p className="adk-naskh">{current.explanation}</p> : null}
-											{current.source ? (
-												<p className="adk-source">
-													<BookOpen size={15} aria-hidden style={{ flex: 'none', marginTop: 4 }} />
-													<span className="adk-naskh">المصدر: {current.source}</span>
-												</p>
-											) : null}
-										</div>
-									) : null}
-								</div>
-
-							</article>
-						)}
-					</section>
-				</div>
+						{/* Benefit, explanation, and source stay open, always Arabic as in the source. */}
+						<div className="adk-note" dir="rtl" lang="ar">
+							<p className="adk-note__lead adk-naskh">{current.benefit}</p>
+							{current.explanation && current.explanation !== current.benefit ? <p className="adk-naskh">{current.explanation}</p> : null}
+							{current.source ? <p className="adk-note__source adk-naskh">المصدر: {current.source}</p> : null}
+						</div>
+					</article>
+				)}
 			</div>
 
 			{current && !finished ? (
-				<nav className="adk-dock" aria-label={ar ? 'التنقل بين الأذكار' : 'Move between adhkar'}>
-					<button type="button" className="adk-nav__btn" disabled={safePage <= 0} onClick={() => goTo(safePage - 1)}>
-						<PrevIcon size={20} aria-hidden />
-						{ar ? 'السابق' : 'Previous'}
-					</button>
-					<span className="adk-nav__kbd">
-						{ar
-							? 'اسحب يمين أو شمال للتنقل · اضغط الذكر للعدّ'
-							: 'Swipe left or right to move · Tap the text to count'}
-					</span>
-					<button type="button" className="adk-nav__btn adk-nav__btn--next" onClick={completeAndNext}>
-						{safePage >= items.length - 1 ? (ar ? 'إنهاء' : 'Finish') : ar ? 'التالي' : 'Next'}
-						{safePage >= items.length - 1 ? <Check size={20} aria-hidden /> : <NextIcon size={20} aria-hidden />}
-					</button>
-				</nav>
+				<div className="adk-dock">
+					<div className="adk-dock__row">
+						<button type="button" className="adk-dock__move" disabled={safePage <= 0} onClick={() => goTo(safePage - 1)} aria-label={ar ? 'الذكر السابق' : 'Previous dhikr'}>
+							<PrevIcon size={24} aria-hidden />
+						</button>
+						<button
+							type="button"
+							className={`adk-count ${done ? 'is-done' : ''}`}
+							onClick={bump}
+							aria-disabled={done || undefined}
+							aria-label={
+								done
+									? ar ? 'اكتمل هذا الذكر' : 'This dhikr is complete'
+									: ar ? `عُدّ مرة، ${fmt(taps)} من ${fmt(need)}` : `Count once, ${taps} of ${need}`
+							}
+						>
+							<svg viewBox="0 0 100 100" aria-hidden>
+								<circle cx="50" cy="50" r="46" />
+								<circle className="is-fill" cx="50" cy="50" r="46" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - (taps / need) * 100} />
+							</svg>
+							{done ? (
+								<Check size={34} strokeWidth={2.6} aria-hidden />
+							) : (
+								<span className="adk-count__num" key={taps}>
+									{fmt(need - taps)}
+								</span>
+							)}
+						</button>
+						<button type="button" className="adk-dock__move" disabled={safePage >= items.length - 1} onClick={() => goTo(safePage + 1)} aria-label={ar ? 'الذكر التالي' : 'Next dhikr'}>
+							<NextIcon size={24} aria-hidden />
+						</button>
+					</div>
+					<div className="adk-dock__foot">
+						{done ? (
+							<button type="button" className="adk-link" onClick={resetItem}>
+								<RotateCcw size={14} aria-hidden />
+								{ar ? 'أعد العدّ' : 'Count again'}
+							</button>
+						) : need > 3 ? (
+							<button type="button" className="adk-link" onClick={() => record(need)}>
+								<CheckCheck size={15} aria-hidden />
+								{ar ? `قرأتها ${repeatLabel(need, ar, fmt)}` : `I said it ${repeatLabel(need, ar, fmt)}`}
+							</button>
+						) : (
+							<span>{taps ? (ar ? 'اضغط مع كل مرة' : 'Tap each time you say it') : ar ? `تُقال ${repeatLabel(need, ar, fmt)}` : `Say it ${repeatLabel(need, ar, fmt).toLowerCase()}`}</span>
+						)}
+					</div>
+				</div>
 			) : null}
 		</div>
 	) : null;
 
 	return (
-		<div className="adk wa-dk" dir={ar ? 'rtl' : 'ltr'}>
-			<div className="adk__home">
-				<div className="adk-layout">
-					<div className="adk-main">
-						<section className="adk-today" aria-label={ar ? 'اليوم' : 'Today'}>
-							<div className="adk-top">
-								<span className="adk-date">
-									{suggested === 'morning' ? <Sunrise size={15} aria-hidden /> : <Moon size={15} aria-hidden />}
-									{hijri}
-								</span>
-								{onExit ? (
-									<button type="button" className="adk-icon-btn adk-top__back" onClick={onExit} aria-label={ar ? 'رجوع إلى المحادثات' : 'Back to chats'}>
-										<ArrowRight size={21} className={ar ? '' : 'rotate-180'} aria-hidden />
-									</button>
-								) : null}
-							</div>
-
-							<div className="adk-today__main">
-								<div className="adk-today__copy">
-									<h1 className={`adk-hello ${ar ? 'adk-serif' : 'is-latin'}`}>{greeting}</h1>
-									{nextUp ? (
-										<>
-											<p className="adk-today__lead">
-												{nextStarted
-													? ar
-														? `بقي ${adhkarWord(nextStats.total - nextStats.done, ar, fmt)}`
-														: `${nextStats.total - nextStats.done} left`
-													: nextUp === suggested
-														? ar ? `هذا وقتها · ${adhkarWord(nextStats.total, ar, fmt)}` : `It's their time · ${nextStats.total} adhkar`
-														: ar ? `التالي في يومك · ${adhkarWord(nextStats.total, ar, fmt)}` : `Next in your day · ${nextStats.total} adhkar`}
-											</p>
-											<button type="button" className="adk-start" onClick={() => openSection(nextUp)}>
-												<span className="adk-start__icon">
-													<NextIcon2 size={18} aria-hidden />
-												</span>
-												<span className="adk-start__title">
-													{nextStarted
-														? ar ? `أكمل ${sectionName(nextUp)}` : `Continue ${sectionName(nextUp)}`
-														: ar ? `ابدأ ${sectionName(nextUp)}` : `Start ${sectionName(nextUp)}`}
-												</span>
-												{ar ? <ChevronLeft size={18} className="adk-start__chev" aria-hidden /> : <ChevronRight size={18} className="adk-start__chev" aria-hidden />}
-											</button>
-										</>
-									) : (
-										<div className="adk-alldone">
-											<span className="adk-alldone__mark">
-												<Check size={18} strokeWidth={3} aria-hidden />
-											</span>
-											<span>{ar ? 'أتممت أذكار اليوم، تقبّل الله منك.' : "You completed today's adhkar. May Allah accept it."}</span>
-										</div>
-									)}
-								</div>
-
-								<div
-									className="adk-today__ring"
-									role="img"
-									aria-label={ar ? `أذكار اليوم: ${fmt(dayDone)} من ${fmt(dayTotal)}` : `Today's adhkar: ${dayDone} of ${dayTotal}`}
-								>
-									<svg viewBox="0 0 100 100" aria-hidden>
-										<circle className="adk-today__ring-track" cx="50" cy="50" r={RING_R} />
-										<circle
-											className="adk-today__ring-fill"
-											cx="50"
-											cy="50"
-											r={RING_R}
-											strokeDasharray={RING_C}
-											strokeDashoffset={RING_C * (1 - dayPct)}
-										/>
-									</svg>
-									<span className="adk-today__ring-num">
-										<b>{fmt(Math.round(dayPct * 100))}%</b>
-										<small dir="ltr">{`${fmt(dayDone)}/${fmt(dayTotal)}`}</small>
-									</span>
-								</div>
-							</div>
-
-							<div className="adk-day" role="list" aria-label={ar ? 'يومك' : 'Your day'}>
-								{DAY_ORDER.map(id => {
-									const st = sectionStats[id];
-									const complete = isComplete(id);
-									const Icon = SECTION_ICONS[id];
-									const label = ar ? ADHKAR_SECTIONS.find(x => x.id === id)?.labelAr : ADHKAR_SECTIONS.find(x => x.id === id)?.labelEn;
-									return (
-										<button
-											key={id}
-											type="button"
-											role="listitem"
-											onClick={() => openSection(id)}
-											className={`adk-day__item ${complete ? 'is-done' : ''} ${id === nextUp ? 'is-next' : ''}`}
-										>
-											<span className="adk-day__head">
-												<span className="adk-day__icon">{complete ? <Check size={14} strokeWidth={3} aria-hidden /> : <Icon size={14} aria-hidden />}</span>
-												<span className="adk-day__label">{label}</span>
-												<span className="adk-day__count" dir="ltr">{`${fmt(st.done)}/${fmt(st.total)}`}</span>
-											</span>
-											<span className="adk-day__bar" aria-hidden>
-												<span style={{ width: `${st.total ? (st.done / st.total) * 100 : 0}%` }} />
-											</span>
-										</button>
-									);
-								})}
-							</div>
-						</section>
-
-						<h2 className="adk-h2">
-							{ar ? 'الأذكار' : 'Adhkar'}
-							<span className="adk-h2__aside">{ar ? 'اختر قسمًا لتقرأه ذكرًا ذكرًا' : 'Pick one to read, one dhikr at a time'}</span>
-						</h2>
-						<div className="adk-list">
-							{ADHKAR_SECTIONS.map(section => {
-								const Icon = SECTION_ICONS[section.id] || BookOpen;
-								const st = sectionStats[section.id];
-								const complete = isComplete(section.id);
-								const pct = st.total ? st.done / st.total : 0;
-								return (
-									<button
-										key={section.id}
-										type="button"
-										onClick={() => openSection(section.id)}
-										className={`adk-row adk-row--${section.id} ${complete ? 'is-done' : ''} ${section.id === nextUp ? 'is-next' : ''}`}
-									>
-										<span className="adk-row__icon">
-											<Icon size={20} aria-hidden />
-										</span>
-										<span className="adk-row__text">
-											<span className="adk-row__name">
-												{sectionName(section.id)}
-												{section.id === nextUp ? <span className="adk-row__badge">{ar ? 'وقتها الآن' : 'Now'}</span> : null}
-											</span>
-											<span className="adk-row__meta">
-												{section.id === 'custom' && !st.total
-													? ar ? 'أدعيتك وما حفظته أثناء القراءة' : 'Your duas and bookmarks'
-													: complete
-														? ar ? `تمّت · ${adhkarWord(st.total, ar, fmt)}` : `Done · ${st.total} adhkar`
-														: st.done
-															? ar ? `أتممت ${fmt(st.done)} من ${fmt(st.total)}` : `${st.done} of ${st.total} done`
-															: adhkarWord(st.total, ar, fmt)}
-											</span>
-											{st.total ? (
-												<span className="adk-row__bar" aria-hidden>
-													<span style={{ width: `${pct * 100}%` }} />
-												</span>
-											) : null}
-										</span>
-										{st.total ? (
-											complete ? (
-												<span className="adk-row__state is-done" aria-hidden>
-													<Check size={14} strokeWidth={3} />
-												</span>
-											) : (
-												<span className="adk-row__state" dir="ltr" aria-hidden>
-													{`${fmt(st.done)}/${fmt(st.total)}`}
-												</span>
-											)
-										) : (
-											<span className="adk-row__add" aria-hidden>
-												<Plus size={16} />
-											</span>
-										)}
-										{ar ? <ChevronLeft size={18} className="adk-row__chev" aria-hidden /> : <ChevronRight size={18} className="adk-row__chev" aria-hidden />}
-									</button>
-								);
-							})}
-						</div>
+		<div className={`adk wa-dk adk-tone--${sky}`} dir={ar ? 'rtl' : 'ltr'}>
+			<section className="adk-sky" aria-label={ar ? 'يومك' : 'Your day'}>
+				{DAY_ORDER.map(id => (
+					<span key={id} className={`adk-sky__air is-${id} ${id === sky ? 'is-on' : ''}`} aria-hidden />
+				))}
+				<div className="adk-sky__in">
+					<div className="adk-sky__top">
+						{onExit ? (
+							<button type="button" className="adk-sky__btn adk-sky__back" onClick={onExit} aria-label={ar ? 'رجوع إلى المحادثات' : 'Back to chats'}>
+								<ArrowRight size={21} className={ar ? '' : 'rotate-180'} aria-hidden />
+							</button>
+						) : null}
+						<span className="adk-sky__date">{hijri}</span>
+						<button type="button" className={`adk-sky__btn ${showSaved ? 'is-on' : ''}`} onClick={() => setShowSaved(v => !v)} aria-pressed={showSaved}>
+							<Bookmark size={17} fill={showSaved ? 'currentColor' : 'none'} aria-hidden />
+							{ar ? 'المحفوظ' : 'Saved'}
+							{savedItems.length ? <b>{fmt(savedItems.length)}</b> : null}
+						</button>
 					</div>
 
-					<aside className="adk-side" aria-label={ar ? 'إحصائياتك' : 'Your stats'}>
-						<section className="adk-panel">
-							<h2 className="adk-panel__title">
-								{ar ? 'إحصائياتك' : 'Your stats'}
-								<span className="adk-h2__aside">{ar ? 'على هذا الجهاز' : 'On this device'}</span>
-							</h2>
-							<div className="adk-nums">
-								<div className="adk-num">
-									<span className="adk-num__label">
-										<CalendarCheck size={14} aria-hidden />
-										{ar ? 'اليوم' : 'Today'}
-									</span>
-									<span className="adk-num__value">
-										{fmt(todayDone)}
-										<span className="adk-num__unit">{ar ? 'ذكر' : 'done'}</span>
-									</span>
-								</div>
-								<div className={`adk-num ${streak ? 'is-streak' : ''}`}>
-									<span className="adk-num__label">
-										<Flame size={14} aria-hidden />
-										{ar ? 'أيام متتالية' : 'Day streak'}
-									</span>
-									<span className="adk-num__value">
-										{fmt(streak)}
-										<span className="adk-num__unit">{ar ? 'يوم' : streak === 1 ? 'day' : 'days'}</span>
-									</span>
-								</div>
-								<div className="adk-num">
-									<span className="adk-num__label">
-										<BarChart3 size={14} aria-hidden />
-										{ar ? 'آخر 7 أيام' : 'Last 7 days'}
-									</span>
-									<span className="adk-num__value">
-										{fmt(weekDone)}
-										<span className="adk-num__unit">{ar ? 'ذكر' : 'done'}</span>
-									</span>
-								</div>
-							</div>
-
-							<div className="adk-week">
-								<p className="adk-week__title">{ar ? 'الأذكار التي أتممتها كل يوم' : 'Adhkar completed each day'}</p>
-								<div className="adk-week__chart">
-									<div className="adk-week__bars" role="img" aria-label={week.map(d => `${dayFmt.format(new Date(`${d.day}T12:00:00Z`))}: ${d.done}`).join('، ')}>
-										{week.map(d => (
-											<div key={d.day} className="adk-week__col">
-												<span className="adk-week__val">{d.done ? fmt(d.done) : ''}</span>
-												<span
-													className={`adk-week__bar ${d.today ? 'is-today' : d.done ? 'is-on' : ''}`}
-													style={{ height: `${d.done ? Math.max(8, (d.done / weekMax) * 100) : 0}%` }}
-												/>
-												<span className={`adk-week__day ${d.today ? 'is-today' : ''}`}>{d.today ? (ar ? 'اليوم' : 'Today') : dayFmt.format(new Date(`${d.day}T12:00:00Z`))}</span>
-											</div>
-										))}
-									</div>
-									{!weekDone ? (
-										<p className="adk-week__empty">
-											{ar ? 'لم تُتمّ أذكارًا هذا الأسبوع بعد — ابدأ اليوم.' : 'Nothing completed this week yet — start today.'}
-										</p>
-									) : null}
-								</div>
-							</div>
-							<p className="adk-hint">
-								{ar
-									? 'اليوم الذي تُتمّ فيه أذكار الصباح أو المساء كاملة يُحسب في الأيام المتتالية.'
-									: 'A day counts toward your streak when you finish all the morning or evening adhkar.'}
+					<div className="adk-sky__say">
+						<div>
+							<h1 className={`adk-hello ${ar ? 'adk-serif' : ''}`}>{greeting}</h1>
+							<p>
+								{!nextUp && !picked
+									? ar ? 'أتممت أذكار اليوم، تقبّل الله منك.' : "You completed today's adhkar. May Allah accept it."
+									: !skyLeft
+										? ar ? `أتممت ${sectionName(sky)}، تقبّل الله منك.` : `${sectionName(sky)} complete. May Allah accept it.`
+										: skyStats.done
+											? ar ? `بقي لك ${adhkarWord(skyLeft, ar, fmt)} من ${sectionName(sky)}` : `${adhkarWord(skyLeft, ar, fmt)} left in ${sectionName(sky)}`
+											: ar ? `${sectionName(sky)}، ${adhkarWord(skyStats.total, ar, fmt)}` : `${sectionName(sky)}, ${adhkarWord(skyStats.total, ar, fmt)}`}
 							</p>
-						</section>
-					</aside>
+						</div>
+						<button type="button" className="adk-start" onClick={() => openSection(sky)}>
+							{!skyLeft
+								? ar ? 'اقرأها مرة أخرى' : 'Read again'
+								: skyStats.done
+									? ar ? 'أكمل القراءة' : 'Continue'
+									: ar ? 'ابدأ القراءة' : 'Start reading'}
+						</button>
+					</div>
+
 				</div>
+				<div className="adk-path">
+					<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+						<rect x="0" y={HORIZON} width="100" height={100 - HORIZON} />
+						<path d={SUN_PATH} />
+					</svg>
+					<span className={`adk-path__sun ${sunUp ? '' : 'is-moon'}`} style={{ left: along(hour), top: `${skyY(hour)}%` }} aria-hidden />
+					{DAY_ORDER.map(id => {
+						const st = sectionStats[id];
+						const complete = isComplete(id);
+						const Icon = complete ? Check : SECTION_ICONS[id];
+						const section = ADHKAR_SECTIONS.find(x => x.id === id);
+						return (
+							<button
+								key={id}
+								type="button"
+								className={`adk-stop ${id === sky ? 'is-on' : ''}`}
+								style={{ left: along(STATION_HOUR[id]), top: `${skyY(STATION_HOUR[id])}%` }}
+								onClick={() => pickSection(id)}
+								aria-pressed={id === sky}
+								aria-label={ar ? `${sectionName(id)}، ${fmt(st.done)} من ${fmt(st.total)}` : `${sectionName(id)}, ${st.done} of ${st.total}`}
+							>
+								<Icon size={16} strokeWidth={complete ? 3 : 2} aria-hidden />
+								{ar ? section?.labelAr : section?.labelEn}
+								{st.done && !complete ? <small dir="ltr">{`${fmt(st.done)}/${fmt(st.total)}`}</small> : null}
+							</button>
+						);
+					})}
+				</div>
+			</section>
+
+			<div className="adk-body">
+				<section className="adk-week" aria-label={ar ? 'آخر 7 أيام' : 'Last 7 days'}>
+					<h2 className="adk-week__title">
+						<Flame size={18} className={streak ? 'is-lit' : ''} aria-hidden />
+						{streak
+							? ar
+								? streak === 1 ? 'يوم واحد متواصل' : streak === 2 ? 'يومان متواصلان' : `${fmt(streak)} ${streak <= 10 ? 'أيام متواصلة' : 'يومًا متواصلًا'}`
+								: `${streak} ${streak === 1 ? 'day' : 'days'} in a row`
+							: ar ? 'ابدأ أيامك المتواصلة اليوم' : 'Start your streak today'}
+					</h2>
+					<ol className="adk-week__days">
+						{week.map(d => {
+							const name = dayFmt.format(new Date(`${d.day}T12:00:00Z`));
+							const text = `${name}: ${adhkarWord(d.done, ar, fmt)}`;
+							return (
+								<li key={d.day} className={`${d.today ? 'is-today' : ''} ${d.full ? 'is-full' : ''}`} title={d.done ? text : name}>
+									<span className="adk-week__dot" style={{ '--part': `${Math.min(100, (d.done / dayTotal) * 100)}%` }} aria-hidden>
+										<i>{d.full ? <Check size={15} strokeWidth={3} /> : d.done ? fmt(d.done) : ''}</i>
+									</span>
+									<span className="adk-week__name">{d.today ? (ar ? 'اليوم' : 'Today') : name}</span>
+									<span className="sr-only">{d.done ? text : ar ? 'لا شيء' : 'none'}</span>
+								</li>
+							);
+						})}
+					</ol>
+					<p className="adk-week__hint">
+						{ar ? 'يُحسب اليوم إذا أتممت أذكار الصباح أو المساء كاملة.' : 'A day counts when you finish all the morning or evening adhkar.'}
+					</p>
+				</section>
+
+				<section className="adk-list" aria-label={sectionName(listId)}>
+					<div className="adk-list__head">
+						<h2>{sectionName(listId)}</h2>
+						{showSaved ? (
+							<button type="button" className="adk-link" onClick={() => setComposerOpen(true)}>
+								<Plus size={17} aria-hidden />
+								{ar ? 'أضف دعاءً' : 'Add a dua'}
+							</button>
+						) : null}
+					</div>
+					{list.length ? (
+						<ol key={listId} className="adk-list__rows">
+							{list.map((item, i) => {
+								const count = Number(item.count) || 1;
+								const complete = isDone(item, progress);
+								return (
+									<li key={item.id}>
+										<button type="button" className={`adk-row ${complete ? 'is-done' : ''}`} onClick={() => openSection(listId, i)}>
+											<span className="adk-row__mark" aria-hidden>
+												{complete ? <Check size={14} strokeWidth={3} /> : null}
+											</span>
+											<span className="adk-row__text adk-serif" lang="ar" dir="rtl">
+												{item.text}
+											</span>
+											<span className="adk-row__times">{complete ? (ar ? 'تمّ' : 'Done') : repeatLabel(count, ar, fmt)}</span>
+										</button>
+									</li>
+								);
+							})}
+						</ol>
+					) : (
+						<div className="adk-empty">
+							<p>
+								{ar
+									? 'أثناء القراءة اضغط علامة الحفظ على أي ذكر تحبه ليظهر هنا، أو أضف دعاءً تكتبه بنفسك. كل ذلك يبقى على جهازك.'
+									: 'While reading, tap the bookmark on any dhikr you love to keep it here, or add a dua of your own. It all stays on this device.'}
+							</p>
+							<button type="button" className="adk-btn" onClick={() => setComposerOpen(true)}>
+								<Plus size={18} aria-hidden />
+								{ar ? 'أضف دعاءً' : 'Add a dua'}
+							</button>
+						</div>
+					)}
+				</section>
 			</div>
 
 			{mounted && reader ? createPortal(reader, document.body) : null}
@@ -920,15 +793,15 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 								onKeyDown={event => event.key === 'Escape' && setComposerOpen(false)}
 								className="adk-sheet__panel"
 							>
-								<div className="mb-4 flex items-center justify-between gap-3">
-									<h2 className="text-lg font-extrabold" style={{ color: 'var(--adk-ink)' }}>
+								<div className="adk-sheet__head">
+									<h2>
 										{ar ? 'دعاء جديد' : 'New dua'}
 									</h2>
 									<button type="button" onClick={() => setComposerOpen(false)} className="adk-icon-btn" aria-label={ar ? 'إغلاق' : 'Close'}>
 										<X size={20} aria-hidden />
 									</button>
 								</div>
-								<form className="flex flex-col gap-3.5" onSubmit={addCustom}>
+								<form className="adk-sheet__form" onSubmit={addCustom}>
 									<label className="adk-field">
 										<span>{ar ? 'نص الدعاء' : 'Dua text'}</span>
 										<textarea
@@ -942,14 +815,14 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 											className="adk-input"
 										/>
 									</label>
-									<div className="grid grid-cols-2 gap-3">
+									<div className="adk-sheet__pair">
 										<label className="adk-field">
 											<span>{ar ? 'مرات التكرار' : 'Repetitions'}</span>
 											<input
 												inputMode="numeric"
 												value={draftCount}
 												onChange={event => setDraftCount(event.target.value.replace(/[^\d]/g, ''))}
-												className="adk-input tabular-nums"
+												className="adk-input"
 											/>
 										</label>
 										<label className="adk-field">
@@ -957,7 +830,7 @@ export default function WhatsAppAdhkarTab({ locale = 'ar', onExit }) {
 											<input value={draftNote} onChange={event => setDraftNote(event.target.value)} maxLength={160} className="adk-input" />
 										</label>
 									</div>
-									<button type="submit" disabled={!draftText.trim()} className="adk-btn mt-1 w-full">
+									<button type="submit" disabled={!draftText.trim()} className="adk-btn">
 										<Check size={18} aria-hidden />
 										{ar ? 'حفظ الدعاء' : 'Save dua'}
 									</button>
