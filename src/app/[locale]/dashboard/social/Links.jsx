@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { CircleCheck, Copy, Download, ExternalLink, Unplug } from 'lucide-react';
+import { CircleCheck, Copy, ExternalLink, Unplug } from 'lucide-react';
 import { FaFacebook, FaInstagram } from 'react-icons/fa';
 import { fbEngagementApi } from '@/lib/facebook-engagement/fb-engagement-api';
+import { canInstall, InstallSteps } from './Install';
 import { social, wrong } from './social-lib';
 import { Btn, Face, Sure, useWords } from './parts';
 
@@ -124,26 +125,19 @@ function AddAccount({ data, onChange }) {
 	);
 }
 
-const EXTENSIONS = 'chrome://extensions';
-
 /** The extension works in a computer's Chrome only, so a phone is not told about it. */
 function Extension({ version }) {
 	const { t } = useWords();
-	const [phone, setPhone] = useState(true);
-	useEffect(() => setPhone(matchMedia('(pointer: coarse)').matches), []);
-	if (version === undefined || (phone && !version)) return null;
+	const [able, setAble] = useState(false);
+	useEffect(() => setAble(canInstall()), []);
+	if (version === undefined || (!able && !version)) return null;
 	return (
 		<section className="so-how so-ext">
 			<h2>{t.extTitle}</h2>
 			{version ? <p className="so-ext__on"><CircleCheck aria-hidden />{t.extOn}</p> : (
 				<>
 					<p>{t.extText}</p>
-					<ol>
-						<li>{t.ext1}<a className="so-btn is-main" href="/extensions/so7bafit-facebook.zip" download><Download aria-hidden />{t.extGet}</a></li>
-						<li>{t.ext2} <code dir="ltr">{EXTENSIONS}</code> <Btn kind="quiet" icon={Copy} onClick={() => navigator.clipboard.writeText(EXTENSIONS).then(() => toast.success(t.copied), () => {})}>{t.copy}</Btn></li>
-						<li>{t.ext3}</li>
-						<li>{t.ext4}</li>
-					</ol>
+					<InstallSteps />
 				</>
 			)}
 			<p className="so-hint">{t.extNeeds}</p>

@@ -10,6 +10,7 @@ import { Btn, Empty, Face, Words } from './parts';
 import Composer from './Composer';
 import { Inbox, PostView } from './Comments';
 import Handoff, { TurnOnReminder } from './Handoff';
+import Install, { canInstall } from './Install';
 import Links, { useLoginReturn } from './Links';
 import Posts from './Posts';
 import { usePoster } from './poster';
@@ -18,6 +19,7 @@ import './social.css';
 const TABS = ['posts', 'comments', 'links'];
 const LOOK_AGAIN_MS = 60000;
 const SENDING_MS = 4000;
+const OFFERED = 'social:extension-offered';
 
 export default function SocialPage() {
 	const locale = useLocale();
@@ -34,6 +36,7 @@ export default function SocialPage() {
 	const [stamp, setStamp] = useState(0); // grows when there may be news, so that open lists read again
 	const top = useRef(null);
 	const poster = usePoster();
+	const [install, setInstall] = useState(false);
 	const [asked, setAsked] = useState(''); // a post whose time came: the extension opened this tab for it
 
 	const loadPosts = useCallback(() => social.posts().then(next => setPosts(old => {
@@ -94,6 +97,13 @@ export default function SocialPage() {
 
 	// The extension keeps the times, so posts go out while this page is closed.
 	const { version: extension, plan } = poster;
+	const missing = extension === null && Boolean(data?.channels.some(c => c.manual && c.active));
+
+	// Offered once per visit, and again whenever he presses Post without it.
+	useEffect(() => {
+		if (missing && canInstall() && !sessionStorage.getItem(OFFERED)) setInstall(true);
+	}, [missing]);
+	const offer = () => { if (missing && canInstall()) setInstall(true); };
 	useEffect(() => {
 		if (!extension || !data || !posts) return;
 		const mine = new Set(data.channels.filter(c => c.manual && c.active).map(c => c.id));
@@ -116,7 +126,7 @@ export default function SocialPage() {
 	const channels = data?.channels.filter(c => c.active) || [];
 	const body = () => {
 		if (!data || !posts) return failed ? <Empty title={failed === 'old' ? t.oldServer : t.loadFailed}><Btn onClick={load}>{t.retry}</Btn></Empty> : <div className="so-bones" role="status" aria-label={t.loading}><i /><i /><i /></div>;
-		if (view && 'write' in view) return <Composer key={view.write?.id || 'new'} post={view.write} day={view.day} channels={view.write && !channels.some(c => c.id === view.write.channelId) ? data.channels : channels} auto={Boolean(extension)} onClose={() => setView(null)} onSaved={saved => { go('posts'); if (saved && extension) runPost(saved); else { if (saved) show({ post: saved.id }); load(); } }} />;
+		if (view && 'write' in view) return <Composer key={view.write?.id || 'new'} post={view.write} day={view.day} channels={view.write && !channels.some(c => c.id === view.write.channelId) ? data.channels : channels} auto={Boolean(extension)} onClose={() => setView(null)} onSaved={saved => { go('posts'); if (saved && extension) runPost(saved); else { if (saved) { show({ post: saved.id }); offer(); } load(); } }} />;
 		const due = view?.post && posts.open.find(p => p.id === view.post);
 		if (due && due.status !== 'publishing') return <Handoff key={due.id} post={due} channel={data.channels.find(c => c.id === due.channelId)} onRun={extension ? () => { go('posts'); runPost(due); } : null} onClose={() => setView(null)} onEdit={() => show({ write: due })} onDone={() => { go('posts'); load(); }} />;
 		if (view?.open) return <PostView id={view.open} stamp={stamp} onClose={() => { setView(null); load(); }} onCount={changed} />;
@@ -142,9 +152,9 @@ export default function SocialPage() {
 				{trouble && tab !== 'links' && <div className="so-note" role="status"><p>{t.problems[trouble.syncProblem] || t.problems.other}</p>{['unlinked', 'token', 'permission'].includes(trouble.syncProblem) && <Btn onClick={() => go('links')}>{t.tabs.links}</Btn>}</div>}
 				{poster.running && <div className="so-note is-going" role="status"><LoaderCircle className="so-spin" aria-hidden /><p>{t.step[poster.running.step]}</p></div>}
 				{tab !== 'links' && !extension && channels.some(c => c.manual) && <TurnOnReminder />}
-				{tab === 'posts' && extension === null && channels.some(c => c.manual) && <div className="so-note is-computer"><p>{t.extMissing}</p><Btn onClick={() => go('links')}>{t.extHow}</Btn></div>}
+				{tab === 'posts' && missing && <div className="so-note is-computer"><p>{t.extMissing}</p><Btn onClick={() => setInstall(true)}>{t.extHow}</Btn></div>}
 				<div className="so-panel" role="tabpanel">
-					{tab === 'posts' && <Posts data={posts} channels={data.channels} reload={load} onOpen={openPublished} onPost={p => show({ post: p.id })} onEdit={p => show({ write: p })} onAdd={day => !none && show({ write: null, day })} onMore={async () => { const next = await social.posts(posts.published.at(-1).publishedAt); setPosts(old => ({ ...old, published: [...old.published, ...next.published], more: next.more })); }} />}
+					{tab === 'posts' && <Posts data={posts} channels={data.channels} reload={load} onOpen={openPublished} onPost={p => { show({ post: p.id }); offer(); }} onEdit={p => show({ write: p })} onAdd={day => !none && show({ write: null, day })} onMore={async () => { const next = await social.posts(posts.published.at(-1).publishedAt); setPosts(old => ({ ...old, published: [...old.published, ...next.published], more: next.more })); }} />}
 					{tab === 'comments' && !pages.length && <Empty title={t.profileComments}><p>{t.profileCommentsText}</p><a className="so-btn" href="https://www.facebook.com/notifications" target="_blank" rel="noreferrer">{t.openNotifications}</a></Empty>}
 					{tab === 'comments' && pages.length > 0 && <Inbox stamp={stamp} onOpenPost={p => show({ open: p.id })} onCount={() => social.overview().then(setData, () => {}).then(tellMenu)} />}
 					{tab === 'links' && <Links data={data} extension={extension} onChange={(next, linked) => { setData(next); linked ? refresh(true) : load(); }} />}
@@ -152,5 +162,5 @@ export default function SocialPage() {
 			</>
 		);
 	};
-	return <Words.Provider value={words}><div ref={top} className="so" dir={rtl ? 'rtl' : 'ltr'}>{body()}</div></Words.Provider>;
+	return <Words.Provider value={words}><div ref={top} className="so" dir={rtl ? 'rtl' : 'ltr'}>{body()}</div>{install && missing && <Install onClose={() => { sessionStorage.setItem(OFFERED, '1'); setInstall(false); }} />}</Words.Provider>;
 }
