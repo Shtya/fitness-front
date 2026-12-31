@@ -32,7 +32,7 @@ export function TurnOnReminder() {
 }
 
 /** A post for a personal profile, one tap from Facebook. Facebook lets only the person press "Post" there. */
-export default function Handoff({ post, channel, onClose, onEdit, onDone }) {
+export default function Handoff({ post, channel, onRun, onClose, onEdit, onDone }) {
 	const { t, rtl } = useWords();
 	const [files, setFiles] = useState(null); // ready before the tap: the share window opens only straight from one
 	const [gone, setGone] = useState(false);
@@ -71,16 +71,18 @@ export default function Handoff({ post, channel, onClose, onEdit, onDone }) {
 				<h1>{t.readyTitle}</h1>
 				<Btn icon={Pencil} onClick={onEdit}>{t.edit}</Btn>
 			</header>
+			{post.problem && <div className="so-note" role="alert"><p>{t.problems[post.problem] || t.problems.other}</p></div>}
 			<div className="so-write__cols">
 				<div className="so-hand">
+					{onRun && <section><h2>{t.stepPost}</h2><p>{t.howAuto}</p><div className="so-hand__acts"><Btn kind="main" icon={Send} onClick={onRun}>{t.approveNow}</Btn></div></section>}
 					<section>
-						<h2>{t.stepPost}</h2>
+						<h2>{onRun ? t.byHand : t.stepPost}</h2>
 						<p>{canShare ? t.howShare : media.length ? t.howFiles : t.howText}</p>
 						<div className="so-hand__acts">
-							{canShare ? <Btn kind="main" icon={Send} onClick={share}>{t.toFacebook}</Btn> : (
+							{canShare ? <Btn kind={onRun ? '' : 'main'} icon={Send} onClick={share}>{t.toFacebook}</Btn> : (
 								<>
 									{media.length > 0 && <Btn icon={Download} busy={files === null} disabled={!files?.length} onClick={save}>{t.saveFiles}</Btn>}
-									<Btn kind="main" icon={Send} onClick={open}>{words ? t.copyOpen : t.openFb}</Btn>
+									<Btn kind={onRun ? '' : 'main'} icon={Send} onClick={open}>{words ? t.copyOpen : t.openFb}</Btn>
 								</>
 							)}
 							{words && <Btn kind="quiet" icon={Copy} onClick={copy}>{t.copyText}</Btn>}

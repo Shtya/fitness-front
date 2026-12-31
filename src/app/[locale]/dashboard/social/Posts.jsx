@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { ExternalLink, MessageCircle, Pencil, Send, Share2, ThumbsUp, Trash2 } from 'lucide-react';
+import { Check, ExternalLink, MessageCircle, Pencil, Send, Share2, ThumbsUp, Trash2 } from 'lucide-react';
 import { fileUrl, pictureOf, social, wrong } from './social-lib';
 import { Btn, Empty, Sure, Thumb, useWords } from './parts';
 import Week from './Week';
@@ -19,6 +19,7 @@ function Waiting({ post, channels, onEdit, onPost, reload }) {
 		reload();
 	};
 	const again = () => run(() => social.save(post.id, { channelId: post.channelId, text: post.text, link: post.link, media: post.media.map(m => ({ file: m.file })), when: 'now' }));
+	const manual = channels.find(c => c.id === post.channelId)?.manual;
 	const channel = channels.length > 1 && channels.find(c => c.id === post.channelId);
 	return (
 		<li className={`so-row is-${post.status}`}>
@@ -37,6 +38,7 @@ function Waiting({ post, channels, onEdit, onPost, reload }) {
 					<div className="so-row__acts">
 						{post.status === 'ready' && <Btn kind="main" icon={Send} onClick={() => onPost(post)}>{t.postNow}</Btn>}
 						<Btn kind={post.status === 'ready' ? 'quiet' : 'soft'} icon={Pencil} onClick={() => onEdit(post)}>{t.edit}</Btn>
+						{post.status === 'unknown' && manual && <Btn icon={Check} busy={busy} onClick={() => run(() => social.done(post.id, null), t.isOut)}>{t.itIsOut}</Btn>}
 						{post.status === 'unknown' ? <Sure label={t.sendAgain} icon={Send} yes={t.sureAgain} note={t.problems.unsure} busy={busy} onYes={again} /> : post.status === 'failed' && <Btn kind="quiet" icon={Send} busy={busy} onClick={again}>{t.sendAgain}</Btn>}
 						<Sure label={t.remove} icon={Trash2} yes={t.sureRemove} busy={busy} onYes={() => run(() => social.remove(post.id), t.removed)} />
 					</div>

@@ -34,7 +34,7 @@ export function Preview({ channel, text, link, media, at }) {
 	);
 }
 
-export default function Composer({ post, day, channels, onClose, onSaved }) {
+export default function Composer({ post, day, channels, auto, onClose, onSaved }) {
 	const { t, f, rtl } = useWords();
 	const start = useMemo(() => {
 		const time = post?.scheduledAt && new Date(post.scheduledAt) > new Date() ? new Date(post.scheduledAt) : goodTime(day || new Date());
@@ -49,6 +49,7 @@ export default function Composer({ post, day, channels, onClose, onSaved }) {
 	const [error, setError] = useState('');
 	const files = useRef(null);
 	const manual = channels.find(c => c.id === v.channelId)?.manual;
+	const alone = manual && auto; // the extension posts it, so this button is his approval
 	const at = fromKeys(v.day, v.hour);
 	const dirty = ['channelId', 'text', 'link', 'day', 'hour'].some(k => v[k] !== start[k]) || v.media.map(m => m.file).join() !== start.media.map(m => m.file).join();
 	const Back = rtl ? ArrowRight : ArrowLeft;
@@ -74,7 +75,7 @@ export default function Composer({ post, day, channels, onClose, onSaved }) {
 		try {
 			const saved = await social.save(post?.id, { channelId: v.channelId, text: v.text, link: v.link.trim() || null, media: v.media.map(m => ({ file: m.file })), when, scheduledAt: at?.toISOString() });
 			if (when === 'draft') toast.success(t.savedDraft);
-			else if (when === 'schedule') toast.success((manual ? t.willRemind : t.scheduled)(f.when(saved.scheduledAt)));
+			else if (when === 'schedule') toast.success((alone ? t.willPost : manual ? t.willRemind : t.scheduled)(f.when(saved.scheduledAt)));
 			else if (saved.status === 'ready') return onSaved(saved);
 			else if (saved.status === 'published') toast.success(t.isOut);
 			else if (saved.status === 'publishing') toast(t.sending);
@@ -149,7 +150,7 @@ export default function Composer({ post, day, channels, onClose, onSaved }) {
 					</fieldset>
 					{error && <p className="so-error" role="alert">{error}</p>}
 					<div className="so-write__acts">
-						<Btn type="submit" kind="main" icon={v.when === 'now' ? Send : CalendarClock} busy={busy === v.when} disabled={up !== null || Boolean(busy)}>{v.when === 'now' ? (manual ? t.readyNow : t.publishNow) : editing ? t.saveChanges : manual ? t.remindMe : t.schedule}</Btn>
+						<Btn type="submit" kind="main" icon={v.when === 'now' ? Send : CalendarClock} busy={busy === v.when} disabled={up !== null || Boolean(busy)}>{v.when === 'now' ? (alone ? t.approveNow : manual ? t.readyNow : t.publishNow) : editing ? t.saveChanges : alone ? t.approveAt : manual ? t.remindMe : t.schedule}</Btn>
 						<Btn busy={busy === 'draft'} disabled={up !== null || Boolean(busy)} onClick={() => save('draft')}>{t.saveDraft}</Btn>
 					</div>
 				</form>

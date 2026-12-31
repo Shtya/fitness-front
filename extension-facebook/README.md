@@ -1,0 +1,16 @@
+# So7baFit – Facebook posting (Chrome extension)
+
+Puts posts approved on the Social page (`/dashboard/social`) on the owner's own Facebook profile, in the owner's own browser.
+For Facebook Pages use the official link on the same page; this is only for personal profiles.
+
+- `site.js` runs on so7bafit.com and localhost:3000 and carries messages between the page and the extension.
+- `background.js` keeps the times, opens the Social page when a post is due, and drives one Facebook tab.
+- `facebook.js` fills Facebook's own post box and presses Post. When Facebook changes its page, this is the file to fix.
+- It stops before posting when Facebook is signed out, open under another name, or already holds an unfinished post.
+
+No build step. Load this folder with `chrome://extensions` → Developer mode → Load unpacked.
+After a change raise `version` in `manifest.json` and pack the download again (from this folder):
+
+```powershell
+Compress-Archive -Path *.js,*.json,*.png -DestinationPath ../public/extensions/so7bafit-facebook.zip -Force
+```

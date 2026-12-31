@@ -1,0 +1,67 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { fileUrl, social } from './social-lib';
+
+// The browser extension in /extension-facebook: it puts an approved post on the owner's own profile, in his own browser.
+// Without it (a phone, another browser) everything here stays quiet and he posts by hand from the ready screen.
+
+let count = 0;
+function ask(type, more = {}, { onStep, timeout = 0 } = {}) {
+	return new Promise(resolve => {
+		const id = `${Date.now()}-${++count}`;
+		let timer;
+		const end = value => { clearTimeout(timer); window.removeEventListener('message', hear); resolve(value); };
+		const hear = event => {
+			if (event.source !== window || event.data?.so7bafitPoster !== 'answer' || event.data.id !== id) return;
+			if (event.data.step) onStep?.(event.data.step);
+			else end(event.data.result);
+		};
+		window.addEventListener('message', hear);
+		if (timeout) timer = setTimeout(() => end(null), timeout);
+		window.postMessage({ so7bafitPoster: 'ask', id, type, ...more }, window.location.origin);
+	});
+}
+
+// What the extension says → what the server keeps. Once Post was pressed only his eyes can tell.
+const PROBLEM = { login: 'login', account: 'account', draft: 'draft_open', changed: 'changed' };
+const problemOf = result => (result?.clicked || result?.code === 'lost' ? 'unsure' : PROBLEM[result?.code] || 'busy');
+
+/** { version, running: { id, step } | null, run(post, channel), plan(posts), close() }. version: undefined while asking, null without it. */
+export function usePoster() {
+	const [version, setVersion] = useState(undefined);
+	const [running, setRunning] = useState(null);
+	const busy = useRef(false);
+
+	useEffect(() => {
+		let on = true;
+		ask('hello', {}, { timeout: 1500 }).then(found => on && setVersion(found?.version || null));
+		return () => { on = false; };
+	}, []);
+
+	const run = useCallback(async (post, channel) => {
+		if (busy.current) return { busy: true };
+		busy.current = true;
+		setRunning({ id: post.id, step: 'files' });
+		try {
+			const mine = await social.take(post.id); // the latest words, and no other computer posts it now
+			const job = {
+				name: channel.name,
+				text: [mine.text, mine.link].filter(Boolean).join('\n\n'),
+				files: mine.media.map(m => ({ url: fileUrl(m.file), type: m.kind === 'image' ? 'image/jpeg' : 'video/mp4' })),
+			};
+			const result = await ask('post', { job }, { onStep: step => setRunning({ id: post.id, step }) });
+			if (result?.ok) { await social.done(post.id, null); return { ok: true }; }
+			const problem = problemOf(result);
+			await social.notOut(post.id, problem, result?.detail);
+			return { problem };
+		} finally {
+			busy.current = false;
+			setRunning(null);
+		}
+	}, []);
+
+	const plan = useCallback(posts => ask('plan', { posts, page: window.location.origin + window.location.pathname }, { timeout: 3000 }), []);
+	const close = useCallback(() => ask('close', {}, { timeout: 1000 }), []);
+	return { version, running, run, plan, close };
+}
