@@ -1,0 +1,127 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from 'next-intl';
+import toast from 'react-hot-toast';
+import { Plus, RefreshCw } from 'lucide-react';
+import { COPY } from './copy';
+import { format, social, tellMenu, wrong } from './social-lib';
+import { Btn, Empty, Face, Words } from './parts';
+import Composer from './Composer';
+import { Inbox, PostView } from './Comments';
+import Handoff, { TurnOnReminder } from './Handoff';
+import Links, { useLoginReturn } from './Links';
+import Posts from './Posts';
+import './social.css';
+
+const TABS = ['posts', 'comments', 'links'];
+const LOOK_AGAIN_MS = 60000;
+const SENDING_MS = 4000;
+
+export default function SocialPage() {
+	const locale = useLocale();
+	const rtl = locale === 'ar';
+	const t = rtl ? COPY.ar : COPY.en;
+	const words = useMemo(() => ({ t, f: format(locale, t), locale, rtl }), [t, locale, rtl]);
+	const { f } = words;
+	const [data, setData] = useState(null);
+	const [posts, setPosts] = useState(null);
+	const [failed, setFailed] = useState('');
+	const [tab, setTab] = useState('posts');
+	const [view, setView] = useState(null); // { write: post | null, day }, { open: id } or { post: id }
+	const [busy, setBusy] = useState(false);
+	const [stamp, setStamp] = useState(0); // grows when there may be news, so that open lists read again
+	const top = useRef(null);
+
+	const loadPosts = useCallback(() => social.posts().then(next => setPosts(old => {
+		// Older posts he already asked for stay on the page.
+		const last = next.published.at(-1);
+		const older = old && last ? old.published.filter(p => new Date(p.publishedAt) < new Date(last.publishedAt)) : [];
+		return { ...next, published: [...next.published, ...older], more: older.length ? old.more : next.more };
+	})), []);
+
+	const load = useCallback(async () => {
+		try {
+			const [overview] = await Promise.all([social.overview(), loadPosts()]);
+			setData(overview);
+			setFailed('');
+			setStamp(n => n + 1);
+			tellMenu();
+			return overview;
+		} catch (e) {
+			setFailed(e?.response?.status === 404 ? 'old' : 'network');
+			return null;
+		}
+	}, [loadPosts]);
+
+	const refresh = useCallback(async quiet => {
+		setBusy(true);
+		try { setData(await social.refresh()); await load(); } catch (e) { if (!quiet) toast.error(wrong(e, t)); }
+		setBusy(false);
+	}, [load, t]);
+
+	useEffect(() => {
+		const asked = new URLSearchParams(window.location.search).get('tab');
+		if (TABS.includes(asked)) setTab(asked);
+		const called = new URLSearchParams(window.location.search).get('post'); // he came from the reminder
+		if (called) { setView({ post: called }); window.history.replaceState(null, '', window.location.pathname); }
+		load().then(overview => overview?.channels.some(c => c.active && !c.manual) && refresh(true));
+	}, []); // once, when the page opens
+
+	useEffect(() => {
+		const id = setInterval(() => document.visibilityState === 'visible' && load(), LOOK_AGAIN_MS);
+		return () => clearInterval(id);
+	}, [load]);
+
+	const sending = posts?.open.some(p => p.status === 'publishing');
+	useEffect(() => {
+		if (!sending) return undefined;
+		const id = setInterval(() => loadPosts().catch(() => {}), SENDING_MS);
+		return () => clearInterval(id);
+	}, [sending, loadPosts]);
+
+	const changed = useCallback(() => { load(); }, [load]);
+	useLoginReturn(changed, t);
+
+	const go = next => { setTab(next); setView(null); window.history.replaceState(null, '', `?tab=${next}`); };
+	const show = next => { setView(next); requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' })); };
+
+	const channels = data?.channels.filter(c => c.active) || [];
+	const body = () => {
+		if (!data || !posts) return failed ? <Empty title={failed === 'old' ? t.oldServer : t.loadFailed}><Btn onClick={load}>{t.retry}</Btn></Empty> : <div className="so-bones" role="status" aria-label={t.loading}><i /><i /><i /></div>;
+		if (view && 'write' in view) return <Composer key={view.write?.id || 'new'} post={view.write} day={view.day} channels={view.write && !channels.some(c => c.id === view.write.channelId) ? data.channels : channels} onClose={() => setView(null)} onSaved={saved => { go('posts'); if (saved) show({ post: saved.id }); load(); }} />;
+		const due = view?.post && posts.open.find(p => p.id === view.post);
+		if (due && due.status !== 'publishing') return <Handoff key={due.id} post={due} channel={data.channels.find(c => c.id === due.channelId)} onClose={() => setView(null)} onEdit={() => show({ write: due })} onDone={() => { go('posts'); load(); }} />;
+		if (view?.open) return <PostView id={view.open} stamp={stamp} onClose={() => { setView(null); load(); }} onCount={changed} />;
+		const none = !channels.length;
+		if (none && !data.links.length && !posts.open.length && !posts.published.length) return <><h1 className="so-title">{t.title}</h1><Links data={data} onChange={(next, linked) => { setData(next); linked && refresh(true); }} /></>;
+		const first = channels[0] || data.channels[0];
+		const pages = channels.filter(c => !c.manual);
+		const lead = pages[0] || first;
+		const openPublished = p => { const manual = data.channels.find(c => c.id === p.channelId)?.manual; if (!manual) show({ open: p.id }); else if (p.permalink) window.open(p.permalink, '_blank', 'noopener'); };
+		const trouble = data.channels.find(c => c.syncProblem && c.active) || (none && { syncProblem: 'unlinked' });
+		return (
+			<>
+				<header className="so-top">
+					<div className="so-top__who">
+						{first && <Face name={first.name} src={first.pictureUrl} size={48} />}
+						<div><h1 dir="auto">{channels.length > 1 ? t.title : first?.name || t.title}</h1>{lead?.manual ? <p>{t.profileTag}</p> : <p>{lead?.syncedAt ? t.checked(f.ago(lead.syncedAt)) : t.neverChecked}<button type="button" className="so-icon" aria-label={t.refresh} title={t.refresh} disabled={busy || none} onClick={() => refresh()}><RefreshCw className={busy ? 'so-spin' : ''} /></button></p>}</div>
+					</div>
+					<Btn kind="main" icon={Plus} disabled={none} onClick={() => show({ write: null })}>{t.newPost}</Btn>
+				</header>
+				<nav className="so-tabs" role="tablist" aria-label={t.title}>
+					{TABS.map(key => <button type="button" role="tab" key={key} aria-selected={tab === key} onClick={() => go(key)}>{t.tabs[key]}{key === 'comments' && data.waiting > 0 && <b>{f.number(data.waiting)}</b>}</button>)}
+				</nav>
+				{trouble && tab !== 'links' && <div className="so-note" role="status"><p>{t.problems[trouble.syncProblem] || t.problems.other}</p>{['unlinked', 'token', 'permission'].includes(trouble.syncProblem) && <Btn onClick={() => go('links')}>{t.tabs.links}</Btn>}</div>}
+				{tab !== 'links' && channels.some(c => c.manual) && <TurnOnReminder />}
+				<div className="so-panel" role="tabpanel">
+					{tab === 'posts' && <Posts data={posts} channels={data.channels} reload={load} onOpen={openPublished} onPost={p => show({ post: p.id })} onEdit={p => show({ write: p })} onAdd={day => !none && show({ write: null, day })} onMore={async () => { const next = await social.posts(posts.published.at(-1).publishedAt); setPosts(old => ({ ...old, published: [...old.published, ...next.published], more: next.more })); }} />}
+					{tab === 'comments' && !pages.length && <Empty title={t.profileComments}><p>{t.profileCommentsText}</p><a className="so-btn" href="https://www.facebook.com/notifications" target="_blank" rel="noreferrer">{t.openNotifications}</a></Empty>}
+					{tab === 'comments' && pages.length > 0 && <Inbox stamp={stamp} onOpenPost={p => show({ open: p.id })} onCount={() => social.overview().then(setData, () => {}).then(tellMenu)} />}
+					{tab === 'links' && <Links data={data} onChange={(next, linked) => { setData(next); linked ? refresh(true) : load(); }} />}
+				</div>
+			</>
+		);
+	};
+	return <Words.Provider value={words}><div ref={top} className="so" dir={rtl ? 'rtl' : 'ltr'}>{body()}</div></Words.Provider>;
+}

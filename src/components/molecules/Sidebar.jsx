@@ -6,7 +6,7 @@ import api from '@/utils/axios';
 import { clearClientSession } from '@/lib/session-cleanup';
 import Link from 'next/link';
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from 'framer-motion';
-import { LayoutDashboard, Users, User as UserIcon, Apple, MessageSquare, MessageCircle, Calculator, BarChart3, ChefHat, ChevronDown, ChevronLeft, X, Bell, Wallet, ListTodo, CalendarDays, LogOut, Globe, Palette, Paintbrush, Check, Languages, ChevronRight, BrainCircuit, GanttChart, FileText, FilePenLine, Inbox, Layers, Layers3, TrendingUp, BookOpen, BookMarked, Target, Coffee, ShieldCheck, CreditCard, Activity, Sliders, AudioLines, ShieldAlert, Radar, GraduationCap, Brain, PanelLeftClose, PanelLeftOpen, Maximize2, ScanLine, Library, ScanSearch, Moon, Sun, Image as ImageIcon, Database, Megaphone, Clapperboard, MapPinned } from 'lucide-react';
+import { LayoutDashboard, Users, User as UserIcon, Apple, MessageSquare, MessageCircle, Calculator, BarChart3, ChefHat, ChevronDown, ChevronLeft, X, Bell, Wallet, ListTodo, CalendarDays, LogOut, Globe, Palette, Paintbrush, Check, Languages, ChevronRight, BrainCircuit, GanttChart, FileText, FilePenLine, Inbox, Layers, Layers3, TrendingUp, BookOpen, BookMarked, Target, Coffee, ShieldCheck, CreditCard, Activity, Sliders, AudioLines, ShieldAlert, Radar, GraduationCap, Brain, PanelLeftClose, PanelLeftOpen, Maximize2, ScanLine, Library, ScanSearch, Moon, Sun, Image as ImageIcon, Database, Megaphone, Clapperboard, MapPinned, CalendarClock } from 'lucide-react';
 import { useSearchParams, useRouter as useNextRouter } from 'next/navigation';
 import { usePathname as useNextPathname } from '@/i18n/navigation';
 import { useUser } from '@/hooks/useUser';
@@ -266,6 +266,7 @@ export const ITEM_META = {
   fitnessLeads: { id: 'fitnessLeads', nameKey: 'fitnessLeads', href: '/dashboard/fitness-leads', icon: Radar, descKey: 'descriptions.fitnessLeads', group: 'outreach', defaultVisible: true, required: false, defaultLocked: true },
   metaWhatsApp: { id: 'metaWhatsApp', nameKey: 'metaWhatsApp', href: '/dashboard/meta-whatsapp', icon: MessageCircle, descKey: 'descriptions.metaWhatsApp', group: 'outreach', defaultVisible: true, required: false, defaultLocked: true },
   facebookEngagement: { id: 'facebookEngagement', nameKey: 'facebookEngagement', href: '/dashboard/facebook-engagement', icon: FaFacebook, descKey: 'descriptions.facebookEngagement', group: 'outreach', defaultVisible: true, required: false, defaultLocked: true },
+  social: { id: 'social', nameKey: 'social', href: '/dashboard/social', icon: CalendarClock, descKey: 'descriptions.social', group: 'outreach', defaultVisible: true, required: false },
   notifications: { id: 'notifications', nameKey: 'notifications', href: '/dashboard/notifications', icon: Bell, descKey: 'descriptions.notifications', group: 'workspace', defaultVisible: true, required: false },
   billing: { id: 'billing', nameKey: 'billing', href: '/dashboard/billing', icon: CreditCard, descKey: 'descriptions.billing', group: 'finance', defaultVisible: true, required: false },
   money: { id: 'money', nameKey: 'money', href: '/money', icon: Wallet, descKey: 'descriptions.money', group: 'finance', defaultVisible: true, required: false, defaultLocked: true },
@@ -296,6 +297,7 @@ export const NAV = [
     items: [
       { ...ITEM_META.messages },
       { ...ITEM_META.whatsapp },
+      { ...ITEM_META.social },
       { ...ITEM_META.metaWhatsApp },
       { ...ITEM_META.facebookEngagement },
       { ...ITEM_META.phoneCheck },
@@ -422,6 +424,7 @@ export const NAV = [
     sectionKey: 'sections.outreach',
     items: [
       { ...ITEM_META.whatsapp },
+      { ...ITEM_META.social },
       { ...ITEM_META.metaWhatsApp },
       { ...ITEM_META.fitnessLeads },
     ],
@@ -711,6 +714,33 @@ export function useUnreadMetaWhatsApp(pollMs = 120000) {
   return { unreadMetaWhatsApp: total, reloadUnreadMetaWhatsApp: load };
 }
 
+/** Comments on the Page that wait for a reply. Every menu row calls this; only the social one asks. */
+function useSocialWaiting(on) {
+  const [total, setTotal] = useState(0);
+  useEffect(() => {
+    if (!on) return undefined;
+    const load = async () => {
+      try {
+        const res = await api.get('/social/waiting', { skipAuthRedirect: true });
+        setTotal(Number(res?.data?.waiting || 0));
+      } catch {
+        /* keep the last known count */
+      }
+    };
+    const poller = createVisiblePoller({ load, intervalMs: 120000, debounceMs: 1000 });
+    poller.start();
+    const ask = () => poller.request();
+    window.addEventListener('focus', ask);
+    window.addEventListener('social:waiting', ask);
+    return () => {
+      poller.stop();
+      window.removeEventListener('focus', ask);
+      window.removeEventListener('social:waiting', ask);
+    };
+  }, [on]);
+  return total;
+}
+
 /* ─── Badge ──────────────────────────────────────────────────── */
 function Badge({ value, small }) {
   return (
@@ -912,7 +942,9 @@ function NavItem({
   const isNotifications = item.nameKey === 'notifications';
   const isWhatsApp = item.nameKey === 'whatsapp' || item.id === 'whatsapp';
   const isMetaWhatsApp = item.nameKey === 'metaWhatsApp' || item.id === 'metaWhatsApp';
+  const socialWaiting = useSocialWaiting(item.id === 'social');
   const itemBadge =
+    socialWaiting ||
     (isMessages && totalUnread > 0 && totalUnread) ||
     (isNotifications && unreadNotifications > 0 && unreadNotifications) ||
     (isWhatsApp && unreadWhatsApp > 0 && unreadWhatsApp) ||
