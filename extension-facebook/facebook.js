@@ -42,12 +42,19 @@ async function fillBox(text) {
 	const dialog = words?.closest('[role=dialog]');
 	if (!dialog) return { code: 'changed', at: 'box' };
 	if (text) {
+		// A tab behind the others gets the cursor but is not told so.
+		let told = false;
+		words.addEventListener('focus', () => { told = true; }, { once: true });
 		words.focus();
+		if (!told) { words.dispatchEvent(new FocusEvent('focus')); words.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); }
+		if (!words.contains(getSelection().anchorNode)) { getSelection().selectAllChildren(words); getSelection().collapseToEnd(); }
+		document.dispatchEvent(new Event('selectionchange'));
+		await wait(200);
 		const data = new DataTransfer();
 		data.setData('text/plain', text);
 		words.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
 		await wait(1200);
-		if (bare(words.innerText) !== bare(text)) return { code: 'changed', at: 'text' };
+		if (bare(words.innerText) !== bare(text)) return { code: 'changed', at: bare(words.innerText) ? 'text' : 'empty' };
 	}
 	const files = window.__so7bafitFiles || [];
 	delete window.__so7bafitFiles;

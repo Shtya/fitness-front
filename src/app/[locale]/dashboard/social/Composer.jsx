@@ -2,10 +2,11 @@
 
 import { useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ArrowLeft, ArrowRight, CalendarClock, Download, Earth, ImagePlus, Link2, MessageCircle, Plus, Send, Share2, Sparkles, ThumbsUp, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarClock, Download, Earth, ImagePlus, Link2, MessageCircle, Send, Share2, Sparkles, ThumbsUp, X } from 'lucide-react';
 import { addDays, dayKey, fileUrl, fromKeys, goodTime, hourKey, social, startOfDay, weekDays, wrong } from './social-lib';
 import { canInstall } from './Install';
 import { Btn, Face, useWords } from './parts';
+import { copied, linkOf } from './words';
 
 const MAX = 48 * 1024 * 1024;
 const HOURS = [9, 13, 19, 21];
@@ -36,12 +37,13 @@ export function Preview({ channel, text, link, media, at }) {
 	);
 }
 
-export default function Composer({ post, day, channels, auto, poster, onInstall, onClose, onSaved }) {
+export default function Composer({ post, seed, day, channels, auto, poster, onInstall, onClose, onSaved }) {
 	const { t, f, rtl } = useWords();
 	const start = useMemo(() => {
 		const time = post?.scheduledAt && new Date(post.scheduledAt) > new Date() ? new Date(post.scheduledAt) : goodTime(day || new Date());
-		return { channelId: post?.channelId || channels[0]?.id, text: post?.text || '', link: post?.link || '', media: post?.media || [], day: dayKey(time), hour: hourKey(time), when: 'schedule' };
-	}, [post, day, channels]);
+		const old = post || seed; // `seed`: one of his posts that goes out again as a new one
+		return { channelId: channels.find(c => c.id === old?.channelId)?.id || channels[0]?.id, text: old?.text || '', link: old?.link || '', media: old?.media || [], day: dayKey(time), hour: hourKey(time), when: 'schedule' };
+	}, [post, seed, day, channels]);
 	const [v, setV] = useState(start);
 	const set = patch => setV(old => ({ ...old, ...patch }));
 	const [busy, setBusy] = useState('');
@@ -108,14 +110,15 @@ export default function Composer({ post, day, channels, auto, poster, onInstall,
 		setError('');
 		const got = await poster.call('read', { url: from.trim() });
 		if (got?.ok) {
-			setV(old => ({ ...old, text: [old.text.trim(), got.text].filter(Boolean).join('\n\n'), link: old.link || got.link || '' }));
-			setSource({ by: got.by, url: got.url, video: got.video, missed: got.missed });
+			setV(old => ({ ...old, text: [old.text.trim(), copied(got.text)].filter(Boolean).join('\n\n'), link: old.link || linkOf(got) }));
 			setFrom(null);
+			const film = !got.photos.length && got.clip ? await poster.clip(got.clip).catch(e => e.message) : null;
+			setSource({ by: got.by, video: got.video && !got.photos.length && !(film instanceof File), big: film === 'big', missed: got.missed });
+			if (film instanceof File) await add([film]);
 			if (got.photos.length) await add(got.photos.map((p, i) => new File([Uint8Array.from(atob(p.data), c => c.charCodeAt(0))], `photo-${i + 1}.${p.type.split('/')[1]}`, { type: p.type })));
 		} else setError(t.bring.problems[got?.code] || t.bring.problems.unread);
 		setBusy('');
 	};
-	const credit = source && t.bring.credit(source.by, source.url);
 
 	const now = new Date();
 	const days = weekDays(0, now);
@@ -149,11 +152,10 @@ export default function Composer({ post, day, channels, auto, poster, onInstall,
 								<Link2 aria-hidden />
 								<div>
 									<p>{t.bring.done(source.by)}</p>
-									{source.video && <p>{t.bring.video}</p>}
+									{source.video && <p>{source.big ? t.many.bigVideo : t.bring.video}</p>}
 									{source.missed > 0 && <p>{t.bring.missed(f.number(source.missed))}</p>}
 									<p className="so-hint">{t.bring.rights}</p>
-									{!v.text.includes(credit) && <button type="button" className="so-text" onClick={() => set({ text: `${v.text.trim()}\n\n${credit}`.trim() })}><Plus aria-hidden />{t.bring.addCredit}</button>}
-								</div>
+									</div>
 								<button type="button" className="so-icon" aria-label={t.close} onClick={() => setSource(null)}><X /></button>
 							</div>
 						)}

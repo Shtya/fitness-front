@@ -1,15 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, ExternalLink, ImageIcon, Link2, Pencil, ThumbsUp, Video } from 'lucide-react';
+import { Check, ExternalLink, ImageIcon, Link2, Pencil, Play, ThumbsUp, Video } from 'lucide-react';
 import { Face, useWords } from './parts';
 
 const SHORT = 90; // letters: a line or two reads better large
 
 /** Facebook's small pictures stop opening after some days; the full ones still come when the post is saved. */
-function Pic({ src, more }) {
+function Pic({ src, more, film }) {
 	const [bad, setBad] = useState(false);
-	return <span>{src && !bad ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} /> : <ImageIcon aria-hidden />}{more && <b>{more}</b>}</span>;
+	return <span>{src && !bad ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} /> : <ImageIcon aria-hidden />}{film && <i className="so-pick__play" aria-hidden><Play /></i>}{more && <b>{more}</b>}</span>;
 }
 
 /** One post to choose. Pressing anywhere on it picks it; long words open in their place. */
@@ -22,6 +22,7 @@ export default function Pick({ item, title, order, when, onPick, onText, locked 
 	const words = useRef(null);
 	const picked = order > 0;
 	const pics = item.small?.slice(0, 3) || [];
+	const film = item.clip || item.film;
 
 	useEffect(() => {
 		const box = words.current;
@@ -46,8 +47,9 @@ export default function Pick({ item, title, order, when, onPick, onText, locked 
 			{editing ? <textarea className="so-says" dir="auto" rows={6} autoFocus maxLength={20000} aria-label={t.text} value={item.text} disabled={locked} onChange={e => onText(e.target.value)} />
 				: item.text && <p ref={words} className={`so-says ${open ? 'is-open' : ''} ${!pics.length && item.text.length <= SHORT ? 'is-short' : ''}`} dir="auto">{item.text}</p>}
 			{!editing && (long || open) && <button type="button" className="so-pick__more" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? m.less : m.more}</button>}
-			{pics.length > 0 && <div className={`so-pick__pics is-${pics.length}`}>{pics.map((src, i) => <Pic key={src || i} src={src} more={i === 2 && item.total > 3 ? `+${f.number(item.total - 3)}` : ''} />)}</div>}
-			{item.video && <p className="so-pick__note"><Video aria-hidden />{m.video}</p>}
+			{pics.length > 0 && <div className={`so-pick__pics is-${pics.length}`}>{pics.map((src, i) => <Pic key={src || i} src={src} film={film} more={i === 2 && item.total > 3 ? `+${f.number(item.total - 3)}` : ''} />)}</div>}
+			{!pics.length && item.film && <video className="so-pick__film" src={item.film} preload="metadata" muted />}
+			{(film || item.video) && <p className="so-pick__note"><Video aria-hidden />{film ? m.hasVideo : m.video}</p>}
 			{item.link && <p className="so-pick__note"><Link2 aria-hidden />{t.link}</p>}
 			{item.failed && <p className="so-error" role="alert">{item.failed}</p>}
 			<footer>

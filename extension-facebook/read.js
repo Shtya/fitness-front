@@ -16,11 +16,13 @@ function postAddress(text) {
 
 const helped = id => chrome.scripting.executeScript({ target: { tabId: id }, world: 'MAIN', files: ['story.js'] });
 
+const fromFacebook = at => at.hostname === CONFIG.photos || at.hostname.endsWith(`.${CONFIG.photos}`);
+
 /** Only Facebook's own pictures, as data the page can upload. */
 async function download(list) {
 	const photos = await Promise.all(list.map(async src => {
 		const at = new URL(src);
-		if (at.hostname !== CONFIG.photos && !at.hostname.endsWith(`.${CONFIG.photos}`)) return null;
+		if (!fromFacebook(at)) return null;
 		const r = await fetch(src).catch(() => null);
 		const type = r?.headers.get('content-type')?.split(';')[0];
 		return r?.ok && /^image\/(jpeg|png|webp|gif)$/.test(type) ? { type, data: base64(new Uint8Array(await r.arrayBuffer())) } : null;
@@ -39,7 +41,7 @@ async function readPost(link) {
 		const found = await inTab(tab.id, findPost, READ_MAX_PHOTOS);
 		if (!found?.ok) return { ok: false, code: found?.code || 'unread' };
 		const got = await download(found.photos);
-		return { ok: true, text: found.text, by: found.by, link: found.link, url: found.url, video: found.video, photos: got, missed: found.total - got.length };
+		return { ok: true, text: found.text, by: found.by, link: found.link, url: found.url, video: found.video, clip: found.clip, photos: got, missed: found.total - got.length };
 	} finally {
 		await chrome.tabs.remove(tab.id).catch(() => {});
 	}
@@ -58,11 +60,11 @@ async function findPost(max) {
 	} else if (single) {
 		const words = first(pages, o => typeof o.message?.text === 'string');
 		const owner = first(pages, o => o.owner?.name);
-		post = { text: words?.message.text || '', ids: [String(single.id)], video: single.__typename === 'Video', link: '', by: owner?.owner.name || '', url: '' };
+		post = { text: words?.message.text || '', ids: [String(single.id)], video: single.__typename === 'Video', clip: single.__typename === 'Video' ? String(single.id) : '', link: '', by: owner?.owner.name || '', url: '' };
 		if (post.video) post.ids = [];
 	} else if (reel) {
 		const made = reel.creation_story;
-		post = { text: made.message.text, ids: [], video: true, link: '', by: made.short_form_video_context?.video_owner?.name || first([reel], o => o.owner?.name)?.owner.name || '', url: '' };
+		post = { text: made.message.text, ids: [], video: true, clip: String(made.short_form_video_context?.playback_video?.id || made.attachments?.[0]?.media?.id || reel.id || ''), link: '', by: made.short_form_video_context?.video_owner?.name || first([reel], o => o.owner?.name)?.owner.name || '', url: '' };
 	} else {
 		for (let i = 0; i < 20 && !post; i++) {
 			const words = [...document.querySelectorAll('[data-ad-rendering-role=story_message], [data-ad-preview=message]')].find(e => !e.closest('[role=article] [role=article]'));
@@ -81,7 +83,7 @@ async function findPost(max) {
 	const photos = await full(ids.slice(0, max), pages);
 	const link = outside(post.link);
 	if (!post.text && !ids.length && !link && !post.video) return { code: 'unread' };
-	return { ok: true, text: post.text, by: post.by, url: post.url || location.href, video: post.video, link, total: Math.max(ids.length, post.count || 0), photos };
+	return { ok: true, text: post.text, by: post.by, url: post.url || location.href, video: post.video, clip: post.clip || '', link, total: Math.max(ids.length, post.count || 0), photos };
 }
 
 // ── A list of posts ────────────────────────────────────────────────────────
@@ -131,9 +133,9 @@ async function findPosts(most, ms, words) {
 			const p = whole(story);
 			const id = String(story.post_id || p.url || p.text);
 			const link = outside(p.link);
-			if (found.has(id) || !(p.text || p.ids.length || link)) continue;
+			if (found.has(id) || !(p.text || p.ids.length || p.clip || link)) continue;
 			const ids = [...new Set(p.ids)];
-			found.set(id, { id, text: p.text, by: p.by, url: p.url, at: p.at, reactions: p.reactions, video: p.video, link, ids: ids.slice(0, 10), small: p.small.filter(Boolean).slice(0, 4), total: Math.max(ids.length, p.count || 0) });
+			found.set(id, { id, text: p.text, by: p.by, url: p.url, at: p.at, reactions: p.reactions, video: p.video, clip: p.clip, link, ids: ids.slice(0, 10), small: p.small.filter(Boolean).slice(0, 4), total: Math.max(ids.length, p.count || 0) });
 		}
 	};
 	let enough = false;
@@ -164,13 +166,13 @@ async function findPosts(most, ms, words) {
 	return { posts: [...found.values()].slice(0, most), code: document.querySelector('input[name=pass]') ? 'login' : 'unread' };
 }
 
-let spare = null; // one tab for the photos of many posts, closed soon after the last one
+let spare = null; // one tab for the photos and videos of many posts, closed soon after the last one
 let spareEnd;
+let spareUsers = 0;
 
-async function readPhotos(ids) {
-	const list = (ids || []).map(String).filter(id => /^\d{1,30}$/.test(id)).slice(0, READ_MAX_PHOTOS);
-	if (!list.length) return { ok: true, photos: [] };
+async function inSpare(func, ...args) {
 	clearTimeout(spareEnd);
+	spareUsers++;
 	try {
 		if (!spare || !(await chrome.tabs.get(spare).catch(() => null))) {
 			spare = (await chrome.tabs.create({ url: CONFIG.facebook, active: false })).id;
@@ -178,9 +180,33 @@ async function readPhotos(ids) {
 			await loaded(spare);
 		}
 		await helped(spare);
-		const found = await inTab(spare, ids => window.so7bafitRead.full(ids, []), list);
-		return { ok: true, photos: await download(found || []) };
+		return await inTab(spare, func, ...args);
 	} finally {
-		spareEnd = setTimeout(() => { const id = spare; spare = null; chrome.tabs.remove(id).catch(() => {}); }, 15000);
+		if (!--spareUsers) spareEnd = setTimeout(() => { const id = spare; spare = null; chrome.tabs.remove(id).catch(() => {}); }, 15000);
 	}
+}
+
+const CLIP_MOST = 48 * 1024 * 1024; // what the site takes
+
+/** A video in pieces: one message may not carry a whole one. The best copy that is not too big. */
+async function readClip(id, tell) {
+	if (!/^\d{1,30}$/.test(id)) return { ok: false, code: 'unread' };
+	let big = false;
+	for (const src of await inSpare(id => window.so7bafitRead.clip(id), id) || []) {
+		if (!fromFacebook(new URL(src))) continue;
+		const r = await fetch(src).catch(() => null);
+		if (!r?.ok || !/^video\/mp4/.test(r.headers.get('content-type') || '')) continue;
+		if (Number(r.headers.get('content-length')) > CLIP_MOST) { big = true; await r.body.cancel(); continue; }
+		const bytes = new Uint8Array(await r.arrayBuffer());
+		if (bytes.length > CLIP_MOST) { big = true; continue; }
+		for (let i = 0; i < bytes.length; i += PIECE) tell(base64(bytes.subarray(i, i + PIECE)));
+		return { ok: true };
+	}
+	return { ok: false, code: big ? 'big' : 'unread' };
+}
+
+async function readPhotos(ids) {
+	const list = (ids || []).map(String).filter(id => /^\d{1,30}$/.test(id)).slice(0, READ_MAX_PHOTOS);
+	if (!list.length) return { ok: true, photos: [] };
+	return { ok: true, photos: await download(await inSpare(ids => window.so7bafitRead.full(ids, []), list) || []) };
 }

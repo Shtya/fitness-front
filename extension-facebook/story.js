@@ -2,7 +2,7 @@
 // When Facebook changes its data, this is the file to fix for reading.
 window.so7bafitRead = (() => {
 	const wait = ms => new Promise(done => setTimeout(done, ms));
-	const data = root => [...root.querySelectorAll('script[type="application/json"]')].filter(s => /"comet_sections"|"currMedia"|"creation_story"/.test(s.textContent)).flatMap(s => { try { return [JSON.parse(s.textContent)]; } catch { return []; } });
+	const data = (root, has = /"comet_sections"|"currMedia"|"creation_story"/) => [...root.querySelectorAll('script[type="application/json"]')].filter(s => has.test(s.textContent)).flatMap(s => { try { return [JSON.parse(s.textContent)]; } catch { return []; } });
 	// The pages also carry other posts of the same person, under these names.
 	const others = /recent_posts|news_feed|timeline|related|suggest/i;
 	const search = (value, good) => {
@@ -20,6 +20,7 @@ window.so7bafitRead = (() => {
 		const ids = [];
 		const small = [];
 		let video = false;
+		let clip = ''; // the number of its video
 		let link = '';
 		let count = 0;
 		for (const a of list) {
@@ -28,12 +29,16 @@ window.so7bafitRead = (() => {
 			count = Math.max(count, many?.count || 0);
 			for (const media of many?.nodes?.length ? many.nodes.map(n => n.media) : [a.media?.id ? a.media : shown.media]) {
 				if (media?.__typename === 'Photo' && media.id) { ids.push(String(media.id)); small.push((media.photo_image || media.image || media.viewer_image || (many?.nodes?.length ? null : shown.media?.photo_image || shown.media?.image))?.uri || ''); }
-				else if (media?.__typename === 'Video') video = true;
+				else if (media?.__typename === 'Video') {
+					video = true;
+					if (!clip && media.id) clip = String(media.id);
+				}
 			}
+			if (clip && !ids.length && !small.length) { const cover = search(a, o => o.preferred_thumbnail?.image?.uri || o.thumbnailImage?.uri); small.push(cover?.preferred_thumbnail?.image?.uri || cover?.thumbnailImage?.uri || ''); }
 			link ||= shown.story_attachment_link_renderer?.attachment?.web_link?.url || shown.web_link?.url || '';
 		}
 		const text = inner.message?.text || inner.comet_sections?.message?.story?.message?.text || inner.comet_sections?.message_container?.story?.message?.text || story.message?.text || '';
-		return { text, ids, small, count, video, link, by: (story.actors || inner.actors || [])[0]?.name || '', url: story.permalink_url || inner.wwwURL || '' };
+		return { text, ids, small: ids.length ? small.slice(-ids.length) : small, count, video, clip, link, by: (story.actors || inner.actors || [])[0]?.name || '', url: story.permalink_url || inner.wwwURL || '' };
 	};
 
 	/** A post with what it shares: the outer one is often empty. */
@@ -43,7 +48,7 @@ window.so7bafitRead = (() => {
 		const shared = story.comet_sections.content.story.attached_story || story.attached_story;
 		if (shared) {
 			const from = parts(shared);
-			post = { ...post, by: post.text ? post.by : from.by || post.by, text: post.text || from.text, ids: post.ids.length ? post.ids : from.ids, small: post.ids.length ? post.small : from.small, count: post.ids.length ? post.count : from.count, video: post.video || from.video, link: post.link || from.link };
+			post = { ...post, by: post.text ? post.by : from.by || post.by, text: post.text || from.text, ids: post.ids.length ? post.ids : from.ids, small: post.ids.length || post.clip ? post.small : from.small, count: post.ids.length ? post.count : from.count, video: post.video || from.video, clip: post.clip || from.clip, link: post.link || from.link };
 		}
 		return { ...post, at: number('creation_time'), reactions: number('reaction_count') };
 	};
@@ -76,5 +81,22 @@ window.so7bafitRead = (() => {
 		return photos.filter(Boolean);
 	};
 
-	return { wait, data, first, lines, stories, isStory, whole, full, outside };
+	/** The addresses of a whole video with its sound, the best first. They are in the video's own page. */
+	const clip = async id => {
+		const files = o => {
+			const list = search(o, x => x.progressive_urls?.length)?.progressive_urls || [];
+			const best = [...list].sort((a, b) => (b.metadata?.quality === 'HD') - (a.metadata?.quality === 'HD')).map(x => x.progressive_url);
+			const old = search(o, x => x.browser_native_hd_url || x.browser_native_sd_url || x.playable_url) || {};
+			return [...best, old.browser_native_hd_url, old.playable_url_quality_hd, old.browser_native_sd_url, old.playable_url].filter(Boolean);
+		};
+		for (const path of ['/watch/?v=', '/reel/']) {
+			const html = await fetch(path + encodeURIComponent(id), { headers: { accept: 'text/html' } }).then(r => r.text(), () => '');
+			const pages = data(new DOMParser().parseFromString(html, 'text/html'), /"browser_native_|"playable_url|"progressive_url/);
+			const mine = first(pages, o => String(o.id) === id && files(o).length);
+			if (mine) return [...new Set(files(mine))];
+		}
+		return [];
+	};
+
+	return { wait, clip, data, first, lines, stories, isStory, whole, full, outside };
 })();

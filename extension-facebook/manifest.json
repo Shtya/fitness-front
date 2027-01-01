@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "So7baFit – Facebook posting",
   "short_name": "So7baFit Facebook",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Puts the posts you approve on the So7baFit Social page on your own Facebook profile, and switches between your own accounts in this browser.",
   "minimum_chrome_version": "116",
   "icons": { "48": "icon-48.png", "192": "icon-192.png" },
@@ -10,6 +10,7 @@
   "host_permissions": ["https://*.facebook.com/*", "https://*.fbcdn.net/*", "https://api.so7bafit.com/uploads/social/*", "http://localhost:8083/uploads/social/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
-    { "matches": ["https://so7bafit.com/*", "http://localhost:3000/*"], "js": ["site.js"], "run_at": "document_start" }
+    { "matches": ["https://so7bafit.com/*", "http://localhost:3000/*"], "js": ["site.js"], "run_at": "document_start" },
+    { "matches": ["https://www.facebook.com/?view=quiet*"], "js": ["quiet.js"], "run_at": "document_start", "world": "MAIN" }
   ]
 }

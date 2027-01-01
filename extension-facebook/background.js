@@ -3,91 +3,131 @@ importScripts('config.js', 'facebook.js', 'accounts.js', 'read.js');
 const PIECE = 4 * 1024 * 1024;
 const MAX_FILES = 10;
 const LATE_MS = 6 * 60 * 60_000;
-const SOON_MS = 10 * 60_000; // tabs stay open for a post that is this near
+const SOON_MS = 10 * 60_000; // a Social page that opened by itself stays for a post that is this near
+const NEXT_MS = 60_000; // and the Facebook tab only for one that is this near
+const WAIT_MS = 35_000; // an alarm may not ring sooner than half a minute, so a nearer post is waited for
+const QUIET_MS = 45_000; // a page that says nothing for this long is not going to post
+const sleep = ms => new Promise(done => setTimeout(done, ms));
 const own = url => CONFIG.sites.includes(url ? new URL(url).origin : '');
 
 // ── When a post's time comes ───────────────────────────────────────────────
-// Only the ids and times are kept here. At the time the Social page is opened with the id: it knows whether the post
-// is still wanted, takes it so that no other computer posts it too, and writes down what happened.
+// Only the ids and times are kept here. At the time the Social page gets the id: it knows whether the post is still
+// wanted, takes it so that no other computer posts it too, and writes down what happened. One after the other: one
+// Facebook tab is enough for all of them.
 
 chrome.runtime.onMessage.addListener((message, sender, answer) => {
 	if (!own(sender.url)) return;
-	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version, accounts: true, read: true, feed: true, most: true, tab: true });
+	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version, accounts: true, read: true, feed: true, most: true, tab: true, clip: true });
 	else if (message.type === 'read') readPost(message.url).then(answer, error => answer({ ok: false, code: error.code || 'unread' }));
 	else if (message.type === 'feed') (posting ? Promise.resolve({ ok: false, code: 'busy' }) : (reading = readFeed(message.url, sender.tab, message.most, message.words))).then(answer, error => answer({ ok: false, code: error.code || 'unread' }));
 	else if (message.type === 'photos') readPhotos(message.ids).then(answer, () => answer({ ok: false }));
 	else if (Object.hasOwn(ACCOUNTS, message.type)) (posting && message.type !== 'accounts' ? Promise.resolve({ ok: false, code: 'busy' }) : ACCOUNTS[message.type](message)).then(answer, error => answer({ ok: false, code: error.code || 'changed' }));
-	else if (message.type === 'plan') plan(message.posts, message.page, sender.tab.id).then(() => answer({ ok: true }));
-	else if (message.type === 'close') { answer({ ok: true }); near().then(yes => yes || chrome.tabs.remove(sender.tab.id).catch(() => {})); }
+	else if (message.type === 'plan') plan(message.posts, message.page, sender.tab.id).then(ids => answer({ ok: true, ids }));
+	else if (message.type === 'over') { over = message.ids?.[0]; answer({ ok: true }); }
+	else if (message.type === 'close') { answer({ ok: true }); near(SOON_MS).then(yes => yes || chrome.tabs.remove(sender.tab.id).catch(() => {})); }
 	return true;
 });
 
+/** Answers the ids whose time has come and that still wait for their turn. */
 async function plan(posts, page, tab) {
 	const site = new URL(page);
-	if (!own(site.href)) return;
+	if (!own(site.href)) return [];
 	const { pages = {} } = await chrome.storage.session.get('pages');
 	await chrome.storage.session.set({ pages: { ...pages, [site.origin]: tab } });
 	// Two sites (the live one and a local one) keep their plans apart.
 	const { plans = {} } = await chrome.storage.local.get('plans');
 	const next = (posts || []).slice(0, 500).map(p => ({ id: String(p.id), at: Number(p.at) })).filter(p => /^[0-9a-f-]{36}$/.test(p.id) && p.at > 0);
-	// The page lists only what is still ahead. One whose time has just come waits for its alarm, which takes it off.
+	// The page lists only what is still ahead. One whose time has come waits here for its turn.
 	const due = (plans[site.origin]?.posts || []).filter(p => p.at <= Date.now() && p.at > Date.now() - LATE_MS && !next.some(n => n.id === p.id));
-	plans[site.origin] = { page: site.origin + site.pathname, posts: [...next, ...due] };
+	plans[site.origin] = { page: site.origin + site.pathname, seen: Date.now(), posts: [...next, ...due] };
 	await chrome.storage.local.set({ plans });
-	await setAlarms(plans);
+	// Chrome puts pages nobody looks at to sleep, and this one still has posts to send.
+	await chrome.tabs.update(tab, { autoDiscardable: !(next.length + due.length) }).catch(() => {});
+	await setAlarm();
 	// The rest were paused or deleted: the Facebook tab kept for them has nothing to wait for.
-	if (!posting && !await near()) await letGo();
+	if (!posting && !await near(NEXT_MS)) await letGo();
+	return due.map(p => p.id);
+}
+
+/** Every post once, the soonest first. Both sites can list the same post; the page he used last is the one that is right. */
+async function line() {
+	const { plans = {} } = await chrome.storage.local.get('plans');
+	const all = new Map();
+	for (const { page, posts } of Object.values(plans).sort((a, b) => (b.seen || 0) - (a.seen || 0))) {
+		for (const p of posts) {
+			if (p.at < Date.now() - LATE_MS || !own(page)) continue;
+			if (all.has(p.id)) all.get(p.id).pages.push(page); else all.set(p.id, { ...p, pages: [page] });
+		}
+	}
+	return [...all.values()].sort((a, b) => a.at - b.at);
+}
+
+async function takeOff(id) {
+	const { plans = {} } = await chrome.storage.local.get('plans');
+	for (const mine of Object.values(plans)) mine.posts = mine.posts.filter(p => p.id !== id);
+	await chrome.storage.local.set({ plans });
 }
 
 /** Is another post about to go out? */
-async function near() {
-	const { plans = {} } = await chrome.storage.local.get('plans');
-	return waiting > 0 || Object.values(plans).some(p => p.posts.some(x => x.at > Date.now() - LATE_MS && x.at < Date.now() + SOON_MS));
+const near = async ms => (await line()).some(p => p.at < Date.now() + ms);
+
+async function setAlarm() {
+	await chrome.alarms.clearAll();
+	const [next] = await line();
+	if (next) chrome.alarms.create('next', { when: Math.max(next.at, Date.now() + 1000) });
 }
 
-async function setAlarms(plans) {
-	await chrome.alarms.clearAll();
-	for (const { page, posts } of Object.values(plans)) {
-		for (const p of posts) if (p.at > Date.now() - LATE_MS) chrome.alarms.create(`${page}?run=${p.id}`, { when: Math.max(p.at + 1000, Date.now() + 5000) });
+chrome.runtime.onStartup.addListener(setAlarm);
+chrome.runtime.onInstalled.addListener(setAlarm);
+chrome.alarms.onAlarm.addListener(() => { drain(); });
+
+/** Posts can be seconds apart and one takes longer than that, so each waits for the one before it. The list stays in storage: if Chrome stops this worker, the next alarm goes on from there. */
+async function drain() {
+	if (draining) return;
+	draining = true;
+	const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+	try {
+		for (;;) {
+			await reading.catch(() => {});
+			for (let seen; seen !== last; ) { seen = last; await seen; }
+			const [next] = await line();
+			if (!next || next.at > Date.now() + WAIT_MS) break;
+			if (next.at > Date.now()) { await sleep(Math.min(1000, next.at - Date.now())); continue; } // it may be paused meanwhile
+			await takeOff(next.id);
+			over = '';
+			if (!await callPage(next)) await openPage(`${next.pages[0]}?run=${next.id}`);
+			for (let quiet = 0; quiet < QUIET_MS && over !== next.id; quiet = posting ? 0 : quiet + 250) await sleep(250);
+		}
+	} finally {
+		draining = false;
+		clearInterval(awake);
+		await setAlarm();
+		if (!posting && !await near(NEXT_MS)) await letGo();
 	}
 }
 
-const again = async () => setAlarms((await chrome.storage.local.get('plans')).plans || {});
-chrome.runtime.onStartup.addListener(again);
-chrome.runtime.onInstalled.addListener(again);
+const ask = (tab, message) => Promise.race([chrome.tabs.sendMessage(tab, message).catch(() => null), sleep(2500).then(() => null)]);
 
-chrome.alarms.onAlarm.addListener(async ({ name: url }) => {
-	const { plans = {} } = await chrome.storage.local.get('plans');
-	const [page, id] = url.split('?run=');
-	const mine = Object.values(plans).find(p => p.page === page);
-	const post = mine?.posts.find(p => p.id === id);
-	if (!post || !own(url)) return;
-	mine.posts = mine.posts.filter(p => p !== post);
-	await chrome.storage.local.set({ plans });
-	if (Date.now() - post.at < LATE_MS) { waiting++; turn = turn.then(() => openInTurn(url, id)).catch(() => {}); }
-});
-
-/** Posts can be a minute apart and one can take longer than that. A new tab in front would stop the one being filled, so each waits for the one before it. */
-async function openInTurn(url, id) {
-	const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
-	try {
-		await reading.catch(() => {});
-		for (let seen; seen !== last; ) { seen = last; await seen; }
-		const before = last;
-		if (!await callPage(url, id)) await openTab(url);
-		for (let i = 0; i < 40 && last === before; i++) await new Promise(done => setTimeout(done, 500)); // until the page hands it over
-	} finally { waiting--; clearInterval(awake); }
+/** Any Social page that is open does it, wherever it is. Tabs of other sites do not hear this. */
+async function callPage({ id, pages }) {
+	const origins = pages.map(page => new URL(page).origin);
+	const { pages: known = {} } = await chrome.storage.session.get('pages');
+	const first = origins.map(o => known[o]).filter(Boolean);
+	const tabs = (await chrome.tabs.query({})).map(t => t.id).filter(t => !first.includes(t));
+	for (const tab of [...first, ...tabs]) if ((await ask(tab, { type: 'due', id, origins }))?.taken) return true;
+	return false;
 }
 
-/** The Social page that is already open does it. False when it was closed, sleeps, or shows something else. */
-async function callPage(url, id) {
-	const { pages = {} } = await chrome.storage.session.get('pages');
-	const tab = pages[new URL(url).origin];
-	if (!tab) return false;
-	return Promise.race([chrome.tabs.sendMessage(tab, { type: 'due', id }).then(answer => Boolean(answer?.taken), () => false), new Promise(done => setTimeout(done, 5000, false))]);
+/** No Social page is open. One is opened behind what he is looking at, and used again for the posts after it. */
+async function openPage(url) {
+	const { opened } = await chrome.storage.session.get('opened');
+	if (opened && (await ask(opened, { type: 'here' }))?.here) return void await chrome.tabs.update(opened, { url });
+	const window = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+	const tab = window ? await chrome.tabs.create({ windowId: window.id, url, active: false }) : (await chrome.windows.create({ url, focused: false })).tabs[0];
+	await chrome.storage.session.set({ opened: tab.id });
 }
 
-/** In front: Facebook draws nothing in a tab nobody can see. */
+/** In front, for reading a list of posts he has just asked for. Posting never comes in front. */
 async function openTab(url) {
 	const window = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
 	if (!window) return (await chrome.windows.create({ url, focused: true })).tabs[0];
@@ -98,22 +138,24 @@ async function openTab(url) {
 // ── Posting ────────────────────────────────────────────────────────────────
 
 let last = Promise.resolve(); // one at a time
-let turn = Promise.resolve(); // the tabs of posts whose time came
-let waiting = 0; // how many of them have not started
+let draining = false; // posts whose time came are being handed to the page
+let over = ''; // the one the page has just finished with
 let reading = Promise.resolve(); // a list of posts being read in front
 let posting = false; // accounts are not switched under a post
 
 chrome.runtime.onConnect.addListener(port => {
-	if (port.name !== 'post' || !own(port.sender?.url)) return port.disconnect();
+	if (!own(port.sender?.url)) return port.disconnect();
+	if (port.name === 'clip') return port.onMessage.addListener(job => readClip(String(job.id || ''), piece => port.postMessage({ piece })).catch(() => ({ ok: false, code: 'unread' })).then(result => { try { port.postMessage({ result }); port.disconnect(); } catch { /* the page was closed */ } }));
+	if (port.name !== 'post') return port.disconnect();
 	port.onMessage.addListener(job => {
 		const tell = message => { try { port.postMessage(message); } catch { /* the page was closed; the post still goes on */ } };
-		last = last.then(() => publish(job, step => tell({ step }), port.sender.tab)).then(result => tell({ result }), error => tell({ result: { ok: false, clicked: Boolean(error.clicked), code: error.clicked ? 'unsure' : error.code || 'lost', detail: String(error.message || error).slice(0, 200) } })).then(() => port.disconnect());
+		last = last.then(() => publish(job, step => tell({ step }))).then(result => tell({ result }), error => tell({ result: { ok: false, clicked: Boolean(error.clicked), code: error.clicked ? 'unsure' : error.code || 'lost', detail: String(error.message || error).slice(0, 200) } })).then(() => port.disconnect());
 	});
 });
 
 const failure = (code, more) => Object.assign(new Error(more?.at || more?.who || code), { code });
 
-async function publish(job, step, from) {
+async function publish(job, step) {
 	const text = String(job.text || '');
 	const media = (job.files || []).slice(0, MAX_FILES);
 	if (!text.trim() && !media.length) throw failure('empty');
@@ -124,7 +166,7 @@ async function publish(job, step, from) {
 	let account;
 	try {
 		account = await borrow(job.name, String(job.account || ''));
-		return await go(text, media, account.sure ? '' : job.name || '', step, from);
+		return await go(text, media, account.sure ? '' : job.name || '', step);
 	} finally {
 		await account?.back().catch(() => {});
 		posting = false;
@@ -132,7 +174,7 @@ async function publish(job, step, from) {
 	}
 }
 
-async function go(text, media, name, step, from) {
+async function go(text, media, name, step) {
 	step('files');
 	const files = [];
 	for (const f of media) {
@@ -141,8 +183,19 @@ async function go(text, media, name, step, from) {
 		files.push({ type: f.type, bytes: new Uint8Array(await r.arrayBuffer()) });
 	}
 
+	try {
+		await fill(text, files, name, step, await facebookTab());
+	} catch (error) {
+		// Facebook did not draw its box behind the others. Once more in a small window of its own, which does not take the keyboard.
+		if (error.code !== 'changed' || error.touched) throw error;
+		await letGo();
+		await fill(text, files, name, step, await facebookTab(true));
+	}
+	return { ok: true, clicked: true };
+}
+
+async function fill(text, files, name, step, tab) {
 	step('open');
-	const { tab, before } = await facebookTab(from);
 	const run = async (func, ...args) => {
 		const [out] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func, args });
 		return out?.result;
@@ -150,7 +203,6 @@ async function go(text, media, name, step, from) {
 	const must = (answer = { code: 'changed' }) => { if (!answer?.ok) throw failure(answer?.code || 'changed', answer); };
 	let clicked = false;
 	let touched = false; // something of ours is in the box
-	let result;
 	try {
 		await loaded(tab.id);
 		const box = await run(openBox, name);
@@ -159,39 +211,42 @@ async function go(text, media, name, step, from) {
 		step('fill');
 		touched = true;
 		for (const [index, f] of files.entries()) for (let i = 0; i < f.bytes.length; i += PIECE) await run(addPiece, { index, type: f.type, name: `photo-${index + 1}.${f.type === 'image/jpeg' ? 'jpg' : 'mp4'}` }, base64(f.bytes.subarray(i, i + PIECE)));
-		must(await run(fillBox, text));
+		const full = await run(fillBox, text);
+		if (full?.at === 'empty') touched = false;
+		must(full);
 		step('post');
 		clicked = true; // from here on nobody may post it again without looking
-		result = await run(pressPost);
+		const result = await run(pressPost);
 		if (result?.clicked === false) clicked = false;
 		must(result);
 	} catch (error) {
-		// He may have to finish something in this tab, so it stays; the next post uses it again only if nothing was put in it.
-		await chrome.storage.session.set({ facebook: touched ? null : { id: tab.id } });
-		throw Object.assign(error, { clicked });
+		// Something of his may be in this tab, so it stays for him to look at. One with nothing in it is closed.
+		await chrome.storage.session.set({ facebook: touched ? null : { id: tab.id, done: true } });
+		if (!touched && !await near(NEXT_MS)) await letGo();
+		throw Object.assign(error, { clicked, touched });
 	}
 	// Facebook goes on sending after its box closes, a video most of all.
-	await new Promise(done => setTimeout(done, files.some(f => f.type.startsWith('video')) ? 15000 : 5000));
+	await sleep(files.some(f => f.type.startsWith('video')) ? 15000 : 5000);
 	await chrome.storage.session.set({ facebook: { id: tab.id, done: true } });
-	if (!await near()) await letGo();
-	if (before) await chrome.tabs.update(before, { active: true }).catch(() => {});
-	return { ok: true, clicked: true };
+	if (!await near(NEXT_MS)) await letGo();
 }
 
-/** One Facebook tab for all the posts. A tab he took somewhere else is his. `before`: what he was looking at. */
-async function facebookTab(from) {
+/** One Facebook tab for all the posts, behind whatever he is looking at: it never comes in front. A tab he took somewhere else is his. */
+async function facebookTab(apart) {
+	const url = `${CONFIG.facebook}?view=quiet`; // quiet.js runs at this address only
 	const { facebook } = await chrome.storage.session.get('facebook');
-	const old = facebook && await chrome.tabs.get(facebook.id).catch(() => null);
-	const mine = old?.url?.startsWith(CONFIG.facebook) && new URL(old.url).pathname === '/';
-	const window = mine ? await chrome.windows.get(old.windowId) : await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
-	const [seen] = window ? await chrome.tabs.query({ windowId: window.id, active: true }) : [];
-	const before = seen && seen.id !== old?.id ? seen.id : from?.id;
-	if (!mine) return { tab: await openTab(CONFIG.facebook), before };
-	if (window.state === 'minimized') await chrome.windows.update(window.id, { focused: true });
-	await inTab(old.id, () => { window.so7bafitOld = true; });
-	await chrome.tabs.update(old.id, { url: CONFIG.facebook, active: true });
-	for (let i = 0; i < 60 && await inTab(old.id, () => window.so7bafitOld) !== undefined; i++) await new Promise(done => setTimeout(done, 250)); // until the page before is gone
-	return { tab: old, before };
+	const old = !apart && facebook && await chrome.tabs.get(facebook.id).catch(() => null);
+	if (old?.url?.startsWith(CONFIG.facebook) && new URL(old.url).pathname === '/') {
+		await inTab(old.id, () => { window.so7bafitOld = true; });
+		await chrome.tabs.update(old.id, { url });
+		for (let i = 0; i < 60 && await inTab(old.id, () => window.so7bafitOld) !== undefined; i++) await sleep(250); // until the page before is gone
+		return old;
+	}
+	const window = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+	const corner = window?.width > 760 && window.state !== 'minimized' ? { left: window.left + window.width - 720, top: window.top + Math.max(0, window.height - 660) } : {};
+	const tab = window && !apart ? await chrome.tabs.create({ windowId: window.id, url, active: false }) : (await chrome.windows.create({ url, type: 'popup', focused: false, width: 700, height: 640, ...corner })).tabs[0];
+	await chrome.tabs.update(tab.id, { autoDiscardable: false, muted: true }).catch(() => {});
+	return tab;
 }
 
 /** Closes the Facebook tab after the last post. One that stopped halfway stays for him to look at. */

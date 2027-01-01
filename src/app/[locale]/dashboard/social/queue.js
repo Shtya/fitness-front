@@ -6,7 +6,7 @@ import { addDays, social } from './social-lib';
 const KEY = 'social:paused';
 const HALF_DAY = 12 * 3600000;
 const START_MS = 5000; // the first one of those that are late goes out this long after "go on"
-const JUST_MS = 10 * 60000;
+const LATE_MS = 6 * 3600000; // as long as the extension still sends a late one
 const AT_ONCE = 4; // requests side by side
 
 /** A post that stopped because of the account, not because of itself. */
@@ -51,7 +51,7 @@ const byTime = (a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt);
 export async function pause() {
 	const { open } = await social.posts();
 	// The server calls a post "ready" the minute its time comes, while it may still be waiting for the one before it.
-	const list = open.filter(p => p.status === 'scheduled' || (p.status === 'ready' && !p.problem && Date.now() - new Date(p.scheduledAt) < JUST_MS)).sort(byTime);
+	const list = open.filter(p => p.status === 'scheduled' || (p.status === 'ready' && !p.problem && Date.now() - new Date(p.scheduledAt) < LATE_MS)).sort(byTime);
 	keep([...new Set([...pausedIds(), ...list.map(p => p.id)])]); // first: a closed page must not lose which ones they were
 	return (await change(list, 'draft', p => p.scheduledAt)).length;
 }

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { CalendarClock, Check, ExternalLink, MessageCircle, Pause, Pencil, Send, Share2, ThumbsUp, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, CircleCheck, ExternalLink, MessageCircle, Pause, Pencil, Send, Share2, ThumbsUp, Trash2 } from 'lucide-react';
 import { fileUrl, pictureOf, social, wrong } from './social-lib';
 import { Btn, Empty, Sure, Thumb, useWords } from './parts';
 import Week from './Week';
@@ -64,7 +64,7 @@ function Published({ post, channels, onOpen }) {
 				<div><dt><MessageCircle aria-hidden /><span className="sr-only">{t.commentsN}</span></dt><dd>{f.number(post.comments)}</dd></div>
 				<div><dt><Share2 aria-hidden /><span className="sr-only">{t.shares}</span></dt><dd>{f.number(post.shares)}</dd></div>
 			</dl>}
-			<footer><p>{f.ago(post.publishedAt)}{channel && <span dir="auto">{channel.name}</span>}</p>{post.permalink && <a className="so-icon" href={post.permalink} target="_blank" rel="noreferrer" aria-label={t.openOnFb} title={t.openOnFb}><ExternalLink /></a>}</footer>
+			<footer><p><b className="so-out"><CircleCheck aria-hidden />{t.status.published}</b>{f.ago(post.publishedAt)}{channel && <span dir="auto">{channel.name}</span>}</p>{post.permalink && <a className="so-icon" href={post.permalink} target="_blank" rel="noreferrer" aria-label={t.openOnFb} title={t.openOnFb}><ExternalLink /></a>}</footer>
 		</li>
 	);
 }
@@ -78,7 +78,7 @@ function NextUp({ post, count, onEdit, onPause }) {
 			{(pictureOf(post) || videoOf(post)) && <Thumb src={pictureOf(post)} video={videoOf(post)} />}
 			<div className="so-row__main">
 				<h2>{t.nextUp}</h2>
-				<p className="so-next__when">{f.when(post.scheduledAt)}</p>
+				<p className="so-next__when">{post.queued ? t.queue.turn : f.when(post.scheduledAt)}</p>
 				<p className="so-row__text" dir="auto">{post.text || t.noText}</p>
 			</div>
 			{onPause && <Btn icon={Pause} busy={busy} onClick={async () => { setBusy(true); await onPause(); setBusy(false); }}>{count > 1 ? t.queue.pauseAll(count, f.number(count)) : t.queue.pause}</Btn>}
@@ -87,13 +87,13 @@ function NextUp({ post, count, onEdit, onPause }) {
 	);
 }
 
-export default function Posts({ data, channels, onOpen, onEdit, onPost, onPause, onAdd, onMore, reload }) {
+export default function Posts({ data, running, channels, onOpen, onEdit, onPost, onPause, onAdd, onMore, reload }) {
 	const { t } = useWords();
 	const [busy, setBusy] = useState(false);
 	const { open, published, more } = data;
-	const needs = open.filter(p => ['failed', 'unknown', 'publishing'].includes(p.status) || (p.status === 'scheduled' && p.problem));
-	const ready = open.filter(p => p.status === 'ready');
-	const coming = open.filter(p => p.status === 'scheduled');
+	const needs = open.filter(p => p.id !== running && ['failed', 'unknown', 'publishing'].includes(p.status) || (p.status === 'scheduled' && p.problem));
+	const ready = open.filter(p => p.status === 'ready' && !p.queued);
+	const coming = open.filter(p => p.status === 'scheduled' || p.queued);
 	const next = coming.filter(p => !p.problem).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))[0];
 	const drafts = open.filter(p => p.status === 'draft' && !p.held);
 	const group = (title, list) => list.length > 0 && (
@@ -106,7 +106,7 @@ export default function Posts({ data, channels, onOpen, onEdit, onPost, onPause,
 		<>
 			{group(t.readyList, ready)}
 			{next && <NextUp post={next} count={coming.length} onEdit={onEdit} onPause={onPause} />}
-			<Week posts={[...open, ...published]} onAdd={onAdd} onOpen={p => (p.status === 'published' ? onOpen(p) : p.status === 'ready' ? onPost(p) : p.status !== 'publishing' && onEdit(p))} />
+			<Week posts={[...open, ...published]} onAdd={onAdd} onOpen={p => (p.status === 'published' ? onOpen(p) : p.status === 'ready' && !p.queued ? onPost(p) : p.status !== 'publishing' && onEdit(p))} />
 			{group(t.needsYou, needs)}
 			{group(t.drafts, drafts)}
 			<section>

@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ArrowLeft, ArrowRight, CalendarClock, Clock, Download, Search, Send, Sparkles, X } from 'lucide-react';
-import { addDays, dayKey, fromKeys, goodTime, hourKey, social, wrong } from './social-lib';
+import { addDays, dayKey, fileUrl, fromKeys, goodTime, hourKey, social, wrong } from './social-lib';
 import { forgetFound, foundPages, keepFound, keyOf, markUsed } from './found';
 import { canInstall } from './Install';
 import { Btn, Face, useWords } from './parts';
 import Pick from './Pick';
-import When, { gapWords, goodGap, nth } from './When';
+import { copied, linkOf } from './words';
+import When, { gapWords, goodGap, isTight, nth } from './When';
 
 const COUNTS = [3, 5, 7, 10];
 const BRING = [5, 10, 30, 100];
@@ -17,8 +18,15 @@ const FEED_WAIT_MS = 290000;
 const OLD_MOST = 30; // what a copy of the extension before 1.4 brings, whatever it is asked
 const short = page => page.replace(/^https?:\/\/(www\.|m\.|web\.)?/i, '').replace(/\/$/, '');
 
-/** Many posts in one go: written by AI or brought from Facebook, picked by him, and spread over the coming days. */
-export default function Many({ channels, auto, poster, onInstall, onClose, onNow, onSaved }) {
+/** His own posts, to go out once more. */
+const fromOwn = posts => posts.map(p => {
+	const pics = p.media.filter(x => x.kind === 'image').map(x => fileUrl(x.file));
+	const film = p.media.find(x => x.kind === 'video');
+	return { id: p.id, text: p.text || '', link: p.link || '', media: p.media, small: pics, total: pics.length, film: film && fileUrl(film.file) };
+});
+
+/** Many posts in one go: written by AI, brought from Facebook or his own again (`seed`), picked by him, and spread over the coming days. */
+export default function Many({ channels, seed, auto, poster, onInstall, onClose, onNow, onSaved }) {
 	const { t, f, rtl } = useWords();
 	const m = t.many;
 	const [kind, setKind] = useState('ai');
@@ -29,10 +37,9 @@ export default function Many({ channels, auto, poster, onInstall, onClose, onNow
 	const [pages, setPages] = useState([]); // where he brought posts from before, with what was found
 	const [from, setFrom] = useState(null); // the one on the screen
 	const [fewer, setFewer] = useState(null); // asked for more than there was
-	const [items, setItems] = useState([]);
-	const [picks, setPicks] = useState([]); // ids, in the order they go out
+	const [items, setItems] = useState(() => (seed ? fromOwn(seed) : []));
+	const [picks, setPicks] = useState(() => (seed ? seed.map(p => p.id) : [])); // ids, in the order they go out
 	const [sort, setSort] = useState('new');
-	const [credit, setCredit] = useState(true);
 	const [channelId, setChannelId] = useState(channels[0]?.id);
 	const first = useMemo(() => goodTime(addDays(new Date(), 1)), []);
 	const [plan, setPlan] = useState({ begin: 'at', day: dayKey(first), hour: hourKey(first), every: { unit: 'day', n: 1 } });
@@ -63,7 +70,7 @@ export default function Many({ channels, auto, poster, onInstall, onClose, onNow
 		setItems(old => { const kept = old.filter(i => picks.includes(i.id)); return [...kept, ...found.filter(i => !kept.some(k => k.id === i.id))]; });
 		requestAnimationFrame(() => list.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 	};
-	const marked = (posts, entry) => posts.map(p => ({ ...p, used: Boolean(entry?.used.includes(p.id)) }));
+	const marked = (posts, entry) => posts.map(p => ({ ...p, text: copied(p.text), link: linkOf(p), used: Boolean(entry?.used.includes(p.id)) }));
 	const reopen = entry => {
 		setPage(entry.page);
 		setError('');
@@ -97,12 +104,17 @@ export default function Many({ channels, auto, poster, onInstall, onClose, onNow
 	};
 	const pick = id => setPicks(old => (old.includes(id) ? old.filter(p => p !== id) : [...old, id]));
 	const change = (id, patch) => setItems(old => old.map(i => (i.id === id ? { ...i, ...patch } : i)));
-	const fit = i => i.text.trim() || i.total > 0 || i.link; // a video alone has nothing to bring
+	const fit = i => i.text.trim() || i.total > 0 || i.link || i.clip || i.film;
 	const all = shown.filter(i => fit(i) && !i.used);
 
 	const photosOf = async item => {
 		if (item.media) return item.media;
-		if (!item.ids?.length) return [];
+		if (!item.ids?.length) {
+			if (!item.clip) return [];
+			const media = [await social.upload(await poster.clip(item.clip), () => {})];
+			change(item.id, { media });
+			return media;
+		}
 		const got = await poster.call('photos', { ids: item.ids });
 		if (!got?.photos?.length) throw new Error('photos');
 		const media = [];
@@ -122,19 +134,17 @@ export default function Many({ channels, auto, poster, onInstall, onClose, onNow
 		for (const [n, id] of picks.entries()) {
 			setDone({ step: 'photos', n: n + 1 });
 			const item = items.find(i => i.id === id);
-			try { packed.push({ id, item, media: await photosOf(item) }); } catch (e) { fail(id, e.message === 'photos' ? m.noPhotos : wrong(e, t)); }
+			try { packed.push({ id, item, media: await photosOf(item) }); } catch (e) { fail(id, ({ photos: m.noPhotos, unread: m.noVideo, big: m.bigVideo })[e.message] || wrong(e, t)); }
 		}
 		const begin = now ? new Date() : start;
 		const good = [];
 		let first = null; // the one that goes out at once
 		for (const { id, item, media } of packed) {
 			setDone({ step: 'save', n: good.length + 1 });
-			const source = credit && item.url ? t.bring.credit(item.by, item.url) : '';
-			const words = item.text.trim();
 			const atOnce = when === 'schedule' && now && !good.length;
 			const at = new Date(Math.max(+nth(begin, every, good.length), Date.now()));
 			try {
-				const saved = await social.save(null, { channelId, text: [words, source && !words.includes(source) ? source : ''].filter(Boolean).join('\n\n'), link: (!media.length && item.link) || null, media: media.map(x => ({ file: x.file })), when: atOnce ? 'now' : when, scheduledAt: when === 'schedule' && !atOnce ? at.toISOString() : undefined });
+				const saved = await social.save(null, { channelId, text: item.text.trim(), link: (!media.length && item.link) || null, media: media.map(x => ({ file: x.file })), when: atOnce ? 'now' : when, scheduledAt: when === 'schedule' && !atOnce ? at.toISOString() : undefined });
 				if (atOnce && saved.status === 'ready') first = saved;
 				good.push(id);
 			} catch (e) { fail(id, wrong(e, t)); }
@@ -145,7 +155,7 @@ export default function Many({ channels, auto, poster, onInstall, onClose, onNow
 		if (first) onNow(first);
 		// The ones that were saved leave the list, so that pressing again does not repeat them.
 		setItems(old => old.filter(i => !good.includes(i.id)));
-		if (when === 'schedule' && good.length) { const next = nth(begin, every, good.length); setPlan(p => ({ ...p, begin: 'at', day: dayKey(next), hour: hourKey(next) })); }
+		if (when === 'schedule' && good.length && every.unit !== 'second') { const next = nth(begin, every, good.length); setPlan(p => ({ ...p, begin: 'at', day: dayKey(next), hour: hourKey(next) })); }
 		setPicks(failed);
 		setBusy('');
 		setError(m.someFailed(f.number(failed.length)));
@@ -160,11 +170,11 @@ export default function Many({ channels, auto, poster, onInstall, onClose, onNow
 		<div className="so-write so-many">
 			<header className="so-sub">
 				<button type="button" className="so-icon" aria-label={t.back} disabled={Boolean(busy)} onClick={() => (picks.length || items.some(i => !i.url) ? setLeaving(true) : onClose())}><Back /></button>
-				<h1>{m.title}</h1>
+				<h1>{seed ? t.library.sendTitle : m.title}</h1>
 			</header>
 			{leaving && <div className="so-note" role="alert"><p>{m.leave}</p><Btn kind="main" onClick={onClose}>{t.discard}</Btn><Btn kind="quiet" onClick={() => setLeaving(false)}>{t.no}</Btn></div>}
 
-			<form className="so-sheet so-find" onSubmit={find}>
+			{!seed && <form className="so-sheet so-find" onSubmit={find}>
 				<div className="so-kinds" role="radiogroup" aria-label={m.from}>
 					{[['ai', Sparkles], ['facebook', Download]].map(([key, Icon]) => (
 						<label key={key}><input type="radio" name="source" checked={kind === key} disabled={Boolean(busy)} onChange={() => { setKind(key); setError(''); }} /><Icon aria-hidden /><span><b>{m.kinds[key][0]}</b>{m.kinds[key][1]}</span></label>
@@ -207,7 +217,7 @@ export default function Many({ channels, auto, poster, onInstall, onClose, onNow
 					</>
 				)}
 				{error && !items.length && <p className="so-error" role="alert">{error}</p>}
-			</form>
+			</form>}
 
 			{items.length > 0 && (
 				<>
@@ -217,18 +227,18 @@ export default function Many({ channels, auto, poster, onInstall, onClose, onNow
 							{fromFacebook && <div className="so-switch">{['new', 'top'].map(key => <label key={key}><input type="radio" name="sort" checked={sort === key} onChange={() => setSort(key)} /><span>{m.sort[key]}</span></label>)}</div>}
 							<Btn disabled={saving} onClick={() => setPicks(picks.length ? [] : all.map(i => i.id))}>{picks.length ? m.none : m.all}</Btn>
 						</header>
-						<ul>{shown.map((item, i) => { const n = picks.indexOf(item.id); return <Pick key={item.id} item={item} title={m.nth(f.number(i + 1))} order={n + 1} when={n >= 0 && ready ? nth(start, every, n) : null} locked={saving || !fit(item)} onPick={() => pick(item.id)} onText={text => change(item.id, { text, failed: '' })} />; })}</ul>
+						<ul>{shown.map((item, i) => { const n = picks.indexOf(item.id); return <Pick key={item.id} item={item} title={m.nth(f.number(i + 1))} order={n + 1} when={n >= 0 && ready && !(n && isTight(every)) ? nth(start, every, n) : null} locked={saving || !fit(item)} onPick={() => pick(item.id)} onText={text => change(item.id, { text, failed: '' })} />; })}</ul>
 					</section>
 
 					<section ref={timing} className="so-sheet so-when" role="group" aria-labelledby="so-many-when">
 						<div className="so-when__top"><h2 id="so-many-when">{m.when}</h2>{channels.length > 1 && <select className="so-many__channel" aria-label={t.page} value={channelId} onChange={e => setChannelId(e.target.value)}>{channels.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</div>
 						<When value={plan} onChange={setPlan} start={start} picked={picked} ready={ready}>
-							{fromFacebook && <label className="so-check"><input type="checkbox" checked={credit} onChange={e => setCredit(e.target.checked)} /><span><b>{t.bring.addCredit}</b>{t.bring.rights}</span></label>}
+							{fromFacebook && <p className="so-hint">{t.bring.rights}</p>}
 						</When>
 					</section>
 
 					<div className="so-write__acts">
-						{error ? <p className="so-error" role="alert">{error}</p> : <p role="status">{saving ? m.saving[done.step](f.number(done.n), f.number(picks.length)) : !picks.length ? m.pickSome : !ready ? (gap ? t.problems.past : m.badGap) : picks.length === 1 ? m.sumOne(firstAt) : m.sum(f.number(picks.length), firstAt, f.when(last))}</p>}
+						{error ? <p className="so-error" role="alert">{error}</p> : <p role="status">{saving ? m.saving[done.step](f.number(done.n), f.number(picks.length)) : !picks.length ? m.pickSome : !ready ? (gap ? t.problems.past : m.badGap) : picks.length === 1 ? m.sumOne(firstAt) : isTight(every) ? m.sumTight(f.number(picks.length), firstAt) : m.sum(f.number(picks.length), firstAt, f.when(last))}</p>}
 						<Btn kind="soft" icon={Clock} disabled={Boolean(busy)} onClick={() => timing.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>{gap ? gapWords(every, m, f) : m.when}</Btn>
 						<Btn busy={busy === 'draft'} disabled={!picks.length || Boolean(busy)} onClick={() => save('draft')}>{m.drafts}</Btn>
 						<Btn kind="main" icon={now ? Send : CalendarClock} busy={busy === 'schedule'} disabled={!picks.length || !ready || Boolean(busy)} onClick={() => save('schedule')}>{now ? m.startNow : alone ? t.approveAt : channel?.manual ? t.remindMe : t.schedule}</Btn>

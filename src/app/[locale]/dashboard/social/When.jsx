@@ -4,13 +4,16 @@ import { CalendarClock, Send } from 'lucide-react';
 import { addDays, dayKey, weekDays } from './social-lib';
 import { Thumb, useWords } from './parts';
 
-export const UNITS = { minute: { ms: 60000, most: 1440 }, hour: { ms: 3600000, most: 720 }, day: { ms: 86400000, most: 60 } };
-const READY = [['minute', 10], ['hour', 1], ['hour', 12], ['day', 1], ['day', 7]];
+export const UNITS = { second: { ms: 1000, most: 600 }, minute: { ms: 60000, most: 1440 }, hour: { ms: 3600000, most: 720 }, day: { ms: 86400000, most: 60 } };
+const READY = [['second', 1], ['minute', 1], ['minute', 10], ['hour', 1], ['hour', 12], ['day', 1], ['day', 7]];
 const SHOWN = 4;
 
 /** The n-th time after the first. Days keep the same hour when the clocks change. */
 export const nth = (start, every, n) => (every.unit === 'day' ? addDays(start, every.n * n) : new Date(+start + every.n * n * UNITS[every.unit].ms));
 export const goodGap = ({ unit, n }) => Number.isInteger(n) && n >= 1 && n <= UNITS[unit].most;
+
+/** Facebook needs about half a minute for a post: closer than that, each goes out right after the one before it. */
+export const isTight = ({ unit, n }) => unit === 'second' && n < 30;
 
 export const gapWords = ({ unit, n }, m, f) => (unit === 'hour' && n === 12 ? m.twice : unit === 'day' && n === 7 ? m.weekly : m.gap(unit, n, f.number(n)));
 
@@ -48,7 +51,7 @@ export default function When({ value, onChange, start, picked, ready, children }
 						<div className="so-switch">{Object.keys(UNITS).map(unit => <label key={unit}><input type="radio" name="unit" checked={every.unit === unit} onChange={() => set({ every: { ...every, unit } })} /><span>{m.units[unit]}</span></label>)}</div>
 					</div>
 					<div className="so-chips">{READY.map(([unit, n]) => <button type="button" key={unit + n} aria-pressed={every.unit === unit && every.n === n} onClick={() => set({ every: { unit, n } })}>{gapWords({ unit, n }, m, f)}</button>)}</div>
-					{every.unit === 'minute' && <p className="so-hint">{m.minuteLeast}</p>}
+					{(every.unit === 'second' || (every.unit === 'minute' && every.n < 3)) && <p className="so-hint">{isTight(every) ? m.tight : m.late}</p>}
 					{!goodGap(every) && <p className="so-error" role="alert">{m.badGap}</p>}
 				</div>
 				{children}
@@ -61,8 +64,8 @@ export default function When({ value, onChange, start, picked, ready, children }
 							<li key={item.id}>
 								{hidden > 0 && i === rows.length - 1 && <p className="so-plan__gap">{m.between(f.number(hidden))}</p>}
 								<span className="so-plan__n">{f.number(n + 1)}</span>
-								<div><b>{n === 0 && begin === 'now' ? t.now : f.when(nth(start, every, n))}</b><span dir="auto">{item.text.trim().split('\n')[0] || t.noText}</span></div>
-								{item.small?.[0] && <Thumb src={item.small[0]} />}
+								<div><b>{n === 0 && begin === 'now' ? t.now : n > 0 && isTight(every) ? m.after : f.when(nth(start, every, n))}</b><span dir="auto">{item.text.trim().split('\n')[0] || t.noText}</span></div>
+								{(item.small?.[0] || item.film) && <Thumb src={item.small?.[0]} video={item.film} />}
 							</li>
 						))}
 					</ol>
