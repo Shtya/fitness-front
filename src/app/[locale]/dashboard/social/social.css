@@ -353,6 +353,25 @@ button.so-post__open:hover .so-says { color: var(--ui-accent-strong); }
 .so-accs__name { display: grid; gap: 8px; width: 100%; }
 .so-accs__name input { flex: 1; min-width: 0; }
 
+/* Emails and passwords he keeps. */
+.so-keys__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.so-key { display: flex; align-items: center; gap: 14px; }
+.so-key.is-new { margin-top: 10px; padding: 20px; border: 1px solid var(--ui-line); border-radius: 18px; background: var(--ui-surface); box-shadow: var(--ui-shadow-sm); }
+.so-key__main { flex: 1; min-width: 0; }
+.so-key__name { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.so-key__line { display: flex; align-items: center; min-width: 0; color: var(--ui-ink-2); }
+.so-key__line > :first-child { min-width: 0; margin-inline-end: 4px; overflow-wrap: anywhere; }
+.so-key__line .so-icon { width: 36px; height: 36px; }
+.so-key__line .so-icon svg { width: 16px; height: 16px; }
+.so-key > .so-key__line { flex: 0 1 260px; }
+.so-key__acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.so-key__form { display: grid; flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; min-width: 0; }
+.so-key__form > :is(.so-error, .so-key__acts) { grid-column: 1 / -1; }
+.so-key__password { position: relative; }
+.so .so-key__password input { padding-right: 48px; }
+.so-key__password .so-icon { position: absolute; top: 2px; right: 3px; }
+.so-keys > .so-hint { max-width: 72ch; margin-top: 12px; }
+
 /* Connecting. */
 .so-links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 20px; align-items: start; }
 .so-links:not(:has(.so-ext)) { grid-template-columns: minmax(0, 820px); }
@@ -441,6 +460,10 @@ button.so-post__open:hover .so-says { color: var(--ui-accent-strong); }
 	.so-accs__list > li.is-add { grid-column: 1 / -1; min-height: 72px; }
 	.so-accs__add { flex-direction: row; }
 	.so-accs__add svg { width: 22px; height: 22px; }
+	.so-key { flex-wrap: wrap; }
+	.so-key__main { flex-basis: calc(100% - 70px); }
+	.so-key > .so-key__line { flex: 1 1 100%; }
+	.so-key__form { grid-template-columns: minmax(0, 1fr); flex-basis: 100%; }
 	.so-kinds { grid-template-columns: minmax(0, 1fr); }
 	.so-links.is-first .so-add { padding: 16px; }
 	.so-row { flex-wrap: wrap; align-items: center; }

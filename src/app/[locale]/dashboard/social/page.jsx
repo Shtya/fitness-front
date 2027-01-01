@@ -13,6 +13,7 @@ import { Inbox, PostView } from './Comments';
 import Handoff, { TurnOnReminder } from './Handoff';
 import Install, { canInstall } from './Install';
 import Links, { useLoginReturn } from './Links';
+import Logins from './Logins';
 import Posts from './Posts';
 import { usePoster } from './poster';
 import './social.css';
@@ -162,7 +163,7 @@ export default function SocialPage() {
 					{tab === 'posts' && <Posts data={posts} channels={data.channels} reload={load} onOpen={openPublished} onPost={p => { show({ post: p.id }); offer(); }} onEdit={p => show({ write: p })} onAdd={day => !none && show({ write: null, day })} onMore={async () => { const next = await social.posts(posts.published.at(-1).publishedAt); setPosts(old => ({ ...old, published: [...old.published, ...next.published], more: next.more })); }} />}
 					{tab === 'comments' && !pages.length && <Empty icon={MessageCircle} title={t.profileComments}><p>{t.profileCommentsText}</p><a className="so-btn" href="https://www.facebook.com/notifications" target="_blank" rel="noreferrer">{t.openNotifications}</a></Empty>}
 					{tab === 'comments' && pages.length > 0 && <Inbox stamp={stamp} onOpenPost={p => show({ open: p.id })} onCount={() => social.overview().then(setData, () => {}).then(tellMenu)} />}
-					{tab === 'accounts' && <Accounts poster={poster} onInstall={canInstall() ? () => setInstall(true) : null} />}
+					{tab === 'accounts' && <><Accounts poster={poster} onInstall={canInstall() ? () => setInstall(true) : null} /><Logins /></>}
 					{tab === 'links' && <Links data={data} extension={extension} onChange={(next, linked) => { setData(next); linked ? refresh(true) : load(); }} />}
 				</div>
 			</>

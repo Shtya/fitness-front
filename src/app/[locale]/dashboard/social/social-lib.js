@@ -31,6 +31,11 @@ export const social = {
 	take: id => data(api.post(`/social/posts/${id}/take`)),
 	notOut: (id, problem, detail) => data(api.put(`/social/posts/${id}/not-out`, { problem, detail: detail || undefined })),
 	done: (id, link) => data(api.put(`/social/posts/${id}/done`, { link })),
+	logins: () => data(api.get('/social/logins')),
+	addLogin: body => data(api.post('/social/logins', body)),
+	changeLogin: (id, body) => data(api.patch(`/social/logins/${id}`, body)),
+	loginPassword: id => data(api.post(`/social/logins/${id}/password`)),
+	removeLogin: id => data(api.delete(`/social/logins/${id}`)),
 	disconnect: id => data(api.delete(`/social/links/${id}`)),
 	loginUrl: () => data(api.get('/social/login-url', { params: { origin: window.location.origin } })),
 };
