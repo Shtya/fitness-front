@@ -4,7 +4,7 @@ Puts posts approved on the Social page (`/dashboard/social`) on the owner's own 
 For Facebook Pages use the official link on the same page; this is only for personal profiles.
 
 - `site.js` runs on so7bafit.com and localhost:3000 and carries messages between the page and the extension.
-- `background.js` keeps the times, opens the Social page when a post is due, and drives one Facebook tab.
+- `background.js` keeps the times, calls the open Social page when a post is due (or opens it), and drives one Facebook tab that stays open while more posts are near.
 - `facebook.js` fills Facebook's own post box and presses Post. When Facebook changes its page, this is the file to fix.
 - `accounts.js` saves the sign-in of each of the owner's own accounts (never a password) in this browser and switches between them.
 - `read.js` reads one post by its link for the New post form, or the posts of a page or a search for the Many posts screen. It changes nothing on Facebook. Up to 200 posts a time, for at most four minutes.

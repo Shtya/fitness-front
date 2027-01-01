@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ArrowLeftRight, CircleCheck, LockKeyhole, LogIn, LogOut, Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, CircleCheck, LockKeyhole, LogIn, LogOut, Pencil, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { postsFrom } from './queue';
 import { Btn, Empty, Face, Sure, useWords } from './parts';
 
-/** His own Facebook accounts, kept by the extension in this browser. The server never hears of them. */
-export default function Accounts({ poster, onInstall }) {
+const NAME_TRIES = 12; // a new account's name is known once its page has loaded
+
+/** His own Facebook accounts, kept by the extension in this browser. Posts go out from the one he switched to; the server hears only its name and number. */
+export default function Accounts({ poster, channel, onPostFrom, onInstall }) {
 	const { t } = useWords();
 	const { version, accounts: able, call } = poster;
 	const [list, setList] = useState(null);
@@ -34,6 +37,20 @@ export default function Accounts({ poster, onInstall }) {
 		working.current = false;
 		setBusy('');
 		return end?.ok;
+	};
+
+	const useFor = async account => {
+		setBusy(`from${account.id}`);
+		await onPostFrom(account.real || account.name, account.id);
+		setBusy('');
+	};
+	const change = async id => {
+		if (!await act('switch', id) || !channel) return;
+		for (let i = 0; i < NAME_TRIES; i++) {
+			const open = (await call('accounts'))?.list?.find(a => a.id === id);
+			if (open?.real || open?.name) { if (!postsFrom(channel, open)) await useFor(open); return; }
+			await new Promise(done => setTimeout(done, 1000));
+		}
 	};
 
 	if (version === undefined) return null;
@@ -64,7 +81,8 @@ export default function Accounts({ poster, onInstall }) {
 								{naming !== a.id && (
 									<div className="so-accs__acts">
 										{a.unsaved && <Btn kind="main" icon={Save} busy={busy === 'save'} disabled={Boolean(busy)} onClick={() => act('save')}>{t.acc.save}</Btn>}
-										{!a.current && <Btn kind="main" icon={a.expired ? LogIn : ArrowLeftRight} busy={busy === `switch${a.id}`} disabled={Boolean(busy)} onClick={() => act('switch', a.id)}>{a.expired ? t.acc.again : t.acc.switch}</Btn>}
+										{!a.current && <Btn kind="main" icon={a.expired ? LogIn : ArrowLeftRight} busy={busy === `switch${a.id}`} disabled={Boolean(busy)} onClick={() => change(a.id)}>{a.expired ? t.acc.again : t.acc.switch}</Btn>}
+										{a.current && channel && (a.real || a.name) && (postsFrom(channel, a) ? <p className="so-accs__from"><Send aria-hidden />{t.queue.fromHere}</p> : <Btn kind="main" icon={Send} busy={busy === `from${a.id}`} disabled={Boolean(busy)} onClick={() => useFor(a)}>{t.queue.useThis}</Btn>)}
 										{!a.unsaved && <Sure label={t.acc.forget} icon={Trash2} yes={t.acc.forgetYes} busy={busy === `forget${a.id}`} onYes={() => act('forget', a.id)} />}
 									</div>
 								)}

@@ -1,7 +1,7 @@
 // These run inside the Facebook tab, one after the other. Each must stand on its own: Chrome copies only its text.
 // They fill Facebook's own post box and press its own button; nothing on the page is read except the name on that box.
 
-/** Opens the post box. Answers { ok } or { code }. */
+/** Opens the post box. Answers { ok } or { code }. `name`: who the box must belong to, empty when that is already known. */
 async function openBox(name) {
 	const wait = ms => new Promise(done => setTimeout(done, ms));
 	const until = async (look, ms) => { for (const end = Date.now() + ms; Date.now() < end; await wait(250)) { const found = look(); if (found) return found; } return null; };

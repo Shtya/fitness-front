@@ -12,7 +12,7 @@ export default function Week({ posts, onOpen, onAdd }) {
 	const days = weekDays(week);
 	const timeOf = p => p.publishedAt || p.scheduledAt;
 	const byDay = {};
-	for (const p of posts) if (timeOf(p) && p.status !== 'draft') (byDay[dayKey(timeOf(p))] ||= []).push(p);
+	for (const p of posts) if (timeOf(p) && (p.status !== 'draft' || p.held)) (byDay[dayKey(timeOf(p))] ||= []).push(p);
 	const end = addDays(days[6], 1);
 	const later = posts.filter(p => p.status === 'scheduled' && new Date(p.scheduledAt) >= end).length;
 	const Prev = rtl ? ChevronRight : ChevronLeft;
@@ -34,11 +34,11 @@ export default function Week({ posts, onOpen, onAdd }) {
 							<p className="so-week__day"><span>{today ? t.today : f.weekday(day)}</span><b>{f.number(day.getDate())}</b></p>
 							<div className="so-week__list">
 								{list.map(p => (
-									<button type="button" key={p.id} className={`so-slot is-${p.status}`} onClick={() => onOpen(p)} title={t.status[p.status]}>
+									<button type="button" key={p.id} className={`so-slot ${p.held ? 'is-held' : `is-${p.status}`}`} onClick={() => onOpen(p)} title={p.held ? t.queue.held : t.status[p.status]}>
 										{pictureOf(p) && <img src={pictureOf(p)} alt="" />}
 										<b>{f.hour(timeOf(p))}</b>
 										<span dir="auto">{p.text || t.noText}</span>
-										<span className="sr-only">{t.status[p.status]}</span>
+										<span className="sr-only">{p.held ? t.queue.held : t.status[p.status]}</span>
 									</button>
 								))}
 								<button type="button" className="so-week__add" aria-label={t.addOn(today ? t.today : f.weekday(day))} onClick={() => onAdd(day)}><Plus /></button>

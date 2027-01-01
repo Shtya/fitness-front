@@ -48,6 +48,8 @@ async function unlock({ iv, data }) {
 
 const personal = async () => (await chrome.cookies.getAll({ domain: CONFIG.cookies })).filter(c => !BROWSER_COOKIES.includes(c.name));
 const address = c => `${c.secure ? 'https' : 'http'}://${c.domain.replace(/^\./, '')}${c.path}`;
+/** Facebook can also be used as a Page or a second profile of the same account; then this names it. */
+const acting = cookies => cookies.find(c => c.name === 'i_user')?.value || null;
 const signedIn = cookies => (cookies.some(c => c.name === 'xs') && cookies.find(c => c.name === 'c_user')?.value) || null;
 
 async function wipe() {
@@ -84,14 +86,14 @@ async function keep(name) {
 		if (all.length >= MAX_ACCOUNTS) return null;
 		all.push(mine = { id, name: '' });
 	}
-	Object.assign(mine, { name: mine.name || name || '', locked: await lock(cookies), expired: false });
+	Object.assign(mine, { name: mine.name || name || '', real: name || mine.real || '', locked: await lock(cookies), expired: false });
 	await write(all);
 	return id;
 }
 
 async function listAccounts() {
 	const current = signedIn(await personal());
-	const all = (await saved()).map(({ id, name, expired }) => ({ id, name, expired: Boolean(expired), current: id === current }));
+	const all = (await saved()).map(({ id, name, real, expired }) => ({ id, name, real, expired: Boolean(expired), current: id === current }));
 	if (current && !all.some(a => a.current)) all.unshift({ id: current, name: '', current: true, unsaved: true });
 	return all;
 }
@@ -159,7 +161,7 @@ const readName = (tabId, id) => inTab(tabId, mine => {
 async function keepOpen() {
 	const id = signedIn(await personal());
 	if (!id) return null;
-	if ((await saved()).find(a => a.id === id)?.name) return keep();
+	if ((await saved()).find(a => a.id === id)?.real) return keep();
 	for (const tab of await facebookTabs()) {
 		const name = await readName(tab.id, id);
 		if (name) return keep(name);
@@ -168,13 +170,15 @@ async function keepOpen() {
 }
 
 async function nameIt(tabId, id) {
-	if ((await saved()).find(a => a.id === id)?.name !== '') return; // has one, or is not saved
+	const mine = (await saved()).find(a => a.id === id);
+	if (!mine || mine.real) return;
 	const name = await readName(tabId, id);
-	if (name) await inTurn(() => rename(id, name, true));
+	// His own word for it stays; Facebook's name is kept beside it.
+	if (name) await inTurn(async () => write((await saved()).map(a => (a.id === id ? { ...a, name: a.name || name, real: name } : a))));
 }
 
-async function rename(id, name, onlyEmpty) {
-	await write((await saved()).map(a => (a.id === id && !(onlyEmpty && a.name) ? { ...a, name: String(name).trim().slice(0, 80) } : a)));
+async function rename(id, name) {
+	await write((await saved()).map(a => (a.id === id ? { ...a, name: String(name).trim().slice(0, 80) } : a)));
 }
 
 let soon;
@@ -202,13 +206,15 @@ chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
 
 const flatName = text => String(text || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
 
-/** For a post that belongs to another saved account: opens that one and answers how to go back. */
-const borrow = name => inTurn(async () => {
+/** For a post that belongs to another saved account: opens that one. Answers how to go back, and if the right account is surely open. */
+const borrow = (name, id) => inTurn(async () => {
 	const all = await listAccounts();
 	const now = all.find(a => a.current);
-	const mine = all.find(a => !a.unsaved && a.name && flatName(a.name) === flatName(name));
-	if (!mine || mine.current || !await swap(mine.id)) return async () => {};
-	return () => inTurn(async () => { if (now) await swap(now.id); });
+	const mine = id ? all.find(a => a.id === id) : all.find(a => !a.unsaved && [a.real, a.name].some(n => n && flatName(n) === flatName(name)));
+	const moved = Boolean(mine) && !mine.current && await swap(mine.id);
+	const cookies = await personal();
+	const sure = Boolean(mine) && signedIn(cookies) === mine.id && !acting(cookies);
+	return { sure, back: () => inTurn(async () => { if (moved && now) await swap(now.id); }) };
 });
 
 const ACCOUNTS = {

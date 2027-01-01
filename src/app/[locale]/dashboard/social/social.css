@@ -386,6 +386,16 @@ button.so-post__open:hover .so-says { color: var(--ui-accent-strong); }
 .so-empty div p { max-width: 60ch; margin-inline: auto; font-weight: 400; }
 
 /* The browser extension. */
+/* Posts that stopped: why, and the one or two things he can do about it. */
+.so-paused { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 16px 20px; border: 1px solid color-mix(in srgb, var(--ui-warn) 45%, var(--ui-line)); border-radius: 18px; background: color-mix(in srgb, var(--ui-warn) 9%, var(--ui-surface)); }
+.so-paused > svg { width: 30px; height: 30px; color: var(--ui-warn); }
+.so-paused > div:not(.so-paused__acts) { flex: 1; min-width: 0; }
+.so-paused p { color: var(--ui-ink-2); overflow-wrap: anywhere; }
+.so-paused__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.so-slot.is-held { background: color-mix(in srgb, var(--ui-warn) 14%, var(--ui-surface)); }
+.so-slot.is-held b { color: var(--ui-ink-2); }
+.so-accs__from { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; font-weight: 600; color: var(--ui-accent-strong); }
+.so-accs__from svg { width: 16px; height: 16px; }
 .so-note.is-going { background: var(--ui-surface-2); }
 .so-note.is-computer { background: var(--ui-surface); border: 1px solid var(--ui-line); }
 @media (pointer: coarse) { .so-note.is-computer { display: none; } }
@@ -546,6 +556,9 @@ button.so-post__open:hover .so-says { color: var(--ui-accent-strong); }
 	.so-next .so-row__main { flex-basis: calc(100% - 90px); }
 	.so-next__when { font-size: 18px; }
 	.so-next .so-btn { flex: 1 1 100%; }
+	.so-paused { flex-wrap: wrap; padding: 14px; }
+	.so-paused > div:not(.so-paused__acts) { flex-basis: calc(100% - 50px); }
+	.so-paused__acts, .so-paused__acts .so-btn { width: 100%; }
 	.so-com.is-inbox { flex-wrap: wrap; }
 	.so-com.is-inbox > div { flex-basis: calc(100% - 52px); }
 	.so-com__post { order: -1; width: 100%; }

@@ -1,4 +1,18 @@
 // Carries messages between the Social page and the extension. The page never talks to Facebook itself.
+// A post's time came and this tab shows the Social page: it is posted from here, with no new tab.
+chrome.runtime.onMessage.addListener((message, sender, answer) => {
+	if (message.type !== 'due') return;
+	const heard = event => {
+		if (event.source !== window || event.data?.so7bafitPoster !== 'taken' || event.data.id !== message.id) return;
+		window.removeEventListener('message', heard);
+		answer({ taken: true });
+	};
+	window.addEventListener('message', heard);
+	setTimeout(() => window.removeEventListener('message', heard), 5000);
+	window.postMessage({ so7bafitPoster: 'due', id: message.id }, location.origin);
+	return true;
+});
+
 const say = message => window.postMessage({ so7bafitPoster: 'answer', ...message }, location.origin);
 
 window.addEventListener('message', event => {

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { CalendarClock, Check, ExternalLink, MessageCircle, Pencil, Send, Share2, ThumbsUp, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, ExternalLink, MessageCircle, Pause, Pencil, Send, Share2, ThumbsUp, Trash2 } from 'lucide-react';
 import { fileUrl, pictureOf, social, wrong } from './social-lib';
 import { Btn, Empty, Sure, Thumb, useWords } from './parts';
 import Week from './Week';
@@ -70,8 +70,9 @@ function Published({ post, channels, onOpen }) {
 }
 
 /** The post whose turn is next, so the first thing he sees is what goes out and when. */
-function NextUp({ post, onEdit }) {
+function NextUp({ post, count, onEdit, onPause }) {
 	const { t, f } = useWords();
+	const [busy, setBusy] = useState(false);
 	return (
 		<section className="so-next">
 			{(pictureOf(post) || videoOf(post)) && <Thumb src={pictureOf(post)} video={videoOf(post)} />}
@@ -80,19 +81,21 @@ function NextUp({ post, onEdit }) {
 				<p className="so-next__when">{f.when(post.scheduledAt)}</p>
 				<p className="so-row__text" dir="auto">{post.text || t.noText}</p>
 			</div>
+			{onPause && <Btn icon={Pause} busy={busy} onClick={async () => { setBusy(true); await onPause(); setBusy(false); }}>{count > 1 ? t.queue.pauseAll(count, f.number(count)) : t.queue.pause}</Btn>}
 			<Btn icon={Pencil} onClick={() => onEdit(post)}>{t.edit}</Btn>
 		</section>
 	);
 }
 
-export default function Posts({ data, channels, onOpen, onEdit, onPost, onAdd, onMore, reload }) {
+export default function Posts({ data, channels, onOpen, onEdit, onPost, onPause, onAdd, onMore, reload }) {
 	const { t } = useWords();
 	const [busy, setBusy] = useState(false);
 	const { open, published, more } = data;
 	const needs = open.filter(p => ['failed', 'unknown', 'publishing'].includes(p.status) || (p.status === 'scheduled' && p.problem));
 	const ready = open.filter(p => p.status === 'ready');
-	const next = open.filter(p => p.status === 'scheduled' && !p.problem).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))[0];
-	const drafts = open.filter(p => p.status === 'draft');
+	const coming = open.filter(p => p.status === 'scheduled');
+	const next = coming.filter(p => !p.problem).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))[0];
+	const drafts = open.filter(p => p.status === 'draft' && !p.held);
 	const group = (title, list) => list.length > 0 && (
 		<section>
 			<h2>{title}</h2>
@@ -102,7 +105,7 @@ export default function Posts({ data, channels, onOpen, onEdit, onPost, onAdd, o
 	return (
 		<>
 			{group(t.readyList, ready)}
-			{next && <NextUp post={next} onEdit={onEdit} />}
+			{next && <NextUp post={next} count={coming.length} onEdit={onEdit} onPause={onPause} />}
 			<Week posts={[...open, ...published]} onAdd={onAdd} onOpen={p => (p.status === 'published' ? onOpen(p) : p.status === 'ready' ? onPost(p) : p.status !== 'publishing' && onEdit(p))} />
 			{group(t.needsYou, needs)}
 			{group(t.drafts, drafts)}
