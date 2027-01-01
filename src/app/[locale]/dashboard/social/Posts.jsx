@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Check, ExternalLink, MessageCircle, Pencil, Send, Share2, ThumbsUp, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, ExternalLink, MessageCircle, Pencil, Send, Share2, ThumbsUp, Trash2 } from 'lucide-react';
 import { fileUrl, pictureOf, social, wrong } from './social-lib';
 import { Btn, Empty, Sure, Thumb, useWords } from './parts';
 import Week from './Week';
@@ -26,7 +26,7 @@ function Waiting({ post, channels, onEdit, onPost, reload }) {
 			{(pictureOf(post) || videoOf(post)) && <Thumb src={pictureOf(post)} video={videoOf(post)} />}
 			<div className="so-row__main">
 				<p className="so-row__text" dir="auto">{post.text || t.noText}</p>
-				<p className="so-row__meta"><b>{t.status[post.status]}</b>{post.scheduledAt && <span>{f.when(post.scheduledAt)}</span>}{channel && <span>{channel.name}</span>}</p>
+				<p className="so-row__meta"><b className="so-tag">{t.status[post.status]}</b>{post.scheduledAt && <span>{f.when(post.scheduledAt)}</span>}{channel && <span>{channel.name}</span>}</p>
 				{post.problem && (
 					<p className="so-row__why">
 						{t.problems[post.problem] || t.problems.other}
@@ -53,20 +53,35 @@ function Published({ post, channels, onOpen }) {
 	const manual = channels.find(c => c.id === post.channelId)?.manual;
 	const fresh = post.reactions - post.seenReactions;
 	const channel = channels.length > 1 && channels.find(c => c.id === post.channelId);
+	const shown = pictureOf(post) || videoOf(post);
+	const words = <span className="so-says" dir="auto">{post.text || t.noText}</span>;
+	const inside = shown ? <><Thumb src={pictureOf(post)} video={videoOf(post)} />{words}</> : <span className="so-post__words">{words}</span>;
 	return (
-		<li className="so-row">
-			{(pictureOf(post) || videoOf(post)) && <Thumb src={pictureOf(post)} video={videoOf(post)} />}
-			<div className="so-row__main">
-				{manual ? <p className="so-row__text" dir="auto">{post.text || t.noText}</p> : <button type="button" className="so-row__open" onClick={() => onOpen(post)}><span className="so-row__text" dir="auto">{post.text || t.noText}</span></button>}
-				<p className="so-row__meta"><span>{f.ago(post.publishedAt)}</span>{channel && <span>{channel.name}</span>}</p>
-			</div>
+		<li className="so-post">
+			{manual ? <div className="so-post__open">{inside}</div> : <button type="button" className="so-post__open" onClick={() => onOpen(post)}>{inside}</button>}
 			{!manual && <dl className="so-nums">
 				<div><dt><ThumbsUp aria-hidden /><span className="sr-only">{t.reactions}</span></dt><dd>{f.number(post.reactions)}{fresh > 0 && <em>{t.fresh(f.number(fresh))}</em>}</dd></div>
 				<div><dt><MessageCircle aria-hidden /><span className="sr-only">{t.commentsN}</span></dt><dd>{f.number(post.comments)}</dd></div>
 				<div><dt><Share2 aria-hidden /><span className="sr-only">{t.shares}</span></dt><dd>{f.number(post.shares)}</dd></div>
 			</dl>}
-			{post.permalink && <a className="so-icon" href={post.permalink} target="_blank" rel="noreferrer" aria-label={t.openOnFb}><ExternalLink /></a>}
+			<footer><p>{f.ago(post.publishedAt)}{channel && <span dir="auto">{channel.name}</span>}</p>{post.permalink && <a className="so-icon" href={post.permalink} target="_blank" rel="noreferrer" aria-label={t.openOnFb} title={t.openOnFb}><ExternalLink /></a>}</footer>
 		</li>
+	);
+}
+
+/** The post whose turn is next, so the first thing he sees is what goes out and when. */
+function NextUp({ post, onEdit }) {
+	const { t, f } = useWords();
+	return (
+		<section className="so-next">
+			{(pictureOf(post) || videoOf(post)) && <Thumb src={pictureOf(post)} video={videoOf(post)} />}
+			<div className="so-row__main">
+				<h2>{t.nextUp}</h2>
+				<p className="so-next__when">{f.when(post.scheduledAt)}</p>
+				<p className="so-row__text" dir="auto">{post.text || t.noText}</p>
+			</div>
+			<Btn icon={Pencil} onClick={() => onEdit(post)}>{t.edit}</Btn>
+		</section>
 	);
 }
 
@@ -76,6 +91,7 @@ export default function Posts({ data, channels, onOpen, onEdit, onPost, onAdd, o
 	const { open, published, more } = data;
 	const needs = open.filter(p => ['failed', 'unknown', 'publishing'].includes(p.status) || (p.status === 'scheduled' && p.problem));
 	const ready = open.filter(p => p.status === 'ready');
+	const next = open.filter(p => p.status === 'scheduled' && !p.problem).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))[0];
 	const drafts = open.filter(p => p.status === 'draft');
 	const group = (title, list) => list.length > 0 && (
 		<section>
@@ -86,12 +102,13 @@ export default function Posts({ data, channels, onOpen, onEdit, onPost, onAdd, o
 	return (
 		<>
 			{group(t.readyList, ready)}
+			{next && <NextUp post={next} onEdit={onEdit} />}
 			<Week posts={[...open, ...published]} onAdd={onAdd} onOpen={p => (p.status === 'published' ? onOpen(p) : p.status === 'ready' ? onPost(p) : p.status !== 'publishing' && onEdit(p))} />
 			{group(t.needsYou, needs)}
 			{group(t.drafts, drafts)}
 			<section>
 				<h2>{t.published}</h2>
-				{published.length ? <ul className="so-list">{published.map(p => <Published key={p.id} post={p} channels={channels} onOpen={onOpen} />)}</ul> : <Empty title={channels.some(c => c.active && !c.manual) ? t.noPublished : t.noPublishedYet} />}
+				{published.length ? <ul className="so-cards">{published.map(p => <Published key={p.id} post={p} channels={channels} onOpen={onOpen} />)}</ul> : <Empty icon={CalendarClock} title={channels.some(c => c.active && !c.manual) ? t.noPublished : t.noPublishedYet} />}
 				{more && <Btn busy={busy} className="so-more" onClick={async () => { setBusy(true); await onMore().catch(e => toast.error(wrong(e, t))); setBusy(false); }}>{t.more}</Btn>}
 			</section>
 		</>

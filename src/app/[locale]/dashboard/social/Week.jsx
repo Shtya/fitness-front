@@ -31,12 +31,12 @@ export default function Week({ posts, onOpen, onAdd }) {
 					const today = !week && !i;
 					return (
 						<li key={+day} className={`${today ? 'is-today' : ''} ${list.length ? '' : 'is-empty'}`}>
-							<p className="so-week__day"><b>{today ? t.today : f.weekday(day)}</b><span>{f.date(day)}</span></p>
+							<p className="so-week__day"><span>{today ? t.today : f.weekday(day)}</span><b>{f.number(day.getDate())}</b></p>
 							<div className="so-week__list">
 								{list.map(p => (
 									<button type="button" key={p.id} className={`so-slot is-${p.status}`} onClick={() => onOpen(p)} title={t.status[p.status]}>
-										<b>{f.hour(timeOf(p))}</b>
 										{pictureOf(p) && <img src={pictureOf(p)} alt="" />}
+										<b>{f.hour(timeOf(p))}</b>
 										<span dir="auto">{p.text || t.noText}</span>
 										<span className="sr-only">{t.status[p.status]}</span>
 									</button>

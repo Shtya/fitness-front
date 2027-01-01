@@ -42,13 +42,14 @@ export function Comment({ comment: c, post, onOpenPost, onChange, reload, inbox 
 	};
 	const dismiss = () => act('no', () => social.dismiss(c.id, true), () => toast(k => <span className="so-toast">{t.noNeedDone}<button type="button" onClick={() => { toast.dismiss(k.id); social.dismiss(c.id, false).then(reload, e => toast.error(wrong(e, t))); }}>{t.undo}</button></span>));
 	return (
-		<li className={`so-com ${c.mine ? 'is-mine' : ''} ${c.parentExternalId && !inbox ? 'is-under' : ''} ${c.hidden ? 'is-hidden' : ''}`}>
+		<li className={`so-com ${c.mine ? 'is-mine' : ''} ${c.parentExternalId && !inbox ? 'is-under' : ''} ${c.hidden ? 'is-hidden' : ''} ${inbox ? 'is-inbox' : ''}`}>
 			<Face name={name} size={inbox ? 40 : 34} />
 			<div>
+				<div className="so-com__said">
 				<p className="so-com__who"><b dir="auto">{name}</b><time dateTime={c.writtenAt}>{f.ago(c.writtenAt)}</time>{c.hidden && <em>{t.hiddenTag}</em>}{!c.mine && c.answered && <em className="is-ok"><Check aria-hidden />{t.answered}</em>}</p>
 				{c.text && <p className="so-com__text" dir="auto">{c.text}</p>}
 				{c.imageUrl && <img className="so-com__pic" src={c.imageUrl} alt={t.attachment} loading="lazy" />}
-				{inbox && post && <button type="button" className="so-com__post" title={t.openPost} onClick={() => onOpenPost(post)}>{pictureOf(post) && <img src={pictureOf(post)} alt="" />}<span dir="auto">{t.on}: {post.text || t.noText}</span></button>}
+				</div>
 				{!c.mine && !open && (
 					<div className="so-com__acts">
 						<Btn kind={c.answered ? 'quiet' : 'soft'} icon={Reply} onClick={() => setOpen(true)}>{t.reply}</Btn>
@@ -59,6 +60,7 @@ export function Comment({ comment: c, post, onOpenPost, onChange, reload, inbox 
 				)}
 				{open && <WriteBox focus placeholder={t.replyPh} onCancel={() => setOpen(false)} onSuggest={c.text ? () => social.writeReply(c.id) : null} onSend={async text => { const thread = await social.reply(c.id, text); toast.success(t.sent); setOpen(false); onChange({ ...c, answered: true }, thread); }} />}
 			</div>
+			{inbox && post && <button type="button" className="so-com__post" title={t.openPost} onClick={() => onOpenPost(post)}>{pictureOf(post) && <img src={pictureOf(post)} alt="" />}<span><small>{t.onPost}</small><span className="so-says" dir="auto">{post.text || t.noText}</span></span></button>}
 		</li>
 	);
 }
@@ -91,7 +93,7 @@ export function Inbox({ stamp, onOpenPost, onCount }) {
 			<div className="so-switch" role="group">
 				{[false, true].map(key => <label key={String(key)}><input type="radio" name="inbox" checked={all === key} onChange={() => { setData(null); setAll(key); }} /><span>{key ? t.all : t.waiting}</span></label>)}
 			</div>
-			{failed ? <Empty title={failed}><Btn onClick={reload}>{t.retry}</Btn></Empty> : !data ? <div className="so-bones" aria-hidden><i /><i /><i /></div> : !data.items.length ? <Empty title={all ? t.allEmpty : t.inboxEmpty}>{!all && t.inboxEmptyHint}</Empty> : (
+			{failed ? <Empty title={failed}><Btn onClick={reload}>{t.retry}</Btn></Empty> : !data ? <div className="so-bones" aria-hidden><i /><i /><i /></div> : !data.items.length ? <Empty icon={all ? MessageCircle : Check} title={all ? t.allEmpty : t.inboxEmpty}>{!all && t.inboxEmptyHint}</Empty> : (
 				<ul className="so-coms">{data.items.map(c => <Comment key={c.id} inbox comment={c} post={posts[c.postId]} onOpenPost={onOpenPost} onChange={change} reload={reload} />)}</ul>
 			)}
 			{data?.more && <Btn className="so-more" busy={busy} onClick={more}>{t.olderComments}</Btn>}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { CircleCheck, Copy, ExternalLink, Unplug } from 'lucide-react';
+import { ChevronDown, CircleCheck, Copy, ExternalLink, Flag, Plus, Unplug, UserRound } from 'lucide-react';
 import { FaFacebook, FaInstagram } from 'react-icons/fa';
 import { fbEngagementApi } from '@/lib/facebook-engagement/fb-engagement-api';
 import { canInstall, InstallSteps } from './Install';
@@ -117,7 +117,7 @@ function AddAccount({ data, onChange }) {
 		<div className="so-add">
 			<fieldset>
 				<legend>{t.pickKind}</legend>
-				<div className="so-switch">{['profile', 'pageKind'].map(key => <label key={key}><input type="radio" name="kind" checked={kind === key} onChange={() => setKind(key)} /><span>{t[key]}</span></label>)}</div>
+				<div className="so-kinds">{[['profile', UserRound, t.kindProfile], ['pageKind', Flag, t.kindPage]].map(([key, Icon, hint]) => <label key={key}><input type="radio" name="kind" checked={kind === key} onChange={() => setKind(key)} /><Icon aria-hidden /><span><b>{t[key]}</b>{hint}</span></label>)}</div>
 			</fieldset>
 			<div><h3>{kind === 'profile' ? t.profileHello : t.welcome}</h3><p>{kind === 'profile' ? t.profileHelloText : t.welcomeText}</p></div>
 			{kind === 'profile' ? <ProfileForm profile={data.channels.find(c => c.manual)} onChange={onChange} /> : <Connect data={data} onChange={onChange} />}
@@ -157,21 +157,22 @@ export default function Links({ data, extension, onChange }) {
 		setBusy('');
 	};
 	return (
-		<div className="so-links">
+		<div className={`so-links ${none ? 'is-first' : ''}`}>
+			<div className="so-links__main">
 			{!none && (
 				<section>
 					<h2>{t.linksTitle}</h2>
 					<ul className="so-list">
 						{profile && (
 							<li className="so-link">
-								<Face name={profile.name} />
+								<Face name={profile.name} size={52} />
 								<div className="so-row__main"><p className="so-row__text" dir="auto">{profile.name}</p><p className="so-row__meta"><span>{t.profileTag}</span></p></div>
 								<Sure label={t.removeProfile} icon={Unplug} yes={t.sureRemoveProfile} note={t.removeProfileHint} busy={busy === 'profile'} onYes={async () => { setBusy('profile'); try { onChange(await social.removeProfile()); } catch (e) { toast.error(wrong(e, t)); } setBusy(''); }} />
 							</li>
 						)}
 						{data.links.map(link => (
 							<li key={link.id} className="so-link">
-								<Face name={link.pages[0] || link.name} src={data.channels.find(c => c.name === link.pages[0])?.pictureUrl} />
+								<Face name={link.pages[0] || link.name} src={data.channels.find(c => c.name === link.pages[0])?.pictureUrl} size={52} />
 								<div className="so-row__main">
 									<p className="so-row__text" dir="auto">{link.pages.join(rtlJoin(t)) || link.name}</p>
 									<p className="so-row__meta"><b className={link.status === 'connected' ? 'is-ok' : 'is-bad'}>{link.status === 'connected' ? t.connected : t.stopped}</b>{link.expiresAt && <span>{t.expires(f.date(link.expiresAt))}</span>}</p>
@@ -183,9 +184,10 @@ export default function Links({ data, extension, onChange }) {
 					</ul>
 				</section>
 			)}
-			{profile && <Extension version={extension} />}
-			{none ? <AddAccount data={data} onChange={onChange} /> : <details className="so-more-link" open={!data.channels.some(c => c.active)}><summary>{t.addAccount}</summary>{profile ? <Connect data={data} onChange={onChange} /> : <AddAccount data={data} onChange={onChange} />}</details>}
+			{none ? <AddAccount data={data} onChange={onChange} /> : <details className="so-more-link" open={!data.channels.some(c => c.active)}><summary><Plus aria-hidden /><span>{t.addAccount}</span><ChevronDown aria-hidden /></summary><div>{profile ? <Connect data={data} onChange={onChange} /> : <AddAccount data={data} onChange={onChange} />}</div></details>}
 			<section className="so-soon"><FaInstagram aria-hidden /><p><b>{t.instagram}</b> {t.instagramSoon}</p></section>
+			</div>
+			{profile && <Extension version={extension} />}
 		</div>
 	);
 }

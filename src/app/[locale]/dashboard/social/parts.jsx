@@ -44,6 +44,6 @@ export function Thumb({ src, video }) {
 	return <span className="so-thumb" aria-hidden>{src && !bad ? <img src={src} alt="" loading="lazy" onError={() => setBad(true)} /> : video ? <video src={video} preload="metadata" muted /> : <ImageIcon />}</span>;
 }
 
-export function Empty({ title, children }) {
-	return <div className="so-empty"><p>{title}</p>{children && <div>{children}</div>}</div>;
+export function Empty({ title, icon: Icon, children }) {
+	return <div className="so-empty">{Icon && <i aria-hidden><Icon /></i>}<p>{title}</p>{children && <div>{children}</div>}</div>;
 }

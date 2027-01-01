@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ArrowLeftRight, CircleCheck, LogIn, Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, CircleCheck, LockKeyhole, LogIn, LogOut, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { Btn, Empty, Face, Sure, useWords } from './parts';
 
 /** His own Facebook accounts, kept by the extension in this browser. The server never hears of them. */
@@ -37,20 +37,19 @@ export default function Accounts({ poster, onInstall }) {
 	};
 
 	if (version === undefined) return null;
-	if (!version) return <Empty title={t.acc.needs}>{onInstall ? <Btn kind="main" onClick={onInstall}>{t.extHow}</Btn> : <p>{t.acc.computer}</p>}</Empty>;
-	if (!able) return <Empty title={t.acc.old}><p>{t.acc.oldText}</p><Btn kind="main" onClick={onInstall}>{t.acc.update}</Btn></Empty>;
+	if (!version) return <Empty icon={ArrowLeftRight} title={t.acc.needs}>{onInstall ? <Btn kind="main" onClick={onInstall}>{t.extHow}</Btn> : <p>{t.acc.computer}</p>}</Empty>;
+	if (!able) return <Empty icon={ArrowLeftRight} title={t.acc.old}><p>{t.acc.oldText}</p><Btn kind="main" onClick={onInstall}>{t.acc.update}</Btn></Empty>;
 	if (!list) return null;
-	const add = <Btn kind={list.some(a => !a.unsaved) ? '' : 'main'} icon={Plus} busy={busy === 'add'} disabled={Boolean(busy)} onClick={() => act('add')}>{t.acc.add}</Btn>;
+	const add = <Btn className="so-accs__add" icon={Plus} busy={busy === 'add'} disabled={Boolean(busy)} onClick={() => act('add')}>{t.acc.add}</Btn>;
 	return (
 		<section className="so-accs">
-			<div className="so-accs__top"><div><h2>{t.acc.title}</h2><p>{t.acc.text}</p></div>{add}</div>
-			{list.length > 0 && (
-				<ul className="so-list">
+			<div className="so-accs__top"><div><h2>{t.acc.title}</h2><p>{t.acc.text}</p></div></div>
+				<ul className="so-accs__list">
 					{list.map(a => {
 						const name = a.name || t.acc.noName(a.id.slice(-4));
 						return (
-							<li key={a.id} className="so-link">
-								<Face name={name} />
+							<li key={a.id} className={a.current ? 'is-open' : ''}>
+								<Face name={name} size={72} />
 								{naming === a.id ? (
 									<form className="so-accs__name" onSubmit={async e => { e.preventDefault(); const value = new FormData(e.currentTarget).get('name').trim(); if (value && await act('rename', a.id, { name: value })) setNaming(''); }}>
 										<input name="name" dir="auto" defaultValue={a.name} maxLength={80} autoFocus aria-label={t.acc.name} onKeyDown={e => e.key === 'Escape' && setNaming('')} />
@@ -72,10 +71,9 @@ export default function Accounts({ poster, onInstall }) {
 							</li>
 						);
 					})}
+					<li className="is-add">{add}</li>
 				</ul>
-			)}
-			<p className="so-hint">{t.acc.hint}</p>
-			<p className="so-hint">{t.acc.logout}</p>
+			<div className="so-accs__know"><p><LogOut aria-hidden />{t.acc.logout}</p><p><LockKeyhole aria-hidden />{t.acc.hint}</p></div>
 		</section>
 	);
 }

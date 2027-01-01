@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import toast from 'react-hot-toast';
-import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, LoaderCircle, MessageCircle, Plus, RefreshCw, UserRound } from 'lucide-react';
 import { COPY } from './copy';
 import { format, social, tellMenu, wrong } from './social-lib';
 import { Btn, Empty, Face, Words } from './parts';
@@ -17,7 +17,8 @@ import Posts from './Posts';
 import { usePoster } from './poster';
 import './social.css';
 
-const TABS = ['posts', 'comments', 'accounts', 'links'];
+const ICONS = { posts: CalendarDays, comments: MessageCircle, accounts: ArrowLeftRight, links: UserRound };
+const TABS = Object.keys(ICONS);
 const LOOK_AGAIN_MS = 60000;
 const SENDING_MS = 4000;
 const OFFERED = 'social:extension-offered';
@@ -141,23 +142,25 @@ export default function SocialPage() {
 		const trouble = data.channels.find(c => c.syncProblem && c.active) || (none && { syncProblem: 'unlinked' });
 		return (
 			<>
+				<div className="so-head">
 				<header className="so-top">
 					<div className="so-top__who">
-						{first && <Face name={first.name} src={first.pictureUrl} size={48} />}
+						{first && <Face name={first.name} src={first.pictureUrl} size={56} />}
 						<div><h1 dir="auto">{channels.length > 1 ? t.title : first?.name || t.title}</h1>{lead?.manual ? <p>{t.profileTag}</p> : <p>{lead?.syncedAt ? t.checked(f.ago(lead.syncedAt)) : t.neverChecked}<button type="button" className="so-icon" aria-label={t.refresh} title={t.refresh} disabled={busy || none} onClick={() => refresh()}><RefreshCw className={busy ? 'so-spin' : ''} /></button></p>}</div>
 					</div>
 					<Btn kind="main" icon={Plus} disabled={none} onClick={() => show({ write: null })}>{t.newPost}</Btn>
 				</header>
 				<nav className="so-tabs" role="tablist" aria-label={t.title}>
-					{TABS.map(key => <button type="button" role="tab" key={key} aria-selected={tab === key} onClick={() => go(key)}>{t.tabs[key]}{key === 'comments' && data.waiting > 0 && <b>{f.number(data.waiting)}</b>}</button>)}
+					{TABS.map(key => { const Icon = ICONS[key]; return <button type="button" role="tab" key={key} aria-selected={tab === key} onClick={() => go(key)}><Icon aria-hidden /><span>{t.tabs[key]}</span>{key === 'comments' && data.waiting > 0 && <b>{f.number(data.waiting)}</b>}</button>; })}
 				</nav>
+				</div>
 				{trouble && tab !== 'links' && <div className="so-note" role="status"><p>{t.problems[trouble.syncProblem] || t.problems.other}</p>{['unlinked', 'token', 'permission'].includes(trouble.syncProblem) && <Btn onClick={() => go('links')}>{t.tabs.links}</Btn>}</div>}
 				{poster.running && <div className="so-note is-going" role="status"><LoaderCircle className="so-spin" aria-hidden /><p>{t.step[poster.running.step]}</p></div>}
 				{!['links', 'accounts'].includes(tab) && !extension && channels.some(c => c.manual) && <TurnOnReminder />}
 				{tab === 'posts' && missing && <div className="so-note is-computer"><p>{t.extMissing}</p><Btn onClick={() => setInstall(true)}>{t.extHow}</Btn></div>}
 				<div className="so-panel" role="tabpanel">
 					{tab === 'posts' && <Posts data={posts} channels={data.channels} reload={load} onOpen={openPublished} onPost={p => { show({ post: p.id }); offer(); }} onEdit={p => show({ write: p })} onAdd={day => !none && show({ write: null, day })} onMore={async () => { const next = await social.posts(posts.published.at(-1).publishedAt); setPosts(old => ({ ...old, published: [...old.published, ...next.published], more: next.more })); }} />}
-					{tab === 'comments' && !pages.length && <Empty title={t.profileComments}><p>{t.profileCommentsText}</p><a className="so-btn" href="https://www.facebook.com/notifications" target="_blank" rel="noreferrer">{t.openNotifications}</a></Empty>}
+					{tab === 'comments' && !pages.length && <Empty icon={MessageCircle} title={t.profileComments}><p>{t.profileCommentsText}</p><a className="so-btn" href="https://www.facebook.com/notifications" target="_blank" rel="noreferrer">{t.openNotifications}</a></Empty>}
 					{tab === 'comments' && pages.length > 0 && <Inbox stamp={stamp} onOpenPost={p => show({ open: p.id })} onCount={() => social.overview().then(setData, () => {}).then(tellMenu)} />}
 					{tab === 'accounts' && <Accounts poster={poster} onInstall={canInstall() ? () => setInstall(true) : null} />}
 					{tab === 'links' && <Links data={data} extension={extension} onChange={(next, linked) => { setData(next); linked ? refresh(true) : load(); }} />}
