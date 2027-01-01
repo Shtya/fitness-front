@@ -20,7 +20,7 @@ function Copyable({ text }) {
 }
 
 /** After "Extract all" the folder sits in Downloads under the file's own name. */
-export function InstallSteps() {
+export function InstallSteps({ update }) {
 	const { t } = useWords();
 	const [folder, setFolder] = useState('');
 	useEffect(() => setFolder(/Windows/.test(navigator.userAgent) ? '%USERPROFILE%\\Downloads\\so7bafit-facebook' : '~/Downloads/so7bafit-facebook'), []);
@@ -29,16 +29,16 @@ export function InstallSteps() {
 		<>
 			<ol className="so-steps">
 				<li><b>{t.ext1}</b><a className="so-btn is-main" href={FILE} download><Download aria-hidden />{t.extGet}</a></li>
-				<li><b>{t.ext2}</b><p>{t.ext2b}</p></li>
+				<li><b>{t.ext2}</b><p>{update ? t.extUpFiles : t.ext2b}</p></li>
 				<li><b>{t.ext3}</b><Copyable text={EXTENSIONS} /><p>{t.ext3b}</p></li>
-				<li><b>{t.ext4}</b><p>{t.ext4b}</p><Copyable text={folder} /></li>
+				{update ? <li><b>{t.extUp}</b><p>{t.extUpText}</p></li> : <li><b>{t.ext4}</b><p>{t.ext4b}</p><Copyable text={folder} /></li>}
 			</ol>
 			<Btn kind="main" icon={RefreshCw} onClick={recheck}>{t.extDone}</Btn>
 		</>
 	);
 }
 
-export default function Install({ onClose }) {
+export default function Install({ update, onClose }) {
 	const { t, rtl } = useWords();
 	const box = useRef(null);
 	const [tried, setTried] = useState(false);
@@ -50,10 +50,10 @@ export default function Install({ onClose }) {
 	return (
 		<dialog ref={box} className="so so-dialog" dir={rtl ? 'rtl' : 'ltr'} aria-labelledby="so-install" onClose={onClose} onClick={e => e.target === box.current && box.current.close()}>
 			<div>
-				<header><h2 id="so-install">{t.extAsk}</h2><button type="button" className="so-icon" aria-label={t.close} onClick={() => box.current.close()}><X /></button></header>
-				{tried ? <p className="so-error" role="alert">{t.extNotYet}</p> : <p>{t.extText}</p>}
-				<InstallSteps />
-				<Btn kind="quiet" onClick={() => box.current.close()}>{t.extLater}</Btn>
+				<header><h2 id="so-install">{update ? t.acc.old : t.extAsk}</h2><button type="button" className="so-icon" aria-label={t.close} onClick={() => box.current.close()}><X /></button></header>
+				{tried ? <p className="so-error" role="alert">{update ? t.extOldYet : t.extNotYet}</p> : <p>{update ? t.acc.oldText : t.extText}</p>}
+				<InstallSteps update={update} />
+				<Btn kind="quiet" onClick={() => box.current.close()}>{update ? t.close : t.extLater}</Btn>
 			</div>
 		</dialog>
 	);

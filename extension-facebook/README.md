@@ -6,6 +6,7 @@ For Facebook Pages use the official link on the same page; this is only for pers
 - `site.js` runs on so7bafit.com and localhost:3000 and carries messages between the page and the extension.
 - `background.js` keeps the times, opens the Social page when a post is due, and drives one Facebook tab.
 - `facebook.js` fills Facebook's own post box and presses Post. When Facebook changes its page, this is the file to fix.
+- `accounts.js` saves the sign-in of each of the owner's own accounts (never a password) in this browser and switches between them.
 - It stops before posting when Facebook is signed out, open under another name, or already holds an unfinished post.
 
 No build step. Load this folder with `chrome://extensions` → Developer mode → Load unpacked.

@@ -1,0 +1,81 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+import { ArrowLeftRight, CircleCheck, LogIn, Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { Btn, Empty, Face, Sure, useWords } from './parts';
+
+/** His own Facebook accounts, kept by the extension in this browser. The server never hears of them. */
+export default function Accounts({ poster, onInstall }) {
+	const { t } = useWords();
+	const { version, accounts: able, call } = poster;
+	const [list, setList] = useState(null);
+	const [busy, setBusy] = useState('');
+	const [naming, setNaming] = useState('');
+	const working = useRef(false);
+
+	const load = useCallback(() => call('accounts').then(got => got?.list && setList(got.list)), [call]);
+	useEffect(() => {
+		if (!able) return undefined;
+		load();
+		// He signs in on the Facebook tab and comes back here.
+		const look = () => document.visibilityState === 'visible' && !working.current && load();
+		const id = setInterval(look, 3000);
+		document.addEventListener('visibilitychange', look);
+		return () => { clearInterval(id); document.removeEventListener('visibilitychange', look); };
+	}, [able, load]);
+
+	const act = async (type, account, more) => {
+		working.current = true;
+		setBusy(type + (account || ''));
+		const end = await call(type, { account, ...more });
+		if (!end?.ok) toast.error(t.acc.problems[end?.code] || t.acc.problems.changed, { duration: 8000 });
+		await load();
+		working.current = false;
+		setBusy('');
+		return end?.ok;
+	};
+
+	if (version === undefined) return null;
+	if (!version) return <Empty title={t.acc.needs}>{onInstall ? <Btn kind="main" onClick={onInstall}>{t.extHow}</Btn> : <p>{t.acc.computer}</p>}</Empty>;
+	if (!able) return <Empty title={t.acc.old}><p>{t.acc.oldText}</p><Btn kind="main" onClick={onInstall}>{t.acc.update}</Btn></Empty>;
+	if (!list) return null;
+	const add = <Btn kind={list.some(a => !a.unsaved) ? '' : 'main'} icon={Plus} busy={busy === 'add'} disabled={Boolean(busy)} onClick={() => act('add')}>{t.acc.add}</Btn>;
+	return (
+		<section className="so-accs">
+			<div className="so-accs__top"><div><h2>{t.acc.title}</h2><p>{t.acc.text}</p></div>{add}</div>
+			{list.length > 0 && (
+				<ul className="so-list">
+					{list.map(a => {
+						const name = a.name || t.acc.noName(a.id.slice(-4));
+						return (
+							<li key={a.id} className="so-link">
+								<Face name={name} />
+								{naming === a.id ? (
+									<form className="so-accs__name" onSubmit={async e => { e.preventDefault(); const value = new FormData(e.currentTarget).get('name').trim(); if (value && await act('rename', a.id, { name: value })) setNaming(''); }}>
+										<input name="name" dir="auto" defaultValue={a.name} maxLength={80} autoFocus aria-label={t.acc.name} onKeyDown={e => e.key === 'Escape' && setNaming('')} />
+										<Btn type="submit" kind="main">{t.acc.saveName}</Btn>
+									</form>
+								) : (
+									<div className="so-row__main">
+										<p className="so-row__text"><span dir="auto">{name}</span>{!a.unsaved && <button type="button" className="so-icon" aria-label={`${t.acc.name}: ${name}`} title={t.acc.name} onClick={() => setNaming(a.id)}><Pencil /></button>}</p>
+										{a.current ? <p className="so-accs__on"><CircleCheck aria-hidden />{a.unsaved ? t.acc.openUnsaved : t.acc.open}</p> : a.expired && <p className="so-row__meta"><span>{t.acc.expired}</span></p>}
+									</div>
+								)}
+								{naming !== a.id && (
+									<div className="so-accs__acts">
+										{a.unsaved && <Btn kind="main" icon={Save} busy={busy === 'save'} disabled={Boolean(busy)} onClick={() => act('save')}>{t.acc.save}</Btn>}
+										{!a.current && <Btn kind="main" icon={a.expired ? LogIn : ArrowLeftRight} busy={busy === `switch${a.id}`} disabled={Boolean(busy)} onClick={() => act('switch', a.id)}>{a.expired ? t.acc.again : t.acc.switch}</Btn>}
+										{!a.unsaved && <Sure label={t.acc.forget} icon={Trash2} yes={t.acc.forgetYes} busy={busy === `forget${a.id}`} onYes={() => act('forget', a.id)} />}
+									</div>
+								)}
+							</li>
+						);
+					})}
+				</ul>
+			)}
+			<p className="so-hint">{t.acc.hint}</p>
+			<p className="so-hint">{t.acc.logout}</p>
+		</section>
+	);
+}

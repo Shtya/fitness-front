@@ -30,12 +30,13 @@ const problemOf = result => (result?.clicked || result?.code === 'lost' ? 'unsur
 /** { version, running: { id, step } | null, run(post, channel), plan(posts), close() }. version: undefined while asking, null without it. */
 export function usePoster() {
 	const [version, setVersion] = useState(undefined);
+	const [accounts, setAccounts] = useState(false); // an older copy of the extension cannot switch accounts
 	const [running, setRunning] = useState(null);
 	const busy = useRef(false);
 
 	useEffect(() => {
 		let on = true;
-		ask('hello', {}, { timeout: 1500 }).then(found => on && setVersion(found?.version || null));
+		ask('hello', {}, { timeout: 1500 }).then(found => { if (!on) return; setAccounts(Boolean(found?.accounts)); setVersion(found?.version || null); });
 		return () => { on = false; };
 	}, []);
 
@@ -63,5 +64,7 @@ export function usePoster() {
 
 	const plan = useCallback(posts => ask('plan', { posts, page: window.location.origin + window.location.pathname }, { timeout: 3000 }), []);
 	const close = useCallback(() => ask('close', {}, { timeout: 1000 }), []);
-	return { version, running, run, plan, close };
+	/** Saved Facebook accounts: accounts, add, save, switch, rename, forget. A switch waits for Facebook to load. */
+	const call = useCallback((type, more) => ask(type, more, { timeout: 75000 }), []);
+	return { version, accounts, running, run, plan, close, call };
 }

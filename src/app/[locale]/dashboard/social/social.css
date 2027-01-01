@@ -240,6 +240,19 @@ html.dark .so, html[data-theme-mode='dark'] .so { --so-on-accent: #0a0d13; color
 .so-copy small:not(:empty) { padding-inline-end: 12px; }
 .so-copy code { min-width: 0; padding: 0; background: none; font-size: 13px; overflow-wrap: anywhere; }
 
+/* Switching accounts. */
+.so-accs { max-width: 760px; }
+.so-accs__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.so-accs .so-link { align-items: center; }
+.so-accs .so-row__text { display: flex; align-items: center; gap: 2px; }
+.so-accs .so-row__text svg { width: 15px; height: 15px; }
+.so-accs__on { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ui-ok); }
+.so-accs__on svg { width: 16px; height: 16px; }
+.so-accs__acts { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.so-accs__name { display: flex; flex: 1; gap: 8px; }
+.so-accs__name input { flex: 1; min-width: 0; }
+.so-accs > .so-hint { max-width: 68ch; margin-top: 12px; }
+
 /* Connecting. */
 .so-links { display: grid; gap: 28px; max-width: 760px; }
 .so-add { display: grid; gap: 26px; }

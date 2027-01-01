@@ -1,4 +1,4 @@
-importScripts('config.js', 'facebook.js');
+importScripts('config.js', 'facebook.js', 'accounts.js');
 
 const PIECE = 4 * 1024 * 1024;
 const MAX_FILES = 10;
@@ -11,7 +11,8 @@ const own = url => CONFIG.sites.includes(url ? new URL(url).origin : '');
 
 chrome.runtime.onMessage.addListener((message, sender, answer) => {
 	if (!own(sender.url)) return;
-	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version });
+	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version, accounts: true });
+	else if (Object.hasOwn(ACCOUNTS, message.type)) (posting && message.type !== 'accounts' ? Promise.resolve({ ok: false, code: 'busy' }) : ACCOUNTS[message.type](message)).then(answer, error => answer({ ok: false, code: error.code || 'changed' }));
 	else if (message.type === 'plan') plan(message.posts, message.page).then(() => answer({ ok: true }));
 	else if (message.type === 'close') { answer({ ok: true }); chrome.tabs.remove(sender.tab.id).catch(() => {}); }
 	return true;
@@ -22,7 +23,10 @@ async function plan(posts, page) {
 	if (!own(site.href)) return;
 	// Two sites (the live one and a local one) keep their plans apart.
 	const { plans = {} } = await chrome.storage.local.get('plans');
-	plans[site.origin] = { page: site.origin + site.pathname, posts: (posts || []).slice(0, 500).map(p => ({ id: String(p.id), at: Number(p.at) })).filter(p => /^[0-9a-f-]{36}$/.test(p.id) && p.at > 0) };
+	const next = (posts || []).slice(0, 500).map(p => ({ id: String(p.id), at: Number(p.at) })).filter(p => /^[0-9a-f-]{36}$/.test(p.id) && p.at > 0);
+	// The page lists only what is still ahead. One whose time has just come waits for its alarm, which takes it off.
+	const due = (plans[site.origin]?.posts || []).filter(p => p.at <= Date.now() && p.at > Date.now() - LATE_MS && !next.some(n => n.id === p.id));
+	plans[site.origin] = { page: site.origin + site.pathname, posts: [...next, ...due] };
 	await chrome.storage.local.set({ plans });
 	await setAlarms(plans);
 }
@@ -60,6 +64,7 @@ async function openTab(url) {
 // ── Posting ────────────────────────────────────────────────────────────────
 
 let last = Promise.resolve(); // one at a time
+let posting = false; // accounts are not switched under a post
 
 chrome.runtime.onConnect.addListener(port => {
 	if (port.name !== 'post' || !own(port.sender?.url)) return port.disconnect();
@@ -78,7 +83,16 @@ async function publish(job, step, from) {
 	if (media.some(f => !CONFIG.files.some(base => String(f.url).startsWith(base)))) throw failure('files', { at: 'address' });
 	// Chrome stops a worker after 30 quiet seconds, and Facebook can take minutes over a video.
 	const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
-	try { return await go(text, media, job.name || '', step, from); } finally { clearInterval(awake); }
+	posting = true;
+	let back;
+	try {
+		back = await borrow(job.name);
+		return await go(text, media, job.name || '', step, from);
+	} finally {
+		await back?.().catch(() => {});
+		posting = false;
+		clearInterval(awake);
+	}
 }
 
 async function go(text, media, name, step, from) {

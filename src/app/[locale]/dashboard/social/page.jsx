@@ -7,6 +7,7 @@ import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import { COPY } from './copy';
 import { format, social, tellMenu, wrong } from './social-lib';
 import { Btn, Empty, Face, Words } from './parts';
+import Accounts from './Accounts';
 import Composer from './Composer';
 import { Inbox, PostView } from './Comments';
 import Handoff, { TurnOnReminder } from './Handoff';
@@ -16,7 +17,7 @@ import Posts from './Posts';
 import { usePoster } from './poster';
 import './social.css';
 
-const TABS = ['posts', 'comments', 'links'];
+const TABS = ['posts', 'comments', 'accounts', 'links'];
 const LOOK_AGAIN_MS = 60000;
 const SENDING_MS = 4000;
 const OFFERED = 'social:extension-offered';
@@ -97,6 +98,7 @@ export default function SocialPage() {
 
 	// The extension keeps the times, so posts go out while this page is closed.
 	const { version: extension, plan } = poster;
+	const outdated = Boolean(extension) && !poster.accounts;
 	const missing = extension === null && Boolean(data?.channels.some(c => c.manual && c.active));
 
 	// Offered once per visit, and again whenever he presses Post without it.
@@ -151,16 +153,17 @@ export default function SocialPage() {
 				</nav>
 				{trouble && tab !== 'links' && <div className="so-note" role="status"><p>{t.problems[trouble.syncProblem] || t.problems.other}</p>{['unlinked', 'token', 'permission'].includes(trouble.syncProblem) && <Btn onClick={() => go('links')}>{t.tabs.links}</Btn>}</div>}
 				{poster.running && <div className="so-note is-going" role="status"><LoaderCircle className="so-spin" aria-hidden /><p>{t.step[poster.running.step]}</p></div>}
-				{tab !== 'links' && !extension && channels.some(c => c.manual) && <TurnOnReminder />}
+				{!['links', 'accounts'].includes(tab) && !extension && channels.some(c => c.manual) && <TurnOnReminder />}
 				{tab === 'posts' && missing && <div className="so-note is-computer"><p>{t.extMissing}</p><Btn onClick={() => setInstall(true)}>{t.extHow}</Btn></div>}
 				<div className="so-panel" role="tabpanel">
 					{tab === 'posts' && <Posts data={posts} channels={data.channels} reload={load} onOpen={openPublished} onPost={p => { show({ post: p.id }); offer(); }} onEdit={p => show({ write: p })} onAdd={day => !none && show({ write: null, day })} onMore={async () => { const next = await social.posts(posts.published.at(-1).publishedAt); setPosts(old => ({ ...old, published: [...old.published, ...next.published], more: next.more })); }} />}
 					{tab === 'comments' && !pages.length && <Empty title={t.profileComments}><p>{t.profileCommentsText}</p><a className="so-btn" href="https://www.facebook.com/notifications" target="_blank" rel="noreferrer">{t.openNotifications}</a></Empty>}
 					{tab === 'comments' && pages.length > 0 && <Inbox stamp={stamp} onOpenPost={p => show({ open: p.id })} onCount={() => social.overview().then(setData, () => {}).then(tellMenu)} />}
+					{tab === 'accounts' && <Accounts poster={poster} onInstall={canInstall() ? () => setInstall(true) : null} />}
 					{tab === 'links' && <Links data={data} extension={extension} onChange={(next, linked) => { setData(next); linked ? refresh(true) : load(); }} />}
 				</div>
 			</>
 		);
 	};
-	return <Words.Provider value={words}><div ref={top} className="so" dir={rtl ? 'rtl' : 'ltr'}>{body()}</div>{install && missing && <Install onClose={() => { sessionStorage.setItem(OFFERED, '1'); setInstall(false); }} />}</Words.Provider>;
+	return <Words.Provider value={words}><div ref={top} className="so" dir={rtl ? 'rtl' : 'ltr'}>{body()}</div>{install && (!extension || outdated) && <Install update={outdated} onClose={() => { sessionStorage.setItem(OFFERED, '1'); setInstall(false); }} />}</Words.Provider>;
 }
