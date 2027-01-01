@@ -2,8 +2,9 @@
 
 import { useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ArrowLeft, ArrowRight, CalendarClock, ImagePlus, MessageCircle, Send, Share2, Sparkles, ThumbsUp, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarClock, ImagePlus, MessageCircle, Send, Link2, Share2, Sparkles, ThumbsUp, X } from 'lucide-react';
 import { addDays, dayKey, fileUrl, fromKeys, goodTime, hourKey, social, startOfDay, wrong } from './social-lib';
+import { canInstall } from './Install';
 import { Btn, Face, useWords } from './parts';
 
 const MAX = 48 * 1024 * 1024;
@@ -34,7 +35,7 @@ export function Preview({ channel, text, link, media, at }) {
 	);
 }
 
-export default function Composer({ post, day, channels, auto, onClose, onSaved }) {
+export default function Composer({ post, day, channels, auto, poster, onInstall, onClose, onSaved }) {
 	const { t, f, rtl } = useWords();
 	const start = useMemo(() => {
 		const time = post?.scheduledAt && new Date(post.scheduledAt) > new Date() ? new Date(post.scheduledAt) : goodTime(day || new Date());
@@ -46,6 +47,8 @@ export default function Composer({ post, day, channels, auto, onClose, onSaved }
 	const [up, setUp] = useState(null);
 	const [leaving, setLeaving] = useState(false);
 	const [idea, setIdea] = useState(null);
+	const [from, setFrom] = useState(null); // the link of a post he likes, while the box for it is open
+	const [source, setSource] = useState(null);
 	const [error, setError] = useState('');
 	const files = useRef(null);
 	const manual = channels.find(c => c.id === v.channelId)?.manual;
@@ -94,6 +97,22 @@ export default function Composer({ post, day, channels, auto, onClose, onSaved }
 		setBusy('');
 	};
 
+	/** Brings the words and photos of a post he likes into this one. He reads it before it goes anywhere. */
+	const bring = async () => {
+		if (!poster.read) return onInstall();
+		setBusy('read');
+		setError('');
+		const got = await poster.call('read', { url: from.trim() });
+		if (got?.ok) {
+			setV(old => ({ ...old, text: [old.text.trim(), got.text].filter(Boolean).join('\n\n'), link: old.link || got.link || '' }));
+			setSource({ by: got.by, url: got.url, video: got.video, missed: got.missed });
+			setFrom(null);
+			if (got.photos.length) await add(got.photos.map((p, i) => new File([Uint8Array.from(atob(p.data), c => c.charCodeAt(0))], `photo-${i + 1}.${p.type.split('/')[1]}`, { type: p.type })));
+		} else setError(t.bring.problems[got?.code] || t.bring.problems.unread);
+		setBusy('');
+	};
+	const credit = source && t.bring.credit(source.by, source.url);
+
 	const now = new Date();
 	const quick = [['today19', startOfDay(now), 19], ['tomorrow9', addDays(startOfDay(now), 1), 9], ['tomorrow19', addDays(startOfDay(now), 1), 19]].map(([key, d, h]) => { const x = new Date(d); x.setHours(h); return [key, x]; }).filter(([, d]) => d > now);
 	const editing = post?.status === 'scheduled';
@@ -113,7 +132,22 @@ export default function Composer({ post, day, channels, auto, onClose, onSaved }
 						<label className="so-field"><span>{t.page}</span><select value={v.channelId} onChange={e => set({ channelId: e.target.value })}>{channels.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
 					)}
 					<div className="so-field">
-						<div className="so-field__top"><label htmlFor="so-text">{t.text}</label>{idea === null && <button type="button" className="so-text" onClick={() => setIdea('')}><Sparkles aria-hidden />{t.ai}</button>}</div>
+						<div className="so-field__top"><label htmlFor="so-text">{t.text}</label><div className="so-field__tools">{from === null && (poster.version || (poster.version === null && canInstall())) && <button type="button" className="so-text" disabled={Boolean(busy)} onClick={() => setFrom('')}><Link2 aria-hidden />{t.bring.open}</button>}{idea === null && <button type="button" className="so-text" onClick={() => setIdea('')}><Sparkles aria-hidden />{t.ai}</button>}</div></div>
+						{from !== null && (
+							<div className="so-idea">
+								<label><span>{t.bring.label}</span><input type="url" dir="ltr" autoFocus placeholder="https://www.facebook.com/…" value={from} onChange={e => setFrom(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (from.trim() && !busy) bring(); } }} /></label>
+								<div><Btn kind="soft" icon={Link2} busy={busy === 'read'} disabled={!from.trim() || Boolean(busy)} onClick={bring}>{busy === 'read' ? t.bring.busy : t.bring.go}</Btn><Btn kind="quiet" disabled={busy === 'read'} onClick={() => setFrom(null)}>{t.no}</Btn></div>
+							</div>
+						)}
+						{source && (
+							<div className="so-from" role="status">
+								<p>{t.bring.done(source.by)}</p>
+								{source.video && <p>{t.bring.video}</p>}
+								{source.missed > 0 && <p>{t.bring.missed(f.number(source.missed))}</p>}
+								<p className="so-hint">{t.bring.rights}</p>
+								{!v.text.includes(credit) && <Btn onClick={() => set({ text: `${v.text.trim()}\n\n${credit}`.trim() })}>{t.bring.addCredit}</Btn>}
+							</div>
+						)}
 						{idea !== null && (
 							<div className="so-idea">
 								<label><span>{t.aiIdea}</span><textarea rows={2} autoFocus dir="auto" maxLength={2000} placeholder={t.aiIdeaPh} value={idea} onChange={e => setIdea(e.target.value)} /></label>

@@ -1,4 +1,4 @@
-importScripts('config.js', 'facebook.js', 'accounts.js');
+importScripts('config.js', 'facebook.js', 'accounts.js', 'read.js');
 
 const PIECE = 4 * 1024 * 1024;
 const MAX_FILES = 10;
@@ -11,7 +11,8 @@ const own = url => CONFIG.sites.includes(url ? new URL(url).origin : '');
 
 chrome.runtime.onMessage.addListener((message, sender, answer) => {
 	if (!own(sender.url)) return;
-	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version, accounts: true });
+	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version, accounts: true, read: true });
+	else if (message.type === 'read') readPost(message.url).then(answer, error => answer({ ok: false, code: error.code || 'unread' }));
 	else if (Object.hasOwn(ACCOUNTS, message.type)) (posting && message.type !== 'accounts' ? Promise.resolve({ ok: false, code: 'busy' }) : ACCOUNTS[message.type](message)).then(answer, error => answer({ ok: false, code: error.code || 'changed' }));
 	else if (message.type === 'plan') plan(message.posts, message.page).then(() => answer({ ok: true }));
 	else if (message.type === 'close') { answer({ ok: true }); chrome.tabs.remove(sender.tab.id).catch(() => {}); }

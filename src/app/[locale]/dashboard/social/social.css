@@ -113,6 +113,8 @@ html.dark .so, html[data-theme-mode='dark'] .so { --so-on-accent: #0a0d13; color
 .so textarea { display: block; resize: vertical; line-height: 1.7; }
 .so textarea.so-words { min-height: 220px; font-size: 16px; }
 .so :is(input, textarea)::placeholder { color: var(--ui-ink-3); opacity: 1; }
+.so-field__tools { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.so-from { display: grid; justify-items: start; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--ui-surface-2); font-size: 14px; }
 .so-idea { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--ui-surface-2); }
 .so-idea label { display: grid; gap: 7px; }
 .so-idea div { display: flex; gap: 6px; }
