@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "So7baFit – Facebook posting",
   "short_name": "So7baFit Facebook",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Puts the posts you approve on the So7baFit Social page on your own Facebook profile, and switches between your own accounts in this browser.",
   "minimum_chrome_version": "116",
   "icons": { "48": "icon-48.png", "192": "icon-192.png" },

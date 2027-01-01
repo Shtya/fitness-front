@@ -7,7 +7,8 @@ For Facebook Pages use the official link on the same page; this is only for pers
 - `background.js` keeps the times, opens the Social page when a post is due, and drives one Facebook tab.
 - `facebook.js` fills Facebook's own post box and presses Post. When Facebook changes its page, this is the file to fix.
 - `accounts.js` saves the sign-in of each of the owner's own accounts (never a password) in this browser and switches between them.
-- `read.js` reads one post by its link (words, photos, writer) for the New post form. It changes nothing on Facebook.
+- `read.js` reads one post by its link for the New post form, or the posts of a page or a search for the Many posts screen. It changes nothing on Facebook.
+- `story.js` knows how Facebook writes a post in its data, and `listen.js` hears the posts it sends while a list is scrolled.
 - It stops before posting when Facebook is signed out, open under another name, or already holds an unfinished post.
 
 No build step. Load this folder with `chrome://extensions` → Developer mode → Load unpacked.

@@ -13,7 +13,7 @@ window.addEventListener('message', event => {
 			port.onMessage.addListener(m => { over ||= Boolean(m.result); say({ id, ...m }); });
 			port.onDisconnect.addListener(() => { void chrome.runtime.lastError; if (!over) say({ id, result: { ok: false, code: 'lost' } }); });
 			port.postMessage(ask.job);
-		} else chrome.runtime.sendMessage({ type, posts: ask.posts, page: ask.page, account: ask.account, name: ask.name, url: ask.url }).then(result => say({ id, result }), () => say({ id, result: null }));
+		} else chrome.runtime.sendMessage({ type, posts: ask.posts, page: ask.page, account: ask.account, name: ask.name, url: ask.url, ids: ask.ids }).then(result => say({ id, result }), () => say({ id, result: null }));
 	} catch {
 		say({ id, result: null }); // the extension was updated or removed while this page was open
 	}

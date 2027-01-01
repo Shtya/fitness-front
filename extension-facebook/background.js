@@ -11,8 +11,10 @@ const own = url => CONFIG.sites.includes(url ? new URL(url).origin : '');
 
 chrome.runtime.onMessage.addListener((message, sender, answer) => {
 	if (!own(sender.url)) return;
-	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version, accounts: true, read: true });
+	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version, accounts: true, read: true, feed: true });
 	else if (message.type === 'read') readPost(message.url).then(answer, error => answer({ ok: false, code: error.code || 'unread' }));
+	else if (message.type === 'feed') (posting ? Promise.resolve({ ok: false, code: 'busy' }) : readFeed(message.url, sender.tab)).then(answer, error => answer({ ok: false, code: error.code || 'unread' }));
+	else if (message.type === 'photos') readPhotos(message.ids).then(answer, () => answer({ ok: false }));
 	else if (Object.hasOwn(ACCOUNTS, message.type)) (posting && message.type !== 'accounts' ? Promise.resolve({ ok: false, code: 'busy' }) : ACCOUNTS[message.type](message)).then(answer, error => answer({ ok: false, code: error.code || 'changed' }));
 	else if (message.type === 'plan') plan(message.posts, message.page).then(() => answer({ ok: true }));
 	else if (message.type === 'close') { answer({ ok: true }); chrome.tabs.remove(sender.tab.id).catch(() => {}); }

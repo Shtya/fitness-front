@@ -1,4 +1,5 @@
-// Reads one Facebook post by its link: the words, the photos and who wrote it. Nothing on Facebook is changed.
+// Reads one Facebook post by its link (the words, the photos and who wrote it), or the list of posts on a page or in a search.
+// Nothing on Facebook is changed. What both share inside the page is in story.js.
 
 const READ_MAX_PHOTOS = 10;
 
@@ -13,6 +14,20 @@ function postAddress(text) {
 	} catch { return null; }
 }
 
+const helped = id => chrome.scripting.executeScript({ target: { tabId: id }, world: 'MAIN', files: ['story.js'] });
+
+/** Only Facebook's own pictures, as data the page can upload. */
+async function download(list) {
+	const photos = await Promise.all(list.map(async src => {
+		const at = new URL(src);
+		if (at.hostname !== CONFIG.photos && !at.hostname.endsWith(`.${CONFIG.photos}`)) return null;
+		const r = await fetch(src).catch(() => null);
+		const type = r?.headers.get('content-type')?.split(';')[0];
+		return r?.ok && /^image\/(jpeg|png|webp|gif)$/.test(type) ? { type, data: base64(new Uint8Array(await r.arrayBuffer())) } : null;
+	}));
+	return photos.filter(Boolean);
+}
+
 async function readPost(link) {
 	const url = postAddress(String(link || '').trim());
 	if (!url) return { ok: false, code: 'address' };
@@ -20,16 +35,10 @@ async function readPost(link) {
 	try {
 		await new Promise(done => setTimeout(done, 400));
 		await loaded(tab.id);
+		await helped(tab.id);
 		const found = await inTab(tab.id, findPost, READ_MAX_PHOTOS);
 		if (!found?.ok) return { ok: false, code: found?.code || 'unread' };
-		const photos = await Promise.all(found.photos.map(async src => {
-			const at = new URL(src);
-			if (at.hostname !== CONFIG.photos && !at.hostname.endsWith(`.${CONFIG.photos}`)) return null;
-			const r = await fetch(src).catch(() => null);
-			const type = r?.headers.get('content-type')?.split(';')[0];
-			return r?.ok && /^image\/(jpeg|png|webp|gif)$/.test(type) ? { type, data: base64(new Uint8Array(await r.arrayBuffer())) } : null;
-		}));
-		const got = photos.filter(Boolean);
+		const got = await download(found.photos);
 		return { ok: true, text: found.text, by: found.by, link: found.link, url: found.url, video: found.video, photos: got, missed: found.total - got.length };
 	} finally {
 		await chrome.tabs.remove(tab.id).catch(() => {});
@@ -38,52 +47,14 @@ async function readPost(link) {
 
 /** Runs inside the post's tab. Facebook writes the post as data in the page; what it draws is only the second choice. */
 async function findPost(max) {
-	const wait = ms => new Promise(done => setTimeout(done, ms));
-	const data = root => [...root.querySelectorAll('script[type="application/json"]')].filter(s => /"comet_sections"|"currMedia"|"creation_story"/.test(s.textContent)).flatMap(s => { try { return [JSON.parse(s.textContent)]; } catch { return []; } });
-	// The pages also carry other posts of the same person, under these names.
-	const others = /recent_posts|news_feed|timeline|related|suggest/i;
-	const search = (value, good) => {
-		if (!value || typeof value !== 'object') return null;
-		if (good(value)) return value;
-		for (const key in value) if (!others.test(key)) { const hit = search(value[key], good); if (hit) return hit; }
-		return null;
-	};
-	const first = (list, good) => { for (const one of list) { const hit = search(one, good); if (hit) return hit; } return null; };
-	const isStory = o => o.comet_sections?.content?.story && ('attachments' in o || 'post_id' in o);
-
-	const parts = story => {
-		const inner = story.comet_sections?.content?.story || story;
-		const list = story.attachments?.length ? story.attachments : inner.attachments || [];
-		const ids = [];
-		let video = false;
-		let link = '';
-		let count = 0;
-		for (const a of list) {
-			const shown = a.styles?.attachment || {};
-			const many = a.all_subattachments?.nodes?.length ? a.all_subattachments : shown.all_subattachments;
-			count = Math.max(count, many?.count || 0);
-			for (const media of many?.nodes?.length ? many.nodes.map(n => n.media) : [a.media?.id ? a.media : shown.media]) {
-				if (media?.__typename === 'Photo' && media.id) ids.push(String(media.id));
-				else if (media?.__typename === 'Video') video = true;
-			}
-			link ||= shown.story_attachment_link_renderer?.attachment?.web_link?.url || shown.web_link?.url || '';
-		}
-		const text = inner.message?.text || inner.comet_sections?.message?.story?.message?.text || inner.comet_sections?.message_container?.story?.message?.text || story.message?.text || '';
-		return { text, ids, count, video, link, by: (story.actors || inner.actors || [])[0]?.name || '', url: story.permalink_url || inner.wwwURL || '' };
-	};
-
+	const { wait, data, first, isStory, whole, full, outside } = window.so7bafitRead;
 	let post = null;
 	const pages = data(document);
 	const story = first(pages, isStory);
 	const single = first(pages, o => o.currMedia?.id)?.currMedia;
 	const reel = first(pages, o => typeof o.creation_story?.message?.text === 'string');
 	if (story) {
-		post = parts(story);
-		const shared = story.comet_sections.content.story.attached_story || story.attached_story; // the outer one is often empty
-		if (shared) {
-			const from = parts(shared);
-			post = { ...post, by: post.text ? post.by : from.by || post.by, text: post.text || from.text, ids: post.ids.length ? post.ids : from.ids, count: post.ids.length ? post.count : from.count, video: post.video || from.video, link: post.link || from.link };
-		}
+		post = whole(story);
 	} else if (single) {
 		const words = first(pages, o => typeof o.message?.text === 'string');
 		const owner = first(pages, o => o.owner?.name);
@@ -107,14 +78,94 @@ async function findPost(max) {
 	if (!post) return { code: document.querySelector('input[name=pass]') ? 'login' : 'unread' };
 
 	const ids = [...new Set(post.ids)];
-	// Each photo's own page names its full size; the post shows a small one.
-	const photos = await Promise.all(ids.slice(0, max).map(async id => {
-		const html = await fetch(`/photo/?fbid=${encodeURIComponent(id)}`, { headers: { accept: 'text/html' } }).then(r => r.text(), () => '');
-		const full = first(data(new DOMParser().parseFromString(html, 'text/html')), o => o.currMedia?.image?.uri && String(o.currMedia.id || id) === id)?.currMedia.image.uri;
-		return full || first(pages, o => String(o.id) === id && (o.viewer_image?.uri || o.photo_image?.uri || o.image?.uri));
-	}));
-	let link = post.link;
-	try { const out = new URL(link); if (/^lm?\.facebook\.com$/.test(out.hostname)) link = out.searchParams.get('u') || ''; if (/(^|\.)facebook\.com$/.test(new URL(link).hostname)) link = ''; } catch { link = ''; }
+	const photos = await full(ids.slice(0, max), pages);
+	const link = outside(post.link);
 	if (!post.text && !ids.length && !link && !post.video) return { code: 'unread' };
-	return { ok: true, text: post.text, by: post.by, url: post.url || location.href, video: post.video, link, total: Math.max(ids.length, post.count || 0), photos: photos.map(p => (typeof p === 'string' ? p : p?.viewer_image?.uri || p?.photo_image?.uri || p?.image?.uri)).filter(Boolean) };
+	return { ok: true, text: post.text, by: post.by, url: post.url || location.href, video: post.video, link, total: Math.max(ids.length, post.count || 0), photos };
+}
+
+// ── A list of posts ────────────────────────────────────────────────────────
+
+const FEED_MOST = 30;
+const FEED_MS = 45000;
+const LISTENER = 'feed-listener';
+
+/** A link opens that page or group; anything else is looked for among Facebook's posts. */
+function feedAddress(text) {
+	if (/^https?:\/\//i.test(text) || /^([a-z]+\.)?(facebook|fb)\.com(\/|$)/i.test(text)) return postAddress(text);
+	return text ? `${CONFIG.facebook}search/posts/?q=${encodeURIComponent(text.slice(0, 200))}` : null;
+}
+
+async function readFeed(from, back) {
+	const url = feedAddress(String(from || '').trim());
+	if (!url) return { ok: false, code: 'address' };
+	const stop = () => chrome.scripting.unregisterContentScripts({ ids: [LISTENER] }).catch(() => {});
+	const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+	let tab;
+	try {
+		await stop();
+		await chrome.scripting.registerContentScripts([{ id: LISTENER, js: ['listen.js'], matches: [CONFIG.tabs], runAt: 'document_start', world: 'MAIN', persistAcrossSessions: false }]);
+		tab = await openTab(url); // in front: Facebook brings no more posts to a tab nobody can see
+		await new Promise(done => setTimeout(done, 400));
+		await loaded(tab.id);
+		await helped(tab.id);
+		const found = await inTab(tab.id, findPosts, FEED_MOST, FEED_MS);
+		return found?.posts?.length ? { ok: true, posts: found.posts } : { ok: false, code: found?.code || 'unread' };
+	} finally {
+		clearInterval(awake);
+		await stop();
+		if (tab) await chrome.tabs.remove(tab.id).catch(() => {});
+		if (back?.id) await chrome.tabs.update(back.id, { active: true }).catch(() => {});
+	}
+}
+
+/** Runs inside the tab: scrolls like a reader and gathers the posts Facebook sends. */
+async function findPosts(most, ms) {
+	const { wait, data, lines, stories, whole, outside } = window.so7bafitRead;
+	const end = Date.now() + ms;
+	const found = new Map();
+	const take = list => {
+		for (const story of list.flatMap(stories)) {
+			if (story.sponsored_data) continue;
+			const p = whole(story);
+			const id = String(story.post_id || p.url || p.text);
+			const link = outside(p.link);
+			if (found.has(id) || !(p.text || p.ids.length || link)) continue;
+			const ids = [...new Set(p.ids)];
+			found.set(id, { id, text: p.text, by: p.by, url: p.url, at: p.at, reactions: p.reactions, video: p.video, link, ids: ids.slice(0, 10), small: p.small.filter(Boolean).slice(0, 4), total: Math.max(ids.length, p.count || 0) });
+		}
+	};
+	take(data(document));
+	let still = 0;
+	let read = 0;
+	while (found.size < most && Date.now() < end && still < 5) {
+		const before = found.size;
+		window.scrollTo(0, document.documentElement.scrollHeight);
+		await wait(1200);
+		const heard = window.so7bafitHeard || [];
+		for (; read < heard.length; read++) take(lines(heard[read]));
+		still = found.size === before ? still + 1 : 0;
+	}
+	return { posts: [...found.values()].slice(0, most), code: document.querySelector('input[name=pass]') ? 'login' : 'unread' };
+}
+
+let spare = null; // one tab for the photos of many posts, closed soon after the last one
+let spareEnd;
+
+async function readPhotos(ids) {
+	const list = (ids || []).map(String).filter(id => /^\d{1,30}$/.test(id)).slice(0, READ_MAX_PHOTOS);
+	if (!list.length) return { ok: true, photos: [] };
+	clearTimeout(spareEnd);
+	try {
+		if (!spare || !(await chrome.tabs.get(spare).catch(() => null))) {
+			spare = (await chrome.tabs.create({ url: CONFIG.facebook, active: false })).id;
+			await new Promise(done => setTimeout(done, 400));
+			await loaded(spare);
+		}
+		await helped(spare);
+		const found = await inTab(spare, ids => window.so7bafitRead.full(ids, []), list);
+		return { ok: true, photos: await download(found || []) };
+	} finally {
+		spareEnd = setTimeout(() => { const id = spare; spare = null; chrome.tabs.remove(id).catch(() => {}); }, 15000);
+	}
 }

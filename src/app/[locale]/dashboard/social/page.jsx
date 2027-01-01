@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import toast from 'react-hot-toast';
-import { ArrowLeftRight, CalendarDays, LoaderCircle, MessageCircle, Plus, RefreshCw, UserRound } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, Layers, LoaderCircle, MessageCircle, Plus, RefreshCw, UserRound } from 'lucide-react';
 import { COPY } from './copy';
 import { format, social, tellMenu, wrong } from './social-lib';
 import { Btn, Empty, Face, Words } from './parts';
@@ -14,6 +14,7 @@ import Handoff, { TurnOnReminder } from './Handoff';
 import Install, { canInstall } from './Install';
 import Links, { useLoginReturn } from './Links';
 import Logins from './Logins';
+import Many from './Many';
 import Posts from './Posts';
 import { usePoster } from './poster';
 import './social.css';
@@ -100,7 +101,7 @@ export default function SocialPage() {
 
 	// The extension keeps the times, so posts go out while this page is closed.
 	const { version: extension, plan } = poster;
-	const outdated = Boolean(extension) && !(poster.accounts && poster.read);
+	const outdated = Boolean(extension) && !(poster.accounts && poster.read && poster.feed);
 	const missing = extension === null && Boolean(data?.channels.some(c => c.manual && c.active));
 
 	// Offered once per visit, and again whenever he presses Post without it.
@@ -131,6 +132,7 @@ export default function SocialPage() {
 	const body = () => {
 		if (!data || !posts) return failed ? <Empty title={failed === 'old' ? t.oldServer : t.loadFailed}><Btn onClick={load}>{t.retry}</Btn></Empty> : <div className="so-bones" role="status" aria-label={t.loading}><i /><i /><i /></div>;
 		if (view && 'write' in view) return <Composer key={view.write?.id || 'new'} post={view.write} day={view.day} channels={view.write && !channels.some(c => c.id === view.write.channelId) ? data.channels : channels} auto={Boolean(extension)} poster={poster} onInstall={() => setInstall(true)} onClose={() => setView(null)} onSaved={saved => { go('posts'); if (saved && extension) runPost(saved); else { if (saved) { show({ post: saved.id }); offer(); } load(); } }} />;
+		if (view?.many) return <Many channels={channels} auto={Boolean(extension)} poster={poster} onInstall={() => setInstall(true)} onClose={() => setView(null)} onSaved={() => { go('posts'); load(); }} />;
 		const due = view?.post && posts.open.find(p => p.id === view.post);
 		if (due && due.status !== 'publishing') return <Handoff key={due.id} post={due} channel={data.channels.find(c => c.id === due.channelId)} onRun={extension ? () => { go('posts'); runPost(due); } : null} onClose={() => setView(null)} onEdit={() => show({ write: due })} onDone={() => { go('posts'); load(); }} />;
 		if (view?.open) return <PostView id={view.open} stamp={stamp} onClose={() => { setView(null); load(); }} onCount={changed} />;
@@ -149,7 +151,7 @@ export default function SocialPage() {
 						{first && <Face name={first.name} src={first.pictureUrl} size={56} />}
 						<div><h1 dir="auto">{channels.length > 1 ? t.title : first?.name || t.title}</h1>{lead?.manual ? <p>{t.profileTag}</p> : <p>{lead?.syncedAt ? t.checked(f.ago(lead.syncedAt)) : t.neverChecked}<button type="button" className="so-icon" aria-label={t.refresh} title={t.refresh} disabled={busy || none} onClick={() => refresh()}><RefreshCw className={busy ? 'so-spin' : ''} /></button></p>}</div>
 					</div>
-					<Btn kind="main" icon={Plus} disabled={none} onClick={() => show({ write: null })}>{t.newPost}</Btn>
+					<div className="so-top__acts"><Btn icon={Layers} disabled={none} onClick={() => show({ many: true })}>{t.many.open}</Btn><Btn kind="main" icon={Plus} disabled={none} onClick={() => show({ write: null })}>{t.newPost}</Btn></div>
 				</header>
 				<nav className="so-tabs" role="tablist" aria-label={t.title}>
 					{TABS.map(key => { const Icon = ICONS[key]; return <button type="button" role="tab" key={key} aria-selected={tab === key} onClick={() => go(key)}><Icon aria-hidden /><span>{t.tabs[key]}</span>{key === 'comments' && data.waiting > 0 && <b>{f.number(data.waiting)}</b>}</button>; })}

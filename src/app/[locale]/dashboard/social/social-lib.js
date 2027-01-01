@@ -24,6 +24,7 @@ export const social = {
 	hide: (id, on) => data(api.put(`/social/comments/${id}/hidden`, { on })),
 	dismiss: (id, on) => data(api.put(`/social/comments/${id}/dismissed`, { on })),
 	writePost: idea => data(api.post('/social/write/post', { idea }, { timeout: LONG })),
+	writePosts: (idea, count) => data(api.post('/social/write/posts', { idea, count }, { timeout: 2 * LONG })),
 	writeReply: id => data(api.post(`/social/write/reply/${id}`, {}, { timeout: LONG })),
 	connect: token => data(api.post('/social/links', { token }, { timeout: LONG })),
 	saveProfile: (name, url) => data(api.put('/social/profile', { name, url })),
