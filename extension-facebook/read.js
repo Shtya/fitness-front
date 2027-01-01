@@ -86,8 +86,8 @@ async function findPost(max) {
 
 // ── A list of posts ────────────────────────────────────────────────────────
 
-const FEED_MOST = 30;
-const FEED_MS = 45000;
+const FEED_MOST = 200;
+const feedMs = most => Math.min(240000, 45000 + Math.max(0, most - 30) * 2800); // Chrome stops anything that runs for five minutes
 const LISTENER = 'feed-listener';
 
 /** A link opens that page or group; anything else is looked for among Facebook's posts. */
@@ -96,7 +96,8 @@ function feedAddress(text) {
 	return text ? `${CONFIG.facebook}search/posts/?q=${encodeURIComponent(text.slice(0, 200))}` : null;
 }
 
-async function readFeed(from, back) {
+async function readFeed(from, back, asked, words) {
+	const most = Math.min(FEED_MOST, Math.max(1, Math.floor(asked) || 30));
 	const url = feedAddress(String(from || '').trim());
 	if (!url) return { ok: false, code: 'address' };
 	const stop = () => chrome.scripting.unregisterContentScripts({ ids: [LISTENER] }).catch(() => {});
@@ -109,7 +110,7 @@ async function readFeed(from, back) {
 		await new Promise(done => setTimeout(done, 400));
 		await loaded(tab.id);
 		await helped(tab.id);
-		const found = await inTab(tab.id, findPosts, FEED_MOST, FEED_MS);
+		const found = await inTab(tab.id, findPosts, most, feedMs(most), { got: String(words?.got || '{a} / {b}'), stop: String(words?.stop || 'OK') });
 		return found?.posts?.length ? { ok: true, posts: found.posts } : { ok: false, code: found?.code || 'unread' };
 	} finally {
 		clearInterval(awake);
@@ -119,8 +120,8 @@ async function readFeed(from, back) {
 	}
 }
 
-/** Runs inside the tab: scrolls like a reader and gathers the posts Facebook sends. */
-async function findPosts(most, ms) {
+/** Runs inside the tab: scrolls like a reader and gathers the posts Facebook sends. A small sign says how far it got and lets him stop there. */
+async function findPosts(most, ms, words) {
 	const { wait, data, lines, stories, whole, outside } = window.so7bafitRead;
 	const end = Date.now() + ms;
 	const found = new Map();
@@ -135,15 +136,29 @@ async function findPosts(most, ms) {
 			found.set(id, { id, text: p.text, by: p.by, url: p.url, at: p.at, reactions: p.reactions, video: p.video, link, ids: ids.slice(0, 10), small: p.small.filter(Boolean).slice(0, 4), total: Math.max(ids.length, p.count || 0) });
 		}
 	};
+	let enough = false;
+	const sign = document.createElement('div');
+	sign.id = 'so7bafit-reading';
+	sign.dir = 'auto';
+	sign.style.cssText = 'position:fixed;z-index:2147483647;bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:12px 12px 12px 20px;border-radius:16px;background:#111827;color:#fff;font:600 16px system-ui,sans-serif;box-shadow:0 8px 30px rgb(0 0 0 / .35)';
+	const said = document.createElement('span');
+	const stop = document.createElement('button');
+	stop.textContent = words.stop;
+	stop.style.cssText = 'padding:9px 16px;border:0;border-radius:10px;background:#fff;color:#111827;font:inherit;cursor:pointer';
+	stop.onclick = () => { enough = true; };
+	sign.append(said, stop);
+	const tell = () => { said.textContent = words.got.replace('{a}', Math.min(found.size, most)).replace('{b}', most); if (!sign.isConnected) document.body.append(sign); };
 	take(data(document));
+	tell();
 	let still = 0;
 	let read = 0;
-	while (found.size < most && Date.now() < end && still < 5) {
+	while (found.size < most && Date.now() < end && still < (most > 30 ? 9 : 5) && !(enough && found.size)) {
 		const before = found.size;
 		window.scrollTo(0, document.documentElement.scrollHeight);
 		await wait(1200);
 		const heard = window.so7bafitHeard || [];
-		for (; read < heard.length; read++) take(lines(heard[read]));
+		for (; read < heard.length; read++) { take(lines(heard[read])); heard[read] = ''; }
+		tell();
 		still = found.size === before ? still + 1 : 0;
 	}
 	return { posts: [...found.values()].slice(0, most), code: document.querySelector('input[name=pass]') ? 'login' : 'unread' };

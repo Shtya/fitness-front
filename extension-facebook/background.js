@@ -11,9 +11,9 @@ const own = url => CONFIG.sites.includes(url ? new URL(url).origin : '');
 
 chrome.runtime.onMessage.addListener((message, sender, answer) => {
 	if (!own(sender.url)) return;
-	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version, accounts: true, read: true, feed: true });
+	if (message.type === 'hello') answer({ version: chrome.runtime.getManifest().version, accounts: true, read: true, feed: true, most: true });
 	else if (message.type === 'read') readPost(message.url).then(answer, error => answer({ ok: false, code: error.code || 'unread' }));
-	else if (message.type === 'feed') (posting ? Promise.resolve({ ok: false, code: 'busy' }) : readFeed(message.url, sender.tab)).then(answer, error => answer({ ok: false, code: error.code || 'unread' }));
+	else if (message.type === 'feed') (posting ? Promise.resolve({ ok: false, code: 'busy' }) : (reading = readFeed(message.url, sender.tab, message.most, message.words))).then(answer, error => answer({ ok: false, code: error.code || 'unread' }));
 	else if (message.type === 'photos') readPhotos(message.ids).then(answer, () => answer({ ok: false }));
 	else if (Object.hasOwn(ACCOUNTS, message.type)) (posting && message.type !== 'accounts' ? Promise.resolve({ ok: false, code: 'busy' }) : ACCOUNTS[message.type](message)).then(answer, error => answer({ ok: false, code: error.code || 'changed' }));
 	else if (message.type === 'plan') plan(message.posts, message.page).then(() => answer({ ok: true }));
@@ -53,8 +53,20 @@ chrome.alarms.onAlarm.addListener(async ({ name: url }) => {
 	if (!post || !own(url)) return;
 	mine.posts = mine.posts.filter(p => p !== post);
 	await chrome.storage.local.set({ plans });
-	if (Date.now() - post.at < LATE_MS) await openTab(url);
+	if (Date.now() - post.at < LATE_MS) turn = turn.then(() => openInTurn(url)).catch(() => {});
 });
+
+/** Posts can be a minute apart and one can take longer than that. A new tab in front would stop the one being filled, so each waits for the one before it. */
+async function openInTurn(url) {
+	const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+	try {
+		await reading.catch(() => {});
+		for (let seen; seen !== last; ) { seen = last; await seen; }
+		const before = last;
+		await openTab(url);
+		for (let i = 0; i < 40 && last === before; i++) await new Promise(done => setTimeout(done, 500)); // until the page hands it over
+	} finally { clearInterval(awake); }
+}
 
 /** In front: Facebook draws nothing in a tab nobody can see. */
 async function openTab(url) {
@@ -67,6 +79,8 @@ async function openTab(url) {
 // ── Posting ────────────────────────────────────────────────────────────────
 
 let last = Promise.resolve(); // one at a time
+let turn = Promise.resolve(); // the tabs of posts whose time came
+let reading = Promise.resolve(); // a list of posts being read in front
 let posting = false; // accounts are not switched under a post
 
 chrome.runtime.onConnect.addListener(port => {

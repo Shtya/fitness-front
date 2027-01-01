@@ -101,7 +101,7 @@ export default function SocialPage() {
 
 	// The extension keeps the times, so posts go out while this page is closed.
 	const { version: extension, plan } = poster;
-	const outdated = Boolean(extension) && !(poster.accounts && poster.read && poster.feed);
+	const outdated = Boolean(extension) && !(poster.accounts && poster.read && poster.feed && poster.most);
 	const missing = extension === null && Boolean(data?.channels.some(c => c.manual && c.active));
 
 	// Offered once per visit, and again whenever he presses Post without it.
@@ -132,7 +132,12 @@ export default function SocialPage() {
 	const body = () => {
 		if (!data || !posts) return failed ? <Empty title={failed === 'old' ? t.oldServer : t.loadFailed}><Btn onClick={load}>{t.retry}</Btn></Empty> : <div className="so-bones" role="status" aria-label={t.loading}><i /><i /><i /></div>;
 		if (view && 'write' in view) return <Composer key={view.write?.id || 'new'} post={view.write} day={view.day} channels={view.write && !channels.some(c => c.id === view.write.channelId) ? data.channels : channels} auto={Boolean(extension)} poster={poster} onInstall={() => setInstall(true)} onClose={() => setView(null)} onSaved={saved => { go('posts'); if (saved && extension) runPost(saved); else { if (saved) { show({ post: saved.id }); offer(); } load(); } }} />;
-		if (view?.many) return <Many channels={channels} auto={Boolean(extension)} poster={poster} onInstall={() => setInstall(true)} onClose={() => setView(null)} onSaved={() => { go('posts'); load(); }} />;
+		if (view?.many) return <Many channels={channels} auto={Boolean(extension)} poster={poster} onInstall={() => setInstall(true)} onClose={() => setView(null)} onNow={saved => extension && load().then(() => runPost(saved))} onSaved={async saved => {
+			go('posts');
+			await load(); // the extension learns the times of the rest before the first one goes out
+			if (saved && extension) runPost(saved);
+			else if (saved) { show({ post: saved.id }); offer(); }
+		}} />;
 		const due = view?.post && posts.open.find(p => p.id === view.post);
 		if (due && due.status !== 'publishing') return <Handoff key={due.id} post={due} channel={data.channels.find(c => c.id === due.channelId)} onRun={extension ? () => { go('posts'); runPost(due); } : null} onClose={() => setView(null)} onEdit={() => show({ write: due })} onDone={() => { go('posts'); load(); }} />;
 		if (view?.open) return <PostView id={view.open} stamp={stamp} onClose={() => { setView(null); load(); }} onCount={changed} />;

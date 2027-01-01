@@ -221,9 +221,17 @@ button.so-post__open:hover .so-says { color: var(--ui-accent-strong); }
 .so-many { display: grid; gap: 16px; }
 .so-find { display: grid; gap: 16px; padding: 20px; }
 .so-find__end { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
-.so-find__page { display: flex; align-items: flex-end; gap: 10px; }
-.so-find__page .so-field { flex: 1; }
-.so-find__page .so-btn { min-height: 44px; }
+.so .so-find__end input[type='number'] { width: 84px; min-height: 40px; text-align: center; font-weight: 600; }
+.so-saved { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--ui-line); }
+.so-saved h3 { font-size: 14px; font-weight: 600; }
+.so-saved ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; max-height: 232px; overflow-y: auto; }
+.so-saved li { display: flex; align-items: center; min-width: 0; border: 1px solid var(--ui-line); border-radius: 13px; }
+.so-saved li:hover { border-color: var(--ui-accent); }
+.so-saved li.is-on { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+.so-saved li > button:first-child { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 56px; padding: 8px 12px; text-align: start; }
+.so-saved i { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--ui-surface-2); color: var(--ui-ink-3); }
+.so-saved button > span:last-child { display: grid; min-width: 0; line-height: 1.45; }
+.so-saved b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .so-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .so-chips legend { margin-bottom: 7px; font-weight: 600; }
 .so-chips button { max-width: 100%; min-width: 44px; min-height: 40px; padding: 6px 14px; overflow: hidden; border: 1px solid var(--ui-line-strong); border-radius: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -231,33 +239,61 @@ button.so-post__open:hover .so-says { color: var(--ui-accent-strong); }
 .so-chips button[aria-pressed='true'] { border-color: var(--ui-accent); background: var(--ui-accent); color: var(--so-on-accent); }
 .so-many__list { scroll-margin-top: 16px; }
 .so-many__list header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.so-many__list h2 { flex: 1; }
-.so-many__list ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); align-items: start; gap: 14px; margin-top: 12px; }
-.so-pick { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--ui-line); border-radius: 16px; background: var(--ui-surface); box-shadow: var(--ui-shadow-sm); }
+.so-many__title { flex: 1; }
+.so-many__title p { font-size: 13px; color: var(--ui-ink-3); }
+.so-many__list ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; margin-top: 14px; }
+/* A card reads like the post itself: who, the words, the photos. Cards without photos show more of their words, so a row stays level. */
+.so-pick { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--ui-line); border-radius: 18px; background: var(--ui-surface); box-shadow: var(--ui-shadow-sm); cursor: pointer; }
+.so-pick:hover:not(.is-locked) { border-color: var(--ui-line-strong); box-shadow: var(--ui-shadow-pop); }
+.so-pick.is-locked { cursor: default; }
 .so-pick.is-picked { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); }
-.so-pick__open { position: relative; display: block; width: 100%; min-height: 64px; text-align: start; }
-.so-pick__n { position: absolute; top: 10px; inset-inline-end: 10px; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--ui-line-strong); border-radius: 50%; background: var(--ui-surface); font-weight: 700; color: transparent; }
-.so-pick__open:hover:not(:disabled) .so-pick__n { border-color: var(--ui-accent); color: var(--ui-accent); }
-.is-picked .so-pick__n, .is-picked .so-pick__open:hover:not(:disabled) .so-pick__n { border-color: var(--ui-accent); background: var(--ui-accent); color: var(--so-on-accent); }
-.so-pick__pics { display: grid; gap: 2px; height: 170px; background: var(--ui-surface-2); }
+.so-pick__open { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 16px 10px; text-align: start; }
+.so-pick__who { display: grid; flex: 1; min-width: 0; line-height: 1.4; }
+.so-pick__who b { overflow: hidden; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.so-pick__open em { padding: 3px 9px; border-radius: 8px; background: var(--ui-surface-2); font-size: 12px; font-style: normal; font-weight: 600; color: var(--ui-ink-2); white-space: nowrap; }
+.so-pick__n { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 2px solid var(--ui-line-strong); border-radius: 50%; font-weight: 700; color: transparent; }
+.so-pick:hover:not(.is-locked, .is-picked) .so-pick__n { border-color: var(--ui-accent); color: var(--ui-accent); }
+.is-picked .so-pick__n { border-color: var(--ui-accent); background: var(--ui-accent); color: var(--so-on-accent); }
+.so-pick p.so-says { display: -webkit-box; overflow: hidden; margin: 0 16px; font-size: 16px; line-height: 1.85; overflow-wrap: anywhere; white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 9; }
+.so-pick.has-pics p.so-says { -webkit-line-clamp: 4; }
+.so-pick p.so-says.is-open { display: block; }
+.so-pick p.so-says.is-short { margin-block: auto; font-size: 20px; font-weight: 600; line-height: 1.7; }
+.so-pick__more { align-self: flex-start; min-height: 36px; margin: 0 16px; font-weight: 700; color: var(--ui-accent-strong); }
+.so-pick__more:hover { text-decoration: underline; }
+.so-pick__pics { display: grid; gap: 2px; height: 220px; margin-top: 12px; }
 .so-pick__pics.is-2 { grid-template-columns: 1fr 1fr; }
 .so-pick__pics.is-3 { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
-.so-pick__pics.is-3 img:first-child { grid-row: 1 / 3; }
-.so-pick__pics img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
-.so-pick .so-pick__open .so-says { display: -webkit-box; overflow: hidden; margin: 14px 16px 0; font-size: 15px; overflow-wrap: anywhere; white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 7; }
-.so-pick__open > .so-pick__n + .so-says { min-height: 32px; }
-.so-pick__open:not(:has(.so-pick__pics)) { padding-inline-end: 36px; } /* room for the circle, whichever way the words run */
-.so .so-pick textarea { width: auto; min-height: 150px; margin: 54px 12px 0; field-sizing: content; }
-.so .so-pick:has(.so-pick__pics) textarea { margin-top: 12px; }
-.so-pick__open:has(+ textarea):not(:has(.so-pick__pics)) { height: 0; min-height: 0; }
-.so-pick__facts { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 10px 16px 0; font-size: 13px; color: var(--ui-ink-3); }
-.so-pick__facts span { display: inline-flex; align-items: center; gap: 5px; }
-.so-pick :is(.so-pick__facts, .so-pick__note) svg { width: 15px; height: 15px; }
-.so-pick__note { display: flex; align-items: center; gap: 6px; padding: 6px 16px 0; font-size: 13px; font-weight: 600; color: var(--ui-ink-2); }
-.so-pick .so-error { padding: 6px 16px 0; font-size: 13px; }
-.so-pick footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 4px 16px; }
-.so-pick footer b { color: var(--ui-accent-strong); }
-.so-pick footer svg { width: 15px; height: 15px; }
+.so-pick__pics.is-3 > :first-child { grid-row: 1 / 3; }
+.so-pick__pics > span { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; background: var(--ui-surface-2); color: var(--ui-ink-3); }
+.so-pick__pics img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.so-pick__pics b { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); font-size: 20px; color: #fff; direction: ltr; }
+.so .so-pick textarea { width: auto; min-height: 200px; margin: 0 12px; font-size: 16px; line-height: 1.85; field-sizing: content; }
+.so-pick__note { display: flex; align-items: center; gap: 6px; padding: 10px 16px 0; font-size: 13px; font-weight: 600; color: var(--ui-ink-2); }
+.so-pick .so-error { padding: 10px 16px 0; font-size: 13px; }
+.so-pick footer { display: flex; align-items: center; gap: 14px; min-height: 48px; margin-top: auto; padding: 6px 16px; }
+.so-pick footer > span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ui-ink-3); }
+.so-pick footer .so-text { margin-inline-start: auto; }
+.so-pick footer .so-icon + .so-text { margin-inline-start: 0; }
+.so-pick footer .so-icon { margin-inline-start: auto; }
+.so-pick :is(footer, .so-pick__note) svg { width: 16px; height: 16px; }
+.so-pick__when { padding: 9px 16px; background: var(--ui-accent-soft); font-weight: 700; color: var(--ui-accent-strong); }
+/* When: what he sets on one side, what it comes to on the other. */
+.so-plan { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+.so-plan__set { display: grid; gap: 24px; min-width: 0; }
+.so-plan__part { display: grid; gap: 12px; min-width: 0; }
+.so-plan .so-plan__part h3, .so-plan .so-plan__see h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ui-ink); }
+.so-kinds.is-small label { padding: 12px 14px; }
+.so-kinds.is-small svg { width: 20px; height: 20px; margin-top: 2px; }
+.so-kinds.is-small b { font-size: 15px; }
+.so-plan__see { padding: 16px; border-radius: 16px; background: var(--ui-surface-2); }
+.so-plan__see > .so-hint { margin-top: 6px; }
+.so-plan__see ol { display: grid; gap: 14px; margin-top: 14px; }
+.so-plan__see li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; }
+.so-plan__n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ui-accent); font-size: 13px; font-weight: 700; color: var(--so-on-accent); }
+.so-plan__see li div { display: grid; min-width: 0; }
+.so-plan__see li div > span { overflow: hidden; font-size: 13px; color: var(--ui-ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.so-plan__see .so-thumb { width: 40px; height: 40px; }
+.so-plan__gap { grid-column: 1 / -1; margin-bottom: 14px; padding-inline-start: 38px; font-size: 13px; color: var(--ui-ink-3); }
 .so-when h3 { margin-bottom: -6px; font-size: 14px; font-weight: 600; color: var(--ui-ink-2); }
 .so .so-many__channel { width: auto; max-width: 100%; }
 .so-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -471,6 +507,7 @@ button.so-post__open:hover .so-says { color: var(--ui-accent-strong); }
 
 @media (max-width: 1360px) { .so-write__cols { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; } }
 @media (max-width: 1100px) {
+	.so-plan { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 	.so-write__cols, .so-one__cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
 	.so-preview { position: static; max-width: 480px; }
 	/* The week turns into a list of days. */
@@ -498,7 +535,8 @@ button.so-post__open:hover .so-says { color: var(--ui-accent-strong); }
 	.so-top__acts { flex: 1 1 100%; }
 	.so-top__acts .so-btn { flex: 1; padding-inline: 10px; }
 	.so-find { padding: 14px; }
-	.so-find__page { flex-direction: column; align-items: stretch; }
+	.so-many__list ul { grid-template-columns: minmax(0, 1fr); }
+	.so-saved ul { grid-template-columns: minmax(0, 1fr); }
 	.so-find__end .so-btn { width: 100%; }
 	.so-tabs { gap: 0; padding: 0; }
 	.so-tabs button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 62px; padding: 6px 1px; font-size: 12px; letter-spacing: -0.01em; white-space: nowrap; }
@@ -523,6 +561,7 @@ button.so-post__open:hover .so-says { color: var(--ui-accent-strong); }
 	.so-key > .so-key__line { flex: 1 1 100%; }
 	.so-key__form { grid-template-columns: minmax(0, 1fr); flex-basis: 100%; }
 	.so-kinds { grid-template-columns: minmax(0, 1fr); }
+	.so-write__acts .so-btn.is-main { flex-basis: 100%; }
 	.so-links.is-first .so-add { padding: 16px; }
 	.so-row { flex-wrap: wrap; align-items: center; }
 	.so-row__main { flex-basis: calc(100% - 80px); }

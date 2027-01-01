@@ -36,7 +36,7 @@ export function usePoster() {
 
 	useEffect(() => {
 		let on = true;
-		ask('hello', {}, { timeout: 1500 }).then(found => { if (!on) return; setCan({ accounts: Boolean(found?.accounts), read: Boolean(found?.read), feed: Boolean(found?.feed) }); setVersion(found?.version || null); });
+		ask('hello', {}, { timeout: 1500 }).then(found => { if (!on) return; setCan({ accounts: Boolean(found?.accounts), read: Boolean(found?.read), feed: Boolean(found?.feed), most: Boolean(found?.most) }); setVersion(found?.version || null); });
 		return () => { on = false; };
 	}, []);
 
@@ -65,6 +65,6 @@ export function usePoster() {
 	const plan = useCallback(posts => ask('plan', { posts, page: window.location.origin + window.location.pathname }, { timeout: 3000 }), []);
 	const close = useCallback(() => ask('close', {}, { timeout: 1000 }), []);
 	/** read: one post by its link. feed: the posts of a page or a search. photos: some photos by their numbers. The saved Facebook accounts: accounts, add, save, switch, rename, forget. These wait for Facebook to load. */
-	const call = useCallback((type, more) => ask(type, more, { timeout: 75000 }), []);
+	const call = useCallback((type, more, timeout = 75000) => ask(type, more, { timeout }), []);
 	return { version, ...can, running, run, plan, close, call };
 }
