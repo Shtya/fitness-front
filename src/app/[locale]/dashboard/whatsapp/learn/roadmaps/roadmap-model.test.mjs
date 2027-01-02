@@ -50,8 +50,8 @@ test('the bundled topics index is recognised and its new courses are listed', as
 	const indexText = readFileSync(new URL('./presets/cybersecurity-topics-index.json', import.meta.url), 'utf8');
 	const r = precheckTopicsIndex(indexText, data);
 	assert.equal(r.ok, true);
-	assert.equal(r.courses, 28);
-	assert.deepEqual(r.added, ['أساسيات Git وGitHub', 'القانون السيبراني وأخلاقيات المهنة', 'جمع المعلومات مفتوحة المصدر والهندسة الاجتماعية', 'اختبار اختراق الشبكات اللاسلكية (واي فاي)', 'تصعيد الصلاحيات وما بعد الاختراق', 'اختراق البلوتوث والترددات اللاسلكية']);
+	assert.equal(r.courses, 31);
+	assert.deepEqual(r.added, ['أساسيات Git وGitHub', 'القانون السيبراني وأخلاقيات المهنة', 'أساسيات الدفاع ومركز العمليات الأمنية SOC', 'جمع المعلومات مفتوحة المصدر والهندسة الاجتماعية', 'اختبار اختراق الشبكات اللاسلكية (واي فاي)', 'تصعيد الصلاحيات وما بعد الاختراق', 'أمن تطبيقات الذكاء الاصطناعي', 'الـPortfolio وأول شغل', 'اختراق البلوتوث والترددات اللاسلكية']);
 	assert.ok(r.benefits > 250);
 	// pasted as a new roadmap, an index on its own is explained instead of failing on "title"
 	assert.equal(precheck(indexText).indexOnly, true);

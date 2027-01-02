@@ -16,6 +16,7 @@ import {
 	ListTree,
 	Map as MapIcon,
 	MemoryStick,
+	MessageCircle,
 	Pencil,
 	PlayCircle,
 	Plus,
@@ -29,9 +30,14 @@ import toast from 'react-hot-toast';
 import api from '@/utils/axios';
 import { ConfirmDialog, EmptyState, HighlighterBar, Modal, RowMenu } from '../learn-ui';
 import RoadmapBrief from './RoadmapBrief';
+import RoadmapPrompts from './RoadmapPrompts';
+import { CourseVerdict, GuideSummary, HowMark, ImportanceMark, Mixed, MissingTopics } from './StudyGuide';
+import { CYBER_GUIDE } from './presets/cybersecurity-study-guide';
 import preset from './presets/cybersecurity-ethical-hacking.json';
 import presetIndex from './presets/cybersecurity-topics-index.json';
 import { ROADMAP_COPY, courseProgress, levelProgress, nextCourse, precheckRoadmapJson, precheckTopicsIndex, roadmapProgress, topicKey } from './roadmap-model';
+import { STUDY_COPY } from './study-copy';
+import { guideFor, guideTotals, isMust, missingFromIndex, topicGuide, videoSearchUrl } from './study-guide';
 import './roadmaps.css';
 
 // The bundled roadmap is added together with its topics index (one file, merged on the server).
@@ -418,11 +424,57 @@ function TopicChip({ label, done, onToggle }) {
 	);
 }
 
-function CourseBlock({ course, progress, rc, remainingOnly, onToggle, onToggleMany }) {
+/** A topic with its marks: tick it, or open the prompts or a video search for it. */
+function GuidedTopic({ course, topic, mark, benefit, done, sc, arabic, onToggle, onStudy }) {
+	return (
+		<li className={`sg-topic is-${mark.importance}${done ? ' is-done' : ''}`}>
+			<button type="button" className={`rm-topicrow${done ? ' is-done' : ''}`} aria-pressed={done} onClick={onToggle}>
+				<span className="rm-topic__box" aria-hidden>
+					{done ? <Check size={12} strokeWidth={3} /> : null}
+				</span>
+				<span className="rm-topicrow__text">
+					<span className="sg-topic__head">
+						<span className="rm-topicrow__name" dir="auto">
+							{topic}
+						</span>
+						<span className="sg-marks">
+							<ImportanceMark value={mark.importance} sc={sc} />
+							<HowMark value={mark.how} sc={sc} />
+							<span className="sg-time">{sc.minutes(mark.minutes)}</span>
+						</span>
+					</span>
+					<span className="sg-topic__hint">
+						<b>{sc.focus}:</b> <bdi>
+							<Mixed text={mark.hint} />
+						</bdi>
+					</span>
+					{benefit ? (
+						<span className="rm-topicrow__why" dir="auto">
+							{benefit}
+						</span>
+					) : null}
+				</span>
+			</button>
+			<span className="sg-topic__go">
+				{mark.how !== 'chat' ? (
+					<a className="lrn-icon-btn" href={videoSearchUrl(topic, course, arabic)} target="_blank" rel="noopener noreferrer" aria-label={`${sc.findVideo}: ${topic}`} title={sc.findVideo}>
+						<PlayCircle size={17} aria-hidden />
+					</a>
+				) : null}
+				<button type="button" className="lrn-icon-btn" aria-label={`${sc.studyChat}: ${topic}`} title={sc.studyChat} onClick={onStudy}>
+					<MessageCircle size={17} aria-hidden />
+				</button>
+			</span>
+		</li>
+	);
+}
+
+function CourseBlock({ course, progress, rc, sc, guide, arabic, remainingOnly, mustOnly = false, onToggle, onToggleMany, onStudy }) {
 	const p = courseProgress(course, progress);
 	const complete = p.total > 0 && p.done === p.total;
-	const topics = remainingOnly ? course.topics.filter(t => !progress[topicKey(course.id, t)]) : course.topics;
-	if (remainingOnly && !topics.length) return null;
+	const topics = course.topics.filter(t => (!remainingOnly || !progress[topicKey(course.id, t)]) && (!mustOnly || isMust(guide, course.id, t)));
+	if ((remainingOnly || mustOnly) && !topics.length) return null;
+	const entry = guide?.[course.id];
 	const benefits = course.topic_benefits || {};
 	const explained = topics.some(t => benefits[t]);
 	return (
@@ -445,12 +497,30 @@ function CourseBlock({ course, progress, rc, remainingOnly, onToggle, onToggleMa
 				</div>
 			</header>
 			<HighlighterBar value={p.percent} />
-			{explained ? (
+			<CourseVerdict entry={entry} sc={sc} />
+			{explained || entry ? (
 				// with a topics index: every topic with what it is good for later
 				<ol className="rm-topiclist">
 					{topics.map(topic => {
 						const key = topicKey(course.id, topic);
 						const done = Boolean(progress[key]);
+						const mark = topicGuide(guide, course.id, topic);
+						if (mark) {
+							return (
+								<GuidedTopic
+									key={topic}
+									course={course}
+									topic={topic}
+									mark={mark}
+									benefit={benefits[topic]}
+									done={done}
+									sc={sc}
+									arabic={arabic}
+									onToggle={() => onToggle(key, !done)}
+									onStudy={() => onStudy(course.id, topic)}
+								/>
+							);
+						}
 						return (
 							<li key={topic}>
 								<button type="button" className={`rm-topicrow${done ? ' is-done' : ''}`} aria-pressed={done} onClick={() => onToggle(key, !done)}>
@@ -528,10 +598,13 @@ function CourseBlock({ course, progress, rc, remainingOnly, onToggle, onToggleMa
  */
 export function RoadmapView({ c, ar, id, onDeleted }) {
 	const rc = roadmapCopy(ar);
+	const sc = STUDY_COPY[ar ? 'ar' : 'en'];
 	const [roadmap, setRoadmap] = useState(null);
 	const [status, setStatus] = useState('loading');
 	const [section, setSection] = useState('brief');
 	const [remainingOnly, setRemainingOnly] = useState(false);
+	const [mustOnly, setMustOnly] = useState(false);
+	const [study, setStudy] = useState({ topic: '', courseId: null });
 	const [collapsed, setCollapsed] = useState(() => new Set());
 	const [dialog, setDialog] = useState(null);
 	const chain = useRef(Promise.resolve());
@@ -549,6 +622,9 @@ export function RoadmapView({ c, ar, id, onDeleted }) {
 	useEffect(() => {
 		void load();
 	}, [load]);
+
+	const guide = useMemo(() => guideFor(roadmap?.data, CYBER_GUIDE), [roadmap?.data]);
+	const missing = useMemo(() => (guide ? missingFromIndex(roadmap?.data, presetIndex.roadmap_topics_index) : null), [guide, roadmap?.data]);
 
 	// Optimistic ticks, sent one after another so the server's answers never arrive out of order.
 	const toggleMany = useCallback(
@@ -598,6 +674,13 @@ export function RoadmapView({ c, ar, id, onDeleted }) {
 	// The frame follows the interface language (labels, numbers, layout); the roadmap's own text
 	// keeps its direction inside each item (dir=auto). Explicit, because the stylesheet keys sides on it.
 	const contentDir = ar ? 'rtl' : 'ltr';
+	const openPrompts = (courseId, topic) => {
+		setStudy({ topic, courseId });
+		setSection('prompts');
+		window.requestAnimationFrame(() => document.getElementById('sg-prompts')?.scrollIntoView({ block: 'start' }));
+	};
+	const courseProps = { progress, rc, sc, guide, arabic: data.language === 'ar', onToggle: (key, done) => toggleMany([key], done), onToggleMany: toggleMany, onStudy: openPrompts };
+	const shown = course => course.topics.some(t => (!remainingOnly || !progress[topicKey(course.id, t)]) && (!mustOnly || isMust(guide, course.id, t)));
 	const policy = Object.entries(data.learning_policy || {}).filter(([, value]) => value);
 	const schedule = data.recommended_study_schedule;
 
@@ -666,6 +749,7 @@ export function RoadmapView({ c, ar, id, onDeleted }) {
 						onClick={() => {
 							setSection('path');
 							setRemainingOnly(false);
+							setMustOnly(false);
 							setCollapsed(current => {
 								const nextSet = new Set(current);
 								nextSet.delete(next.level.id);
@@ -687,10 +771,22 @@ export function RoadmapView({ c, ar, id, onDeleted }) {
 				) : null}
 			</header>
 
+			<MissingTopics
+				key={missing?.count || 0}
+				missing={missing}
+				sc={sc}
+				failed={rc.failed}
+				onAdd={async json => {
+					const { data: updated } = await api.post(`/learn/roadmaps/${id}/topics-index`, { json });
+					setRoadmap(updated);
+				}}
+			/>
+
 			<div className="rm-bar">
 				<div className="lrn-seg" role="tablist">
 					{[
 						['brief', Ticket, rc.brief],
+						['prompts', MessageCircle, sc.prompts],
 						['path', MapIcon, rc.path],
 						['plan', CalendarRange, rc.plan],
 						['resources', Award, rc.resources],
@@ -702,23 +798,28 @@ export function RoadmapView({ c, ar, id, onDeleted }) {
 					))}
 				</div>
 				{section === 'path' ? (
-					<label className="rm-switch">
-						<input type="checkbox" checked={remainingOnly} onChange={event => setRemainingOnly(event.target.checked)} />
-						<span>{rc.remainingOnly}</span>
-					</label>
+					<div className="rm-filters">
+						{guide ? (
+							<label className="rm-switch">
+								<input type="checkbox" checked={mustOnly} onChange={event => setMustOnly(event.target.checked)} />
+								<span>{sc.mustOnly}</span>
+							</label>
+						) : null}
+						<label className="rm-switch">
+							<input type="checkbox" checked={remainingOnly} onChange={event => setRemainingOnly(event.target.checked)} />
+							<span>{rc.remainingOnly}</span>
+						</label>
+					</div>
 				) : null}
 			</div>
 
+			{guide && (section === 'brief' || section === 'path') ? <GuideSummary totals={guideTotals(data, guide, progress)} sc={sc} /> : null}
+
 			{section === 'brief' ? (
-				<RoadmapBrief
-					data={data}
-					progress={progress}
-					rc={rc}
-					renderCourse={course => (
-						<CourseBlock course={course} progress={progress} rc={rc} remainingOnly={false} onToggle={(key, done) => toggleMany([key], done)} onToggleMany={toggleMany} />
-					)}
-				/>
+				<RoadmapBrief data={data} progress={progress} rc={rc} sc={sc} guide={guide} renderCourse={course => <CourseBlock course={course} {...courseProps} remainingOnly={false} />} />
 			) : null}
+
+			{section === 'prompts' ? <RoadmapPrompts data={data} guide={guide} sc={sc} value={study} onChange={setStudy} /> : null}
 
 			{section === 'path' ? (
 				<ol className="rm-levels">
@@ -766,16 +867,9 @@ export function RoadmapView({ c, ar, id, onDeleted }) {
 								{open ? (
 									<div className="rm-level__courses">
 										{(level.courses || []).map(course => (
-											<CourseBlock
-												key={course.id}
-												course={course}
-												progress={progress}
-												rc={rc}
-												remainingOnly={remainingOnly}
-												onToggle={(key, done) => toggleMany([key], done)}
-												onToggleMany={toggleMany}
-											/>
+											<CourseBlock key={course.id} course={course} {...courseProps} remainingOnly={remainingOnly} mustOnly={mustOnly} />
 										))}
+										{(remainingOnly || mustOnly) && !(level.courses || []).some(shown) ? <p className="sg-time">{sc.nothingLeft}</p> : null}
 									</div>
 								) : null}
 							</li>

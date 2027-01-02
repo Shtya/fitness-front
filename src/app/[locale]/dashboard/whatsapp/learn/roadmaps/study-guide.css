@@ -1,0 +1,599 @@
+/*
+ * The study guide (marks on topics, the summary, missing topics) and the Prompts tab.
+ * Same tokens as Learn. Sides are symmetric or keyed on dir, like roadmaps.css.
+ */
+.sg-marks {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.sg-mark {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 8px;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.sg-mark.is-must {
+	background: var(--pencil-soft);
+	color: var(--pencil);
+}
+
+.sg-mark.is-good {
+	background: var(--hover);
+	color: var(--ink-2);
+}
+
+.sg-mark.is-later {
+	border-color: var(--line-2);
+	border-style: dashed;
+	color: var(--muted);
+}
+
+.sg-mark.is-how {
+	border-color: var(--line-2);
+	background: var(--sheet);
+	color: var(--ink-2);
+	font-weight: 500;
+}
+
+.sg-mark.is-how.is-video > svg {
+	color: var(--pencil);
+}
+
+.sg-mark.is-how.is-chat > svg,
+.sg-mark.is-how.is-lab > svg {
+	color: var(--accent-ink);
+}
+
+.sg-time {
+	color: var(--muted);
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+/* ─── a marked topic: tick it on one side, study it on the other ─── */
+.sg-topic {
+	display: flex;
+	align-items: stretch;
+	border: 1px solid var(--line);
+	border-radius: var(--r-1);
+	background: var(--paper);
+	transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sg-topic:hover {
+	border-color: var(--line-2);
+}
+
+.sg-topic.is-done {
+	border-color: transparent;
+	background: var(--hl-soft);
+}
+
+.sg-topic .rm-topicrow {
+	min-width: 0;
+	flex: 1;
+	border: 0;
+	background: transparent;
+}
+
+.sg-topic.is-done .rm-topicrow {
+	background: transparent;
+}
+
+.sg-topic__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+}
+
+.sg-topic.is-later:not(.is-done) .rm-topicrow__name {
+	color: var(--ink-2);
+	font-weight: 500;
+}
+
+.sg-topic__hint {
+	color: var(--ink);
+	font-size: 13.5px;
+	line-height: 1.7;
+}
+
+.sg-topic__hint b {
+	color: var(--accent-ink);
+	font-weight: 600;
+}
+
+.sg-topic .rm-topicrow__why {
+	color: var(--muted);
+	font-size: 12.5px;
+}
+
+.sg-topic__go {
+	display: flex;
+	flex: none;
+	align-items: flex-start;
+	gap: 2px;
+	padding: 6px;
+}
+
+.sg-topic__go a {
+	color: var(--ink-2);
+}
+
+.rm-detail[dir='ltr'] .sg-topic__hint {
+	text-align: left;
+}
+
+.rm-detail[dir='rtl'] .sg-topic__hint {
+	text-align: right;
+}
+
+/* ─── a whole course ─── */
+.sg-verdict {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 10px 12px;
+	border-radius: var(--r-1);
+	background: var(--hover);
+	color: var(--ink-2);
+	font-size: 14px;
+	line-height: 1.7;
+}
+
+.sg-verdict b {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.sg-verdict.is-full {
+	background: var(--pencil-soft);
+}
+
+.sg-verdict.is-full b {
+	color: var(--pencil);
+}
+
+.sg-stop {
+	font-weight: 600;
+}
+
+.sg-stop.is-full {
+	color: var(--pencil);
+}
+
+.sg-stop.is-parts {
+	color: var(--ink-2);
+}
+
+/* ─── the summary ─── */
+.sg-summary {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px 32px;
+	padding: 20px;
+	border: 1px solid var(--line);
+	border-radius: var(--r-2);
+	background: var(--sheet);
+	box-shadow: var(--lift);
+}
+
+.sg-summary__text,
+.sg-summary__basis {
+	grid-column: 1 / -1;
+}
+
+.sg-summary h3,
+.sg-missing h3,
+.sg-prompts h3 {
+	margin: 0;
+	font-size: 18px;
+	line-height: 1.4;
+}
+
+.sg-summary p,
+.sg-missing p,
+.sg-prompts p {
+	margin: 0;
+}
+
+.sg-summary .sg-summary__lead {
+	margin-top: 4px;
+	font-size: 16px;
+}
+
+.sg-summary__sub {
+	color: var(--ink-2);
+	font-size: 14px;
+}
+
+.sg-summary__basis {
+	color: var(--muted);
+	font-size: 12.5px;
+}
+
+.sg-legend {
+	display: grid;
+	align-content: start;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sg-legend li {
+	display: grid;
+	grid-template-columns: 104px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 10px;
+	color: var(--ink-2);
+	font-size: 13.5px;
+}
+
+.sg-legend .sg-mark {
+	justify-self: start;
+}
+
+.sg-legend b {
+	font-variant-numeric: tabular-nums;
+}
+
+/* ─── topics the roadmap lacks ─── */
+.sg-missing {
+	display: grid;
+	gap: 12px;
+	padding: 16px 20px;
+	border: 1px dashed var(--accent);
+	border-radius: var(--r-2);
+	background: var(--sheet);
+}
+
+.sg-missing__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.sg-missing__text {
+	min-width: 220px;
+	flex: 1;
+}
+
+.sg-missing__text p {
+	color: var(--ink-2);
+	font-size: 14px;
+}
+
+.sg-flip {
+	transform: rotate(180deg);
+}
+
+.sg-missing__list {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 12px 0 0;
+	border-top: 1px solid var(--line);
+	list-style: none;
+}
+
+.sg-missing__list li {
+	display: grid;
+	gap: 2px;
+}
+
+.sg-missing__course {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	font-weight: 600;
+}
+
+.sg-missing__topics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 18px;
+	color: var(--ink-2);
+	font-size: 13.5px;
+	line-height: 1.7;
+}
+
+.rm-detail[dir='ltr'] :is(.sg-missing__topics, .sg-verdict span, .sg-chosen p) {
+	text-align: left;
+}
+
+.rm-detail[dir='rtl'] :is(.sg-missing__topics, .sg-verdict span, .sg-chosen p) {
+	text-align: right;
+}
+
+/* long names wrap inside their column instead of widening the page on a phone */
+.rm-detail :is(.rm-levels, .rm-level__courses, .rm-course, .rm-topiclist) {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* ─── prompts ─── */
+.sg-prompts {
+	scroll-margin-top: 72px;
+	display: grid;
+	min-width: 0;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+}
+
+.sg-prompts__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.sg-prompts__head p {
+	color: var(--ink-2);
+}
+
+.sg-prompts a.lrn-btn {
+	color: var(--ink);
+	text-decoration: none;
+}
+
+.sg-prompts__form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 12px 20px;
+}
+
+.sg-picker {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-width: min(280px, 100%);
+	flex: 1;
+	gap: 6px;
+}
+
+.sg-picker > label,
+.sg-lang > span {
+	color: var(--ink-2);
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.sg-picker__box {
+	display: flex;
+	height: 44px;
+	align-items: center;
+	gap: 10px;
+	padding: 0 12px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-1);
+	background: var(--sheet);
+	color: var(--muted);
+}
+
+.sg-picker__box:focus-within {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.sg-picker .sg-picker__box input {
+	min-width: 0;
+	height: 100%;
+	flex: 1;
+	padding: 0;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--ink);
+	font-size: 15px;
+}
+
+.sg-picker__box button {
+	display: grid;
+	width: 28px;
+	height: 28px;
+	flex: none;
+	place-items: center;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--muted);
+}
+
+.sg-picker__box button:hover {
+	background: var(--hover);
+}
+
+.sg-picker__list {
+	position: absolute;
+	z-index: 6;
+	top: calc(100% + 4px);
+	right: 0;
+	left: 0;
+	max-height: 320px;
+	margin: 0;
+	padding: 6px;
+	overflow-y: auto;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-1);
+	background: var(--sheet);
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+	list-style: none;
+}
+
+.sg-picker__list li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 8px 10px;
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.sg-picker__list li:hover,
+.sg-picker__list li.is-active {
+	background: var(--hover);
+}
+
+.sg-picker__list li.sg-picker__none {
+	color: var(--muted);
+	cursor: default;
+}
+
+.sg-picker__name {
+	display: grid;
+	min-width: 0;
+}
+
+.sg-picker__name small {
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.sg-lang {
+	display: grid;
+	gap: 6px;
+}
+
+.sg-lang .lrn-seg {
+	height: 44px;
+	align-items: center;
+}
+
+.sg-chosen {
+	display: grid;
+	gap: 6px;
+	padding: 12px 16px;
+	border-radius: var(--r-1);
+	background: var(--hover);
+	font-size: 14px;
+	line-height: 1.7;
+}
+
+.sg-prompts .sg-chosen__warn {
+	color: var(--pencil);
+	font-weight: 500;
+}
+
+.sg-promptlist {
+	display: grid;
+	gap: 0;
+	border: 1px solid var(--line);
+	border-radius: var(--r-2);
+	background: var(--sheet);
+	box-shadow: var(--lift);
+}
+
+.sg-prompt {
+	display: grid;
+	min-width: 0;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px 16px;
+	padding: 14px 20px;
+}
+
+.sg-prompt + .sg-prompt {
+	border-top: 1px solid var(--line);
+}
+
+.sg-prompt.is-once {
+	background: var(--accent-soft);
+	border-radius: calc(var(--r-2) - 1px) calc(var(--r-2) - 1px) 0 0;
+}
+
+.sg-prompt h4 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 15.5px;
+	font-weight: 600;
+}
+
+.sg-prompt__text p {
+	color: var(--ink-2);
+	font-size: 13.5px;
+}
+
+.sg-prompt__actions {
+	display: flex;
+	gap: 4px;
+}
+
+.sg-prompt__actions .lrn-btn {
+	height: 36px;
+	padding: 0 12px;
+	font-size: 13px;
+}
+
+.sg-prompt__body {
+	grid-column: 1 / -1;
+	max-height: 360px;
+	margin: 0;
+	padding: 14px;
+	overflow: auto;
+	border: 1px solid var(--line);
+	border-radius: var(--r-1);
+	background: var(--paper);
+	color: var(--ink);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12.5px;
+	line-height: 1.6;
+	text-align: left;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.sg-prompts .sg-note {
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.rm-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+}
+
+@media (max-width: 640px) {
+	.sg-summary {
+		grid-template-columns: 1fr;
+		padding: 16px;
+	}
+
+	.sg-topic {
+		flex-direction: column;
+	}
+
+	.sg-topic__go {
+		padding: 0 8px 8px;
+	}
+
+	.sg-prompt {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 14px 16px;
+	}
+
+	.rm-bar .lrn-seg {
+		max-width: 100%;
+		overflow-x: auto;
+	}
+}

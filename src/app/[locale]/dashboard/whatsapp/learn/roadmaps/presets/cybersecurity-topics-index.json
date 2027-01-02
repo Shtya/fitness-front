@@ -22,7 +22,10 @@
               { "topic": "Switching", "benefit_ar": "فهم VLAN Hopping وهجمات طبقة الـ2 لاحقًا في اختبار الشبكات الداخلية." },
               { "topic": "VLANs", "benefit_ar": "تقسيم الشبكات، هتحتاجه في اختبار اختراق الشبكات الداخلية للشركات." },
               { "topic": "Ports and Protocols", "benefit_ar": "حجر الأساس لأي Service Enumeration في أي اختبار اختراق شبكي أو ويب." },
-              { "topic": "Network Troubleshooting", "benefit_ar": "يديك قدرة تفرق بين مشكلة فنية عادية ومشكلة ناتجة عن هجوم أو ثغرة." }
+              { "topic": "Network Troubleshooting", "benefit_ar": "يديك قدرة تفرق بين مشكلة فنية عادية ومشكلة ناتجة عن هجوم أو ثغرة." },
+              { "topic": "NAT and Port Forwarding", "benefit_ar": "بتفهمك ليه جهاز جوه شبكة مش ظاهر من بره، وهي أساس فهم الـReverse Shell والوصول للشبكات الداخلية." },
+              { "topic": "Firewalls, Proxies and VPNs", "benefit_ar": "هتقابلهم في كل شبكة هتختبرها، ولازم تعرف مين فيهم اللي بيمنعك." },
+              { "topic": "Reading Packets in Wireshark", "benefit_ar": "بتحوّل الكلام النظري عن البروتوكولات لحاجة شايفها بعينك." }
             ]
           },
           {
@@ -40,7 +43,10 @@
               { "topic": "Package Management", "benefit_ar": "هتحتاجه عشان تثبت وتحدّث أدوات الأمن السيبراني باستمرار." },
               { "topic": "Linux Networking", "benefit_ar": "فهم إعدادات الشبكة في Linux ضروري لإعداد بيئة الاختبار ولفهم هجمات الشبكة." },
               { "topic": "Redirection", "benefit_ar": "يساعدك تحفظ نتائج الفحوصات (Nmap مثلًا) في ملفات لتحليلها لاحقًا." },
-              { "topic": "Pipes", "benefit_ar": "تربط مخرجات أداة بمدخلات أداة تانية، أساسي في سلاسل أدوات الاستطلاع الآلي." }
+              { "topic": "Pipes", "benefit_ar": "تربط مخرجات أداة بمدخلات أداة تانية، أساسي في سلاسل أدوات الاستطلاع الآلي." },
+              { "topic": "Text Processing (grep, sed, awk)", "benefit_ar": "كل نتايج الأدوات نصوص، ودي اللي بتطلّع منها المهم في ثواني." },
+              { "topic": "Cron Jobs", "benefit_ar": "المهام المجدولة من أشهر أماكن تصعيد الصلاحيات." },
+              { "topic": "Linux Logs", "benefit_ar": "بتعرف منها حصل إيه على الجهاز، وأثر الهجوم بيبان فين." }
             ]
           },
           {
@@ -56,7 +62,8 @@
               { "topic": "Processes", "benefit_ar": "تساعدك تكتشف برامج ضارة أو أدوات اختراق شغالة على الجهاز." },
               { "topic": "Windows Firewall", "benefit_ar": "فهمه يساعدك تتخطاه أو تحلل ليه حركة معينة اتمنعت." },
               { "topic": "Event Viewer", "benefit_ar": "مصدر أساسي لتحليل آثار أي اختراق (Forensics) ومعرفة هل تم اكتشافك." },
-              { "topic": "Windows Server Basics", "benefit_ar": "أساس فهم بيئات الشركات اللي غالبًا بتشتغل بـWindows Server وActive Directory." }
+              { "topic": "Windows Server Basics", "benefit_ar": "أساس فهم بيئات الشركات اللي غالبًا بتشتغل بـWindows Server وActive Directory." },
+              { "topic": "Windows Registry", "benefit_ar": "مكان إعدادات Windows، وفيه أسرار وصلاحيات غلط وطرق بقاء بتقابلها في أي اختبار." }
             ]
           },
           {
@@ -74,7 +81,9 @@
               { "topic": "File Handling", "benefit_ar": "قراءة وكتابة Wordlists وLogs ونتائج الفحوصات." },
               { "topic": "JSON", "benefit_ar": "أغلب الـAPIs وأدوات الأمن (زي Nmap XML/JSON output) بتتعامل بالصيغة دي." },
               { "topic": "HTTP Requests", "benefit_ar": "أساس كتابة أدوات اختبار اختراق المواقع والـAPIs بنفسك." },
-              { "topic": "Sockets Basics", "benefit_ar": "أساس بناء أدوات Scanning أو Reverse Shells خاصة بيك." }
+              { "topic": "Sockets Basics", "benefit_ar": "أساس بناء أدوات Scanning أو Reverse Shells خاصة بيك." },
+              { "topic": "Error Handling", "benefit_ar": "بتخلّي أداتك تكمّل لما طلب يفشل بدل ما تقف." },
+              { "topic": "Virtual Environments and pip", "benefit_ar": "بتشغّل بيها أي أداة Python من غير ما تبوّظ جهازك." }
             ]
           },
           {
@@ -123,7 +132,9 @@
               { "topic": "Authorization", "benefit_ar": "أساس ثغرات زي Broken Access Control وIDOR في أمن الويب." },
               { "topic": "Encryption", "benefit_ar": "مقدمة لازمة لفهم HTTPS، وأمان البيانات المخزنة في الموبايل والكاميرات لاحقًا." },
               { "topic": "Risk Management", "benefit_ar": "يساعدك تكتب تقارير احترافية بتقيّم خطورة كل ثغرة تكتشفها." },
-              { "topic": "Incident Response", "benefit_ar": "يفيدك تفهم إزاي الشركة بترد على اختراقك، ويخليك تكتب تقرير يراعي ده." }
+              { "topic": "Incident Response", "benefit_ar": "يفيدك تفهم إزاي الشركة بترد على اختراقك، ويخليك تكتب تقرير يراعي ده." },
+              { "topic": "MITRE ATT&CK and Kill Chain", "benefit_ar": "اللغة المشتركة بين المهاجمين والمدافعين، وهتلاقيها في كل تقرير ووظيفة." },
+              { "topic": "CVE, CWE and CVSS", "benefit_ar": "إزاي الثغرات بتتسمّى وبتتقاس خطورتها في التقارير." }
             ]
           },
           {
@@ -153,6 +164,22 @@
               { "topic": "Non-Disclosure Agreements", "benefit_ar": "فهمها ضروري لو هتشتغل مع شركات أو عملاء حقيقيين." },
               { "topic": "Responsible Disclosure", "benefit_ar": "إزاي تبلّغ عن ثغرة اكتشفتها بشكل أخلاقي وقانوني من غير ما تتعرض للمساءلة." },
               { "topic": "Bug Bounty Ethics", "benefit_ar": "لو هتدخل مجال Bug Bounty، الموضوع ده هيحدد سمعتك المهنية." }
+            ]
+          },
+          {
+            "course_id": "course_07c",
+            "title": "Defensive Security and SOC Basics",
+            "title_ar": "أساسيات الدفاع ومركز العمليات الأمنية SOC",
+            "level": "beginner_intermediate",
+            "expected_outcome": "فهم شغل المدافعين وقراية السجلات واكتشاف الهجمات.",
+            "practical_result": "تشغيل SIEM في المعمل واكتشاف هجوم عملته بنفسك.",
+            "topics_detailed": [
+              { "topic": "SOC Roles and Alert Triage", "benefit_ar": "باب دخول سهل للمجال، وبيعرّفك المدافع بيشوف إيه." },
+              { "topic": "Log Analysis", "benefit_ar": "المهارة الأساسية في أي وظيفة دفاعية." },
+              { "topic": "SIEM Basics (Splunk or Wazuh)", "benefit_ar": "الأداة اللي كل مركز عمليات شغّال عليها." },
+              { "topic": "Important Windows Event IDs", "benefit_ar": "بتعرف منها مين دخل وعمل إيه." },
+              { "topic": "Sysmon", "benefit_ar": "بيوضّح تفاصيل ما بتظهرش في سجلات Windows العادية." },
+              { "topic": "Detecting Your Own Attacks", "benefit_ar": "بتشوف نفس الهجوم من الناحيتين." }
             ]
           }
         ]
@@ -189,7 +216,9 @@
               { "topic": "Burp Suite", "benefit_ar": "مقدمة هتتوسع فيها بالكامل في كورس Burp Suite المخصص." },
               { "topic": "Nmap", "benefit_ar": "الأداة الأهم في Scanning، هتستخدمها في كل اختبار اختراق شبكي تعمله." },
               { "topic": "Metasploit", "benefit_ar": "فريمورك الاستغلال الأساسي اللي هتبني عليه معرفتك في الاستغلال العملي." },
-              { "topic": "Reporting", "benefit_ar": "مهارة أساسية سوق العمل بيقيّمك بيها - توثيق الثغرة وطريقة إصلاحها بشكل احترافي." }
+              { "topic": "Reporting", "benefit_ar": "مهارة أساسية سوق العمل بيقيّمك بيها - توثيق الثغرة وطريقة إصلاحها بشكل احترافي." },
+              { "topic": "Password Attacks and Hash Cracking", "benefit_ar": "الباسوردات الضعيفة من أكتر أسباب الاختراق الحقيقية." },
+              { "topic": "Note Taking and Evidence", "benefit_ar": "من غير ملاحظات وصور مفيش تقرير." }
             ]
           },
           {
@@ -251,7 +280,9 @@
               { "topic": "Enumeration", "benefit_ar": "استخراج خريطة كاملة للصلاحيات والعلاقات داخل الدومين." },
               { "topic": "BloodHound", "benefit_ar": "أداة بترسم مسارات الهجوم المحتملة جوه AD بشكل مرئي واضح." },
               { "topic": "Impacket", "benefit_ar": "مجموعة أدوات أساسية لاستغلال بروتوكولات Windows/AD المختلفة." },
-              { "topic": "Privilege Escalation Concepts", "benefit_ar": "مقدمة هتتعمق فيها في كورس Privilege Escalation المخصص." }
+              { "topic": "Privilege Escalation Concepts", "benefit_ar": "مقدمة هتتعمق فيها في كورس Privilege Escalation المخصص." },
+              { "topic": "Kerberoasting and AS-REP Roasting", "benefit_ar": "أشهر هجمات Active Directory، وبتبدأ من حساب عادي." },
+              { "topic": "Pass-the-Hash and NTLM Relay", "benefit_ar": "بتشرح ليه سرقة جهاز واحد ممكن توقع الشبكة كلها." }
             ]
           },
           {
@@ -293,7 +324,13 @@
               { "topic": "File Upload Vulnerabilities", "benefit_ar": "طريقة شائعة لرفع Shell والسيطرة الكاملة على السيرفر." },
               { "topic": "Path Traversal", "benefit_ar": "الوصول لملفات خارج النطاق المسموح بيه على السيرفر." },
               { "topic": "API Security", "benefit_ar": "أغلب التطبيقات الحديثة (موبايل وويب) بتعتمد على APIs، فهم ثغراتها ضروري جدًا." },
-              { "topic": "JWT Security", "benefit_ar": "ثغرات التوكنات الحديثة اللي بتستخدمها تطبيقات الموبايل والـAPIs بكثرة." }
+              { "topic": "JWT Security", "benefit_ar": "ثغرات التوكنات الحديثة اللي بتستخدمها تطبيقات الموبايل والـAPIs بكثرة." },
+              { "topic": "Same-Origin Policy and CORS", "benefit_ar": "قاعدة الحماية الأساسية في المتصفح، وعليها مبني فهم XSS وCSRF." },
+              { "topic": "Command Injection", "benefit_ar": "بتوصّل من خانة في موقع لتنفيذ أوامر على السيرفر." },
+              { "topic": "Server-Side Template Injection", "benefit_ar": "ثغرة خطيرة بتظهر في التطبيقات اللي بتبني صفحات من قوالب." },
+              { "topic": "XXE", "benefit_ar": "لسه موجودة في الأنظمة اللي بتستقبل XML، زي الأنظمة الحكومية والبنوك." },
+              { "topic": "Business Logic Flaws", "benefit_ar": "أخطاء في منطق التطبيق ما بتكشفهاش الأدوات، وقيمتها عالية." },
+              { "topic": "Content and Subdomain Discovery", "benefit_ar": "الصفحات المنسية هي اللي فيها الثغرات غالبًا." }
             ]
           },
           {
@@ -324,7 +361,43 @@
               { "topic": "SSRF", "benefit_ar": "تأكيد على خطورتها كونها دخلت الـTop 10 الرسمية." },
               { "topic": "Vulnerable Components", "benefit_ar": "استخدام مكتبات أو إضافات قديمة فيها ثغرات معروفة وCVEs جاهزة." },
               { "topic": "Security Logging", "benefit_ar": "غياب التسجيل بيخلي اختراقك ممكن يفوت من غير ما حد يلاحظه." },
-              { "topic": "Security Monitoring", "benefit_ar": "فهمك ليه يفيدك تعرف إمتى المدافعين ممكن يكتشفوك." }
+              { "topic": "Security Monitoring", "benefit_ar": "فهمك ليه يفيدك تعرف إمتى المدافعين ممكن يكتشفوك." },
+              { "topic": "Insecure Design", "benefit_ar": "بند أساسي في OWASP كان ناقص: مشاكل التصميم نفسه." },
+              { "topic": "Software Supply Chain Failures", "benefit_ar": "بند أساسي في نسخة 2025: المكتبات وسلسلة البناء." },
+              { "topic": "Software and Data Integrity Failures", "benefit_ar": "بند أساسي في OWASP كان ناقص: التحديثات والبيانات اللي محدش بيتأكد منها." },
+              { "topic": "Mishandling of Exceptional Conditions", "benefit_ar": "بند جديد في نسخة 2025: التعامل الغلط مع الأخطاء." }
+            ]
+          },
+          {
+            "course_id": "course_14b",
+            "title": "AI and LLM Application Security",
+            "title_ar": "أمن تطبيقات الذكاء الاصطناعي",
+            "level": "intermediate",
+            "expected_outcome": "اختبار التطبيقات اللي فيها ذكاء اصطناعي ومعرفة مخاطرها.",
+            "practical_result": "اختبار شات بوت عملته بنفسك وكتابة تقرير عنه.",
+            "topics_detailed": [
+              { "topic": "How LLM Apps Work", "benefit_ar": "لازم تعرف مكوّنات التطبيق قبل ما تختبره." },
+              { "topic": "Prompt Injection", "benefit_ar": "أشهر ثغرة في تطبيقات الذكاء الاصطناعي." },
+              { "topic": "OWASP Top 10 for LLM Applications", "benefit_ar": "القايمة المرجعية للمخاطر دي." },
+              { "topic": "Sensitive Data Leakage", "benefit_ar": "أكتر نتيجة بتأذي الشركات فعلًا." },
+              { "topic": "Agent and Tool Abuse", "benefit_ar": "كل ما الموديل معاه صلاحيات أكتر، الخطر بيكبر." }
+            ]
+          },
+          {
+            "course_id": "course_14c",
+            "title": "Portfolio and First Job",
+            "title_ar": "الـPortfolio وأول شغل",
+            "level": "intermediate",
+            "expected_outcome": "يبقى عندك شغل يتعرض وتدخل المقابلات جاهز.",
+            "practical_result": "تقرير اختبار تجريبي كامل و5 شروحات منشورة.",
+            "topics_detailed": [
+              { "topic": "Weekly Practice on TryHackMe or Hack The Box", "benefit_ar": "التطبيق المستمر أهم من أي كورس." },
+              { "topic": "Writing Writeups", "benefit_ar": "بتثبّت اللي اتعلمته وبتوري شغلك للناس." },
+              { "topic": "GitHub Portfolio", "benefit_ar": "أول حاجة بيبص عليها اللي هيشغّلك." },
+              { "topic": "Sample Pentest Report", "benefit_ar": "دليل إنك تقدر تسلّم شغل لعميل." },
+              { "topic": "First Bug Bounty Program", "benefit_ar": "خبرة على أنظمة حقيقية بتصريح." },
+              { "topic": "CV and LinkedIn", "benefit_ar": "عشان الشغل يوصلّك." },
+              { "topic": "Interview Questions", "benefit_ar": "الأسئلة بتتكرر، والتحضير بيفرق." }
             ]
           }
         ]

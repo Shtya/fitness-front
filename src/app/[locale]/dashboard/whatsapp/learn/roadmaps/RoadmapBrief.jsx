@@ -5,7 +5,7 @@ import { Award, Check, Clock3, ExternalLink, FlaskConical, HardDrive, MemoryStic
 import { courseProgress, explainedCount, journeyMonths, levelProgress, roadmapProgress, topicKey } from './roadmap-model';
 import './roadmap-brief.css';
 
-function Station({ course, index, progress, colorIndex, active, onOpen, rc }) {
+function Station({ course, index, progress, colorIndex, active, onOpen, rc, sc, verdict }) {
 	const p = courseProgress(course, progress);
 	const complete = p.total > 0 && p.done === p.total;
 	return (
@@ -39,6 +39,7 @@ ${course.topic_benefits[topic]}` : topic}
 						))}
 					</span>
 					<span className="rb-stop__meta">
+						{verdict ? <span className={`sg-stop is-${verdict}`}>{sc.verdict[verdict]}</span> : null}
 						{course.added_by_index ? <span className="rb-stop__added">{rc.addedByIndex}</span> : null}
 						<span>{rc.topicsDone(p.done, p.total)}</span>
 						{course.level ? <span>{rc.level[course.level] || course.level}</span> : null}
@@ -54,7 +55,7 @@ ${course.topic_benefits[topic]}` : topic}
  * where every level is a coloured line and every course a station (one pip per topic, lit when
  * done), and the plan and resources in a compact strip. A station opens everything about it.
  */
-export default function RoadmapBrief({ data, progress, rc, renderCourse }) {
+export default function RoadmapBrief({ data, progress, rc, sc, guide, renderCourse }) {
 	const [openId, setOpenId] = useState(null);
 	const levels = data.levels || [];
 	const total = roadmapProgress(data, progress);
@@ -193,6 +194,8 @@ export default function RoadmapBrief({ data, progress, rc, renderCourse }) {
 											colorIndex={li % 7}
 											active={openId === course.id}
 											rc={rc}
+											sc={sc}
+											verdict={guide?.[course.id]?.verdict}
 											onOpen={() => setOpenId(course.id)}
 										/>
 									))}
